@@ -10,13 +10,16 @@ import {formatCount} from '../utils/FormattingService';
 
 const AlbumsPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 	const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
-	const {data: albums, isLoading, error} = useAlbums();
+	const {data: albums, isLoading, error, refetch} = useAlbums({poll: !selectedAlbumId});
 
 	const handleSelectAlbum = useCallback((albumId: string) => {
 		setSelectedAlbumId(albumId);
 	}, []);
 
-	const handleBack = useCallback(() => setSelectedAlbumId(null), []);
+	const handleBack = useCallback(() => {
+		setSelectedAlbumId(null);
+		void refetch();
+	}, [refetch]);
 	useFocusOnReturn(selectedAlbumId, albumCardSpotlightId);
 
 	if (selectedAlbumId) {
