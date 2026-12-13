@@ -8,7 +8,7 @@ const MainPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 	const {timeline, isLoading, isError, error} = useTimeline();
 
 	return (
-		<QueryStateView isLoading={isLoading} error={isError ? error : null}>
+		<QueryStateView isLoading={isLoading} error={isError ? error : null} isEmpty={timeline.allBuckets.length === 0}>
 			<TimelineGrid contentWidth={contentWidth} timeline={timeline} />
 		</QueryStateView>
 	);

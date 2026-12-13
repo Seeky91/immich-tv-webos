@@ -56,7 +56,7 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 
 	// Empty or failed collections have no grid to land on: rest focus on the back button.
 	const backSpotlightId = `${spotlightId}-back`;
-	const hasNothingToShow = !isLoading && (!!error || isEmpty);
+	const hasNothingToShow = !isLoading && isEmpty;
 	useEffect(() => {
 		if (!hasNothingToShow) return;
 		const raf = requestAnimationFrame(() => Spotlight.focus(backSpotlightId));

@@ -5,7 +5,7 @@ import css from './QueryStateView.module.less';
 interface QueryStateViewProps {
 	isLoading: boolean;
 	error: unknown;
-	isEmpty?: boolean;
+	isEmpty: boolean;
 	loadingText?: string;
 	errorText?: string;
 	emptyText?: string;
@@ -16,7 +16,7 @@ interface QueryStateViewProps {
 export const QueryStateView: React.FC<QueryStateViewProps> = ({
 	isLoading,
 	error,
-	isEmpty = false,
+	isEmpty,
 	loadingText = 'Loading…',
 	errorText,
 	emptyText = 'Nothing here yet.',
@@ -25,8 +25,8 @@ export const QueryStateView: React.FC<QueryStateViewProps> = ({
 }) => {
 	const stateClass = className ? `${css.state} ${className}` : css.state;
 	if (isLoading) return <div className={stateClass}>{loadingText}</div>;
-	if (error) return <div className={stateClass}>{errorText ?? presentError(error)}</div>;
-	if (isEmpty) return <div className={stateClass}>{emptyText}</div>;
+	// A failed refresh never replaces content that is already loaded.
+	if (isEmpty) return <div className={stateClass}>{error ? errorText ?? presentError(error) : emptyText}</div>;
 	return <>{children}</>;
 };
 
