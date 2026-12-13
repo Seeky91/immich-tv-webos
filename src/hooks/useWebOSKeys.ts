@@ -1,4 +1,5 @@
 import {useEffect} from 'react';
+import {platformBack} from '@enact/webos/application';
 
 interface UseWebOSKeysOptions {
 	onBack?: () => void;
@@ -63,13 +64,20 @@ function fireTopBack(): boolean {
 	return true;
 }
 
-let bridgeInstalled = false;
+// Nothing left for Back to close. Enact mounts its open popups (the Search input) in #floatLayer
+// and closes them itself on the keyup of Back.
+const isAtRoot = (): boolean => !backStack.length && !document.getElementById('floatLayer')?.childElementCount;
 
-// Installs the global Back key listener once per app. On webOS, WAM dispatches the remote
-// Back as a DOM keydown event on window (we verified this via ares-inspect on a real TV).
-// If our handler calls preventDefault, WAM suppresses its default "Close app?" dialog and
-// the press is consumed by the app. If no handler is on the back-stack — e.g. we're at the
-// root view — we let WAM proceed and the user exits the app naturally.
+let bridgeInstalled = false;
+// Decided by the first keydown of a Back press, null between presses. A held key repeats its
+// keydown: the repeats that follow the closing of a view, or of a system prompt, must not go on
+// to exit the app.
+let exitOnRelease: boolean | null = null;
+
+// Installs the global Back key listeners once per app. appinfo.json sets disableBackHistoryAPI,
+// so webOS hands every Back press over as a plain DOM key event and does nothing by itself:
+// with no handler on the back-stack (a root view), the app has to ask for its own exit.
+// platformBack() then shows the system exit prompt on webOS 6+, and the Home screen before that.
 function ensureBridgeInstalled(): void {
 	if (bridgeInstalled || typeof window === 'undefined') return;
 	bridgeInstalled = true;
@@ -80,15 +88,33 @@ function ensureBridgeInstalled(): void {
 			if (!isBackKey(event)) return;
 			if (event.keyCode === BACKSPACE_KEYCODE && isEditingText(event.target)) return;
 			if (fireTopBack()) {
+				exitOnRelease = false;
 				event.preventDefault();
 				// stopImmediatePropagation (not stopPropagation) so sibling window-level listeners
 				// don't all fire the same back action — otherwise an album-and-viewer combo would
 				// pop both layers on a single press.
 				event.stopImmediatePropagation();
+			} else {
+				exitOnRelease ??= !event.repeat && isAtRoot();
 			}
 		},
 		{capture: true}
 	);
+
+	window.addEventListener(
+		'keyup',
+		(event: KeyboardEvent) => {
+			if (!isBackKey(event)) return;
+			if (exitOnRelease && isAtRoot()) platformBack();
+			exitOnRelease = null;
+		},
+		{capture: true}
+	);
+
+	// The release of a key held while leaving the app never gets here.
+	window.addEventListener('blur', () => {
+		exitOnRelease = null;
+	});
 }
 
 export const useWebOSKeys = ({onBack, onArrowLeft, onArrowRight, onArrowUp, onArrowDown}: UseWebOSKeysOptions = {}) => {

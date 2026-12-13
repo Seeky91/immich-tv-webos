@@ -4,6 +4,7 @@ import {QueryCache, QueryClient, QueryClientProvider} from '@tanstack/react-quer
 import React, {useCallback, useMemo, useState} from 'react';
 
 import {useAccounts} from '../hooks/useAccounts';
+import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import {APIError} from '../api/client';
 import AppLayout from '../views/AppLayout';
@@ -32,6 +33,9 @@ const AppBase: React.FC = () => {
 		switchTo,
 		setAsDefault,
 	} = useAccounts();
+
+	// Installs the Back bridge at startup: the root views handle no Back key themselves.
+	useWebOSKeys();
 
 	const pairingDriver = useMemo(() => createPairingDriver(), []);
 
