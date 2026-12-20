@@ -19,8 +19,12 @@ export function formatDuration(durationSeconds: number): string {
 		: `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
+// toLocaleString builds a formatter on every call, which shows on a screen of cards (TV hardware).
+let countFormat: Intl.NumberFormat | undefined;
+
 export function formatCount(count: number, noun: string): string {
-	return `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`;
+	countFormat ??= new Intl.NumberFormat('en-US');
+	return `${countFormat.format(count)} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 export function formatBucketMonth(timeBucket: string): string {
