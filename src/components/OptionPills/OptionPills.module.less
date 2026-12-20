@@ -1,0 +1,28 @@
+@import '../../styles/_mixins.less';
+
+.group {
+	display: flex;
+	flex-shrink: 0;
+	padding: 8px;
+	border-radius: @radius-pill;
+	background: @surface;
+}
+
+.option {
+	flex-shrink: 0;
+	height: 80px;
+	padding: 0 36px;
+	border-radius: @radius-pill;
+	color: @text-muted;
+	font-size: var(--font-caption);
+	font-weight: 600;
+	line-height: 80px;
+	white-space: nowrap;
+	cursor: pointer;
+	.spottable-fill-focus();
+}
+
+.selected {
+	background: @surface-raised;
+	color: @text;
+}

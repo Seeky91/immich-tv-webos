@@ -1,0 +1,95 @@
+@import '../../styles/_theme.less';
+
+// Same footprint and track as the timeline's DateScrubber, so the two rails read as one control.
+.railHost {
+	flex: 0 0 240px;
+	width: 240px;
+	height: 100%;
+}
+
+.rail {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	box-sizing: border-box;
+	padding: 60px 0;
+	border-left: 1px solid transparent;
+	cursor: pointer;
+	user-select: none;
+	transition: background-color 0.15s ease, border-color 0.15s ease;
+
+	&:focus {
+		outline: none;
+		background: rgba(255, 255, 255, 0.05);
+		border-left-color: @hairline;
+	}
+}
+
+.track {
+	position: absolute;
+	top: 60px;
+	bottom: 60px;
+	right: 43px;
+	width: 2px;
+	background: rgba(255, 255, 255, 0.1);
+}
+
+.section {
+	position: relative;
+	flex: 1 1 0;
+	min-height: 0;
+	// Sections past the comfortable count stop growing so a short index stays grouped at the top.
+	max-height: 88px;
+}
+
+.dot {
+	position: absolute;
+	right: 41px;
+	top: 50%;
+	width: 6px;
+	height: 6px;
+	margin-top: -3px;
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.32);
+	// The active section changes on about every row of a held scroll (measured on the TV):
+	// - no transition, which kept the main thread painting the whole time (a fifth more work);
+	// - always a transform, as going from none to one costs a layout on each change.
+	transform: scale(1);
+}
+
+.label {
+	position: absolute;
+	right: 66px;
+	top: 50%;
+	min-width: 56px;
+	padding: 0 16px;
+	border-radius: 12px;
+	font-size: var(--font-caption);
+	font-weight: 600;
+	line-height: 60px;
+	text-align: center;
+	color: @text-muted;
+	white-space: nowrap;
+	transform: translateY(-50%);
+}
+
+.active {
+	.dot {
+		background: @text;
+		transform: scale(2);
+	}
+
+	// Opaque and on top: on a crowded rail it covers its neighbours instead of mixing with them.
+	.label {
+		z-index: 1;
+		background: @surface-raised;
+		color: @text;
+	}
+}
+
+.focused .active .label {
+	background: @focus-bg;
+	color: @focus-text;
+}

@@ -29,3 +29,13 @@
 :global(#floatLayer) > div {
 	z-index: 2000;
 }
+
+// Overlay popups (the search boxes) leave the page visible around them: give their panel the
+// app's raised surface instead of Sandstone's blue-grey.
+@overlay-red: red(@surface-raised);
+@overlay-green: green(@surface-raised);
+@overlay-blue: blue(@surface-raised);
+
+:global(#floatLayer) {
+	--sand-overlay-bg-color-rgb: @{overlay-red}, @{overlay-green}, @{overlay-blue};
+}

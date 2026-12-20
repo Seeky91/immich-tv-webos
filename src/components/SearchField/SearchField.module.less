@@ -1,0 +1,60 @@
+@import '../../styles/_mixins.less';
+
+@control-height: 96px;
+
+.searchField {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+}
+
+.glyph {
+	flex-shrink: 0;
+	width: 44px;
+	height: 44px;
+}
+
+.field {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	width: 560px;
+	height: @control-height;
+	padding: 0 40px 0 32px;
+	border-radius: @radius-pill;
+	background: @surface;
+	color: @text-muted;
+	font-size: var(--font-caption);
+	font-weight: 600;
+	cursor: pointer;
+	.spottable-fill-focus();
+}
+
+.filled {
+	color: @text;
+}
+
+.text {
+	flex: 1;
+	min-width: 0;
+	margin-left: 20px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.clear {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: @control-height;
+	height: @control-height;
+	margin-left: 16px;
+	border-radius: 50%;
+	background: @surface;
+	color: @text-muted;
+	cursor: pointer;
+	.spottable-fill-focus();
+}

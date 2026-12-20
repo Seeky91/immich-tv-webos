@@ -92,6 +92,10 @@ export interface ImmichAlbum {
 	description: string;
 	albumThumbnailAssetId: string | null;
 	assetCount: number;
+	createdAt: string;
+	// Absent on an empty album
+	startDate?: string;
+	endDate?: string;
 }
 
 export interface ImmichAlbumDetails extends ImmichAlbum {

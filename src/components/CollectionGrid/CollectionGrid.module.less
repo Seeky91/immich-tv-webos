@@ -1,6 +1,17 @@
 @import '../../styles/_theme.less';
 
+// Same shell as the timeline: a row with a definite height, so the scroller and the rail can
+// both take 100% of it on every engine.
+.layout {
+	display: flex;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+}
+
 .scroller {
+	flex: 1;
+	min-width: 0;
 	height: 100%;
 }
 
@@ -26,6 +37,35 @@
 	margin-left: 24px;
 	font-size: var(--font-caption);
 	color: @text-subtle;
+}
+
+// The controls are taller than the title: they overflow the row instead of pushing the cards down.
+.headerWithTools {
+	align-items: center;
+}
+
+.tools {
+	margin: -12px 0 -12px 64px;
+}
+
+.count {
+	flex-shrink: 0;
+	margin-left: auto;
+	padding-left: 48px;
+	font-size: var(--font-caption);
+	color: @text-subtle;
+	white-space: nowrap;
+}
+
+.pageBesideRail {
+	padding-right: 24px;
+}
+
+.empty {
+	padding: 240px 0;
+	font-size: var(--font-body);
+	color: @text-muted;
+	text-align: center;
 }
 
 @columns: 5;

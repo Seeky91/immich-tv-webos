@@ -11,6 +11,11 @@
 	}
 }
 
+// Spotlight skips elements without a box.
+.hidden {
+	display: none;
+}
+
 // padding-top keeps the cover square: aspect-ratio is Chrome 88+ and ignored on webOS 5/6.
 .cover {
 	position: relative;
@@ -18,6 +23,10 @@
 	border-radius: @radius-card;
 	overflow: hidden;
 	background: @surface;
+
+	.marked & {
+		box-shadow: 0 0 0 @focus-ring-width @accent;
+	}
 
 	.card:focus & {
 		.focus-ring();
@@ -53,11 +62,23 @@
 	text-overflow: ellipsis;
 }
 
-.secondary {
+.secondaryRow {
+	display: flex;
 	margin-top: 4px;
 	font-size: var(--font-caption);
 	color: @text-subtle;
+}
+
+.secondary {
+	flex: 1;
+	min-width: 0;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+
+.secondaryTrailing {
+	flex-shrink: 0;
+	margin-left: 24px;
+	white-space: nowrap;
 }

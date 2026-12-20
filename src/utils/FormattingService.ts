@@ -61,3 +61,25 @@ export function formatAssetDateTime(localDateTime: string): {date: string; time:
 		time: date.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', timeZone: 'UTC'}),
 	};
 }
+
+// Formatted on every album card: a table instead of Intl, which is slow on TV hardware.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * "Jul 2026", "May – Aug 2016" or "2024 – 2025": as precise as the range allows on one short line.
+ * The dates carry the wall-clock day in UTC fields, like localDateTime.
+ */
+export function formatAlbumDateRange(startDate?: string, endDate?: string): string {
+	const start = startDate ?? endDate;
+	const end = endDate ?? startDate;
+	if (!start || !end) return '';
+	const from = new Date(start);
+	const to = new Date(end);
+	if (isNaN(from.getTime()) || isNaN(to.getTime())) return '';
+	const fromYear = from.getUTCFullYear();
+	const toYear = to.getUTCFullYear();
+	if (fromYear !== toYear) return `${fromYear} – ${toYear}`;
+	const toMonth = MONTHS[to.getUTCMonth()];
+	if (from.getUTCMonth() !== to.getUTCMonth()) return `${MONTHS[from.getUTCMonth()]} – ${toMonth} ${toYear}`;
+	return `${toMonth} ${toYear}`;
+}

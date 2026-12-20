@@ -89,6 +89,9 @@ export class ImmichRepository implements PhotoRepository {
 			description: a.description,
 			albumThumbnailAssetId: a.albumThumbnailAssetId,
 			assetCount: a.assetCount,
+			createdAt: a.createdAt,
+			startDate: a.startDate,
+			endDate: a.endDate,
 		};
 	}
 

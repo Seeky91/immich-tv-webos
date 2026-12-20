@@ -29,6 +29,10 @@ export interface Album {
 	description: string;
 	albumThumbnailAssetId: string | null;
 	assetCount: number;
+	createdAt: string;
+	// Wall-clock dates of the earliest and latest asset, carried in UTC fields; absent on an empty album.
+	startDate?: string;
+	endDate?: string;
 }
 
 export type AssetOrder = 'asc' | 'desc';
