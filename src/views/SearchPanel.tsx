@@ -1,7 +1,7 @@
 import React, {useCallback, useMemo, useState} from 'react';
-import Input from '@enact/sandstone/Input';
 import {PeopleRibbon} from '../components/PeopleRibbon/PeopleRibbon';
 import {QueryStateView} from '../components/QueryStateView';
+import {SearchField} from '../components/SearchField/SearchField';
 import {TimelineGrid} from '../components/TimelineGrid/TimelineGrid';
 import {usePeople} from '../hooks/usePeople';
 import {useSearch} from '../hooks/useSearch';
@@ -12,6 +12,7 @@ import type {RoutePanelProps} from '../types/navigation';
 import css from './SearchPanel.module.less';
 
 const Container = createSpotlightContainer({enterTo: 'default-element'});
+const SEARCH_FIELD_SPOTLIGHT_ID = 'search-field';
 
 type ActiveSearch = SearchQuery | {type: 'person'; value: string};
 
@@ -39,13 +40,10 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 	const textQuery = activeQuery?.type === 'person' ? null : activeQuery;
 	const {groups, isLoading: isSearchLoading, error} = useSearch(textQuery);
 
-	const handleInputChange = useCallback((e: any) => setInputValue(e.value ?? ''), []);
-
-	const handleTextSearch = useCallback((e: any) => {
-		const trimmed = (e.value ?? '').trim();
-		if (trimmed) {
-			setActiveQuery({type: 'smart', value: trimmed});
-		}
+	const handleTextSearch = useCallback((text: string) => {
+		setInputValue(text);
+		// Emptying the box ends a text search; it leaves a person's photos on screen.
+		setActiveQuery((current) => (text ? {type: 'smart', value: text} : current?.type === 'person' ? current : null));
 	}, []);
 
 	const handlePersonSearch = useCallback((personId: string) => {
@@ -59,16 +57,13 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 		<Container className={css.searchPanel}>
 			<div className={css.searchBar}>
 				<div className={css.inputWrapper}>
-					{/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-					<Input
-						placeholder="Search…"
+					<SearchField
 						value={inputValue}
-						onChange={handleInputChange}
-						size="small"
-						iconBefore="search"
-						data-spotlight-default-element
-						className={css.searchInput}
-						{...({onComplete: handleTextSearch} as any)}
+						onChange={handleTextSearch}
+						placeholder="Search your photos"
+						spotlightId={SEARCH_FIELD_SPOTLIGHT_ID}
+						popupTitle="Search your photos"
+						popupHint="Describe them: “dog on the beach”, “birthday cake”"
 					/>
 				</div>
 				<PeopleRibbon
