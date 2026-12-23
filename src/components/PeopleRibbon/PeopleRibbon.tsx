@@ -1,4 +1,4 @@
-import React, {useCallback} from 'react';
+import React, {useCallback, useState} from 'react';
 import Scroller from '@enact/sandstone/Scroller';
 import ri from '@enact/ui/resolution';
 import {SpottableDiv} from '../../utils/spotlight';
@@ -23,16 +23,27 @@ interface PersonItemProps {
 
 const PersonItem: React.FC<PersonItemProps> = ({person, repository, isSelected, onSelect}) => {
 	const handleClick = useCallback(() => onSelect(person.id), [person.id, onSelect]);
+	// Immich v4 sends Cross-Origin-Resource-Policy: same-origin with faces, which blocks a plain
+	// <img> from Chrome 73 on. A CORS request is exempt, and allowed wherever the API calls are.
+	const [attempt, setAttempt] = useState<'plain' | 'cors' | 'unavailable'>('plain');
+	const handleError = useCallback(() => setAttempt((current) => (current === 'plain' ? 'cors' : 'unavailable')), []);
 	return (
 		<SpottableDiv
 			className={`${css.personItem}${isSelected ? ` ${css.selected}` : ''}`}
 			onClick={handleClick}
 		>
-			<img
-				src={repository.faceUrl(person.id)}
-				className={css.face}
-				alt={person.name || 'Unknown person'}
-			/>
+			{attempt === 'unavailable' ? (
+				<div className={css.face} />
+			) : (
+				<img
+					key={attempt}
+					crossOrigin={attempt === 'cors' ? 'anonymous' : undefined}
+					src={repository.faceUrl(person.id)}
+					className={css.face}
+					alt=""
+					onError={handleError}
+				/>
+			)}
 			<span className={css.name}>{person.name || 'Unknown'}</span>
 		</SpottableDiv>
 	);
