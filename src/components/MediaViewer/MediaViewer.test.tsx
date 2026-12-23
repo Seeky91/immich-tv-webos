@@ -1,6 +1,7 @@
 import React from 'react';
-import {cleanup, fireEvent, render, screen} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, within} from '@testing-library/react';
 import Spotlight from '@enact/spotlight';
+import {FloatingLayerDecorator} from '@enact/ui/FloatingLayer';
 import {spottableClass} from '@enact/spotlight/Spottable';
 import {RepositoryProvider} from '../../domain/RepositoryContext';
 import type {PhotoRepository} from '../../domain/PhotoRepository';
@@ -14,21 +15,26 @@ const assets = [asset('a', 'IMAGE'), asset('b', 'IMAGE'), asset('v', 'VIDEO'), a
 const getAssetAt = (index: number) => assets[index] ?? null;
 const onNavigate = jest.fn();
 const onClose = jest.fn();
+const onStartSlideshow = jest.fn();
 let load: jest.SpyInstance;
 
 const video = () => document.querySelector('video');
 
+// Tooltips open in a layer the app's theme provides.
+const Layer = FloatingLayerDecorator('div') as React.ComponentType<{children: React.ReactNode}>;
 const viewer = (index: number) => (
 	<RepositoryProvider repository={repository}>
-		<MediaViewer
-			getAssetAt={getAssetAt}
-			totalCount={assets.length}
-			currentIndex={index}
-			position=""
-			onClose={onClose}
-			onNavigate={onNavigate}
-			onStartSlideshow={jest.fn()}
-		/>
+		<Layer>
+			<MediaViewer
+				getAssetAt={getAssetAt}
+				totalCount={assets.length}
+				currentIndex={index}
+				position=""
+				onClose={onClose}
+				onNavigate={onNavigate}
+				onStartSlideshow={onStartSlideshow}
+			/>
+		</Layer>
 	</RepositoryProvider>
 );
 const photo = () => screen.queryByAltText('');
@@ -48,6 +54,125 @@ afterAll(() => {
 	jest.restoreAllMocks();
 });
 beforeEach(() => jest.clearAllMocks());
+
+describe('keys', () => {
+	const press = (key: string) => fireEvent.keyDown(document.activeElement!, {key, keyCode: {ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, GoBack: 461, Enter: 13}[key]});
+	const actions = () => within(document.querySelector<HTMLElement>('[data-spotlight-id="media-viewer-actions"]')!).getAllByRole('button');
+	const isBarHidden = () => !!document.querySelector('.chrome.hidden');
+	const goIdle = () => act(() => { jest.advanceTimersByTime(4000); });
+
+	beforeEach(() => {
+		jest.useFakeTimers();
+		Spotlight.setPointerMode(false);
+	});
+	afterEach(() => jest.useRealTimers());
+
+	test('left and right turn the pages, and stop at both ends', () => {
+		const {rerender} = render(viewer(1));
+		expect(document.activeElement).toBe(stage());
+		press('ArrowLeft');
+		press('ArrowRight');
+		expect(onNavigate.mock.calls).toEqual([['prev'], ['next']]);
+
+		onNavigate.mockClear();
+		rerender(viewer(0));
+		press('ArrowLeft');
+		rerender(viewer(assets.length - 1));
+		press('ArrowRight');
+		expect(onNavigate).not.toHaveBeenCalled();
+	});
+
+	test('down goes to the action bar, where left and right move between its buttons, and up leaves it', () => {
+		render(viewer(1));
+		// Side by side, for Spotlight's geometry: jsdom has none.
+		actions().forEach((button, i) => { button.getBoundingClientRect = () => ({left: 100 * i, right: 100 * i + 80, top: 0, bottom: 80, width: 80, height: 80} as DOMRect); });
+		press('ArrowDown');
+		expect(document.activeElement).toBe(actions()[0]);
+		press('ArrowRight');
+		expect(document.activeElement).toBe(actions()[1]);
+		press('ArrowDown');
+		expect(document.activeElement).toBe(actions()[1]);
+		press('ArrowLeft');
+		press('ArrowLeft');
+		expect(document.activeElement).toBe(actions()[0]);
+		expect(onNavigate).not.toHaveBeenCalled();
+
+		press('ArrowUp');
+		expect(document.activeElement).toBe(stage());
+		press('ArrowRight');
+		expect(onNavigate.mock.calls).toEqual([['next']]);
+	});
+
+	test('the bar turns the photo, starts the slideshow and closes the viewer, in this order', () => {
+		render(viewer(1));
+		const [rotate, slideshow, close] = actions();
+		expect(actions()).toHaveLength(3);
+		const turns = [1, 2, 3, 4].map(() => {
+			fireEvent.click(rotate!);
+			return photo()!.style.transform;
+		});
+		expect(turns).toEqual(['rotate(90deg)', 'rotate(180deg)', 'rotate(270deg)', '']);
+		expect(onStartSlideshow).not.toHaveBeenCalled();
+		fireEvent.click(slideshow!);
+		expect(onStartSlideshow).toHaveBeenCalledTimes(1);
+		expect(onClose).not.toHaveBeenCalled();
+		fireEvent.click(close!);
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
+	test('the bar fades out and gives the focus back; the key that brings it back does nothing else', () => {
+		render(viewer(1));
+		press('ArrowDown');
+		goIdle();
+		expect(isBarHidden()).toBe(true);
+		expect(document.activeElement).toBe(stage());
+
+		// Turning the pages leaves it hidden.
+		press('ArrowRight');
+		expect(isBarHidden()).toBe(true);
+		press('ArrowDown');
+		expect(isBarHidden()).toBe(false);
+		expect(document.activeElement).toBe(stage());
+		press('ArrowDown');
+		expect(document.activeElement).toBe(actions()[0]);
+	});
+
+	test('back closes the viewer, from the action bar too', () => {
+		render(viewer(1));
+		press('GoBack');
+		press('ArrowDown');
+		press('GoBack');
+		expect(onClose).toHaveBeenCalledTimes(2);
+	});
+
+	test('a video has no action bar, its close button is at the top, and up stays there', () => {
+		render(viewer(2));
+		expect(document.querySelector('[data-spotlight-id="media-viewer-actions"]')).toBeNull();
+		const focused = document.activeElement;
+		press('ArrowUp');
+		expect(document.activeElement).toBe(focused);
+		press('ArrowLeft');
+		press('ArrowRight');
+		expect(onNavigate.mock.calls).toEqual([['prev'], ['next']]);
+		fireEvent.click(document.querySelector('[data-spotlight-id="media-viewer-close"]')!);
+		press('GoBack');
+		expect(onClose).toHaveBeenCalledTimes(2);
+	});
+});
+
+test('the photos on both sides are asked for ahead, not the videos', () => {
+	const asked: string[] = [];
+	jest.spyOn(window, 'Image').mockImplementation(() => Object.defineProperty({}, 'src', {
+		set: (url: string) => {
+			asked.push(url);
+		},
+	}) as HTMLImageElement);
+	const {rerender} = render(viewer(1));
+	expect(asked).toEqual(['/preview/a']);
+	rerender(viewer(0));
+	expect(asked).toEqual(['/preview/a', '/preview/b']);
+	(window.Image as unknown as jest.SpyInstance).mockRestore();
+});
 
 test('a photo that fails gives way to a message, for that photo only', () => {
 	const {rerender} = render(viewer(0));

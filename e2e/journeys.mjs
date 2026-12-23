@@ -244,6 +244,34 @@ export const journeys = {
 		await tv.expectFocusOnPhoto(second);
 	},
 
+	async 'slideshow of a person'(tv, server) {
+		const [zoe] = people;
+		await openPhotos(tv, server, {immich_slideshow: {intervalSeconds: 5, order: 'shuffle'}});
+		await openView(tv, 'Search');
+		await tv.choose(zoe.name);
+		const first = zoe.photos[0].number;
+		await expectPhoto(tv, first);
+		await tv.press('down ok');
+		await tv.expectPicture(first);
+		await tv.press('down');
+		await tv.chooseIcon('Slideshow');
+		await tv.expectText('Pause');
+		// Drawn by the server, from any month: Back goes to where that photo is.
+		await tv.expect('another photo of her by itself', async () => {
+			const shown = await tv.picture();
+			return zoe.photos.slice(1).some(({number}) => number === shown?.photo);
+		}, 8000);
+		const {photo} = await tv.picture();
+		if (monthOf(photo) === monthOf(first)) throw new Error(`photo ${photo} is of the same month: the journey proves nothing`);
+		await tv.press('back');
+		await tv.expectNoText('Pause');
+		await tv.expectPicture(photo);
+		await tv.press('back');
+		await tv.expectFocusOnPhoto(photo);
+		await tv.press('back');
+		await tv.expectFocus(zoe.name);
+	},
+
 	async 'albums'(tv, server) {
 		await openPhotos(tv, server);
 		await openView(tv, 'Albums');

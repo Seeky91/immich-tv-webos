@@ -197,8 +197,9 @@ async function readBody(request) {
 	return text ? JSON.parse(text) : {};
 }
 
-function createApi(version, problems) {
+function createApi(version, problems, delays) {
 	const routes = createRoutes(version);
+	const latencyOf = (url) => LATENCY_MS + Math.max(0, ...[...delays].filter(([part]) => url.includes(part)).map(([, ms]) => ms));
 
 	const answer = async (request, response) => {
 		const {pathname, searchParams: query} = new URL(request.url, 'http://api');
@@ -215,7 +216,7 @@ function createApi(version, problems) {
 		}
 		try {
 			const body = await readBody(request);
-			await new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
+			await new Promise((resolve) => setTimeout(resolve, latencyOf(request.url)));
 			if (`${request.method} ${pathname}` === 'POST /api/auth/login') {
 				sendJson(201, signIn(body));
 				return;
@@ -275,16 +276,21 @@ const listen = (server, port) =>
 		server.listen(port, '127.0.0.1', resolve);
 	});
 
-/** `problems` fills with what the app asked and the fake server couldn't answer. */
+/**
+ * `problems` fills with what the app asked and the fake server couldn't answer. `delays`: the milliseconds
+ * added to the answers whose address holds a text, such as 'timeBucket=2025-12-01'.
+ */
 export async function startServer({dist, port, version}) {
 	const problems = [];
-	const servers = [createApp(dist), createApi(version, problems)];
+	const delays = new Map();
+	const servers = [createApp(dist), createApi(version, problems, delays)];
 	await listen(servers[0], port);
 	await listen(servers[1], port + 1);
 	return {
 		appUrl: `http://127.0.0.1:${port}/index.html`,
 		apiUrl: `http://127.0.0.1:${port + 1}`,
 		problems,
+		delays,
 		close: () => {
 			for (const server of servers) {
 				server.close();

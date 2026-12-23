@@ -36,6 +36,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => v
 
 async function play(name, tv, server) {
 	server.problems.length = 0;
+	server.delays.clear();
 	await journeys[name](tv, server);
 	const problems = [...(await tv.errors()).map((error) => `uncaught error in the app: ${error}`), ...server.problems];
 	if (problems.length) throw new Error(problems.join('\n'));
