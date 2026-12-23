@@ -15,11 +15,13 @@ function isHostKeptWhole(host) {
 	});
 }
 
-// Same fields as a URL instance, or null where `new URL()` would throw.
+// Same fields as a URL instance, or null where `new URL()` would throw, and for port 0: http.request()
+// takes it for the default port, which would send the credentials to another server.
 function parseUrl(text) {
 	if (typeof url.URL === 'function') {
 		try {
-			return new url.URL(text);
+			var whole = new url.URL(text);
+			return whole.port === '0' ? null : whole;
 		} catch (e) {
 			return null;
 		}
@@ -28,7 +30,8 @@ function parseUrl(text) {
 	// malformed port, which would send the credentials to another host or port.
 	var authority = /^[a-z][a-z0-9+.-]*:\/\/([^\/?#\\]*)/i.exec(String(text));
 	var hostAndPort = authority && /^(?:.*@)?(\[.*\]|[^:]+)(?::(\d*))?$/.exec(authority[1]);
-	if (!hostAndPort || !isHostKeptWhole(hostAndPort[1]) || Number(hostAndPort[2] || 0) > 65535) return null;
+	if (!hostAndPort || !isHostKeptWhole(hostAndPort[1])) return null;
+	if (hostAndPort[2] && (Number(hostAndPort[2]) === 0 || Number(hostAndPort[2]) > 65535)) return null;
 	var parsed = url.parse(String(text));
 	if (!parsed.protocol || !parsed.hostname) return null;
 	return {

@@ -75,7 +75,8 @@ function postJson(urlString, body) {
 // Failures resolve to user-facing errors; the password is never retained.
 function login(serverUrl, email, password) {
 	var base = normalizeBaseUrl(serverUrl);
-	if (!/^https?:\/\//.test(base)) {
+	// Phone keyboards capitalise the first letter.
+	if (!/^https?:\/\//i.test(base)) {
 		return Promise.resolve({ok: false, error: 'Server URL must start with http:// or https://'});
 	}
 	return postJson(apiUrl(base) + '/auth/login', {email: email, password: password}).then(

@@ -114,6 +114,15 @@ describe('AuthForm', () => {
 		expect(onSubmit).not.toHaveBeenCalled();
 	});
 
+	test('one whose scheme was capitalised by the keyboard is', () => {
+		const onSubmit = jest.fn(async () => ({success: true as const}));
+		render(<AuthForm initialUrl="Https://immich.local" onSubmit={onSubmit} onBack={() => {}} />);
+		fireEvent.click(screen.getByRole('tab', {name: /API Key/}));
+		fireEvent.change(screen.getByPlaceholderText('API Key'), {target: {value: 'k'}});
+		fireEvent.click(screen.getByRole('button', {name: /Connect/i}));
+		expect(onSubmit).toHaveBeenCalledWith({method: AuthMethod.API_KEY, baseUrl: 'Https://immich.local', apiKey: 'k'});
+	});
+
 	test('shows error returned by onSubmit', async () => {
 		const onSubmit = jest.fn().mockResolvedValue({success: false, errorMessage: 'nope'});
 		render(<AuthForm initialUrl="http://x" onSubmit={onSubmit} onBack={() => {}} />);

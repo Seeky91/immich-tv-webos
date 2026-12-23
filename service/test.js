@@ -111,6 +111,11 @@ test('login tells a server without password sign-in from a wrong password', func
 
 /* ── end-to-end against a stub Immich ── */
 
+function answerToken(req, res) {
+	res.writeHead(201, {'Content-Type': 'application/json'});
+	res.end('{"accessToken":"tok123"}');
+}
+
 function withServers(stubHandler, body) {
 	var session = null;
 	var stub = http.createServer(stubHandler);
@@ -171,6 +176,51 @@ test('approve: full happy path stores token and pending→approved', function ()
 			});
 		}
 	);
+});
+
+test('approve: a scheme capitalised by the phone keyboard is accepted', function () {
+	return withServers(answerToken, function (ctx) {
+		var session = pairing.createSession(Date.now());
+		ctx.setSession(session);
+		return postJson(ctx.pairingPort, '/approve', {
+			code: session.code,
+			serverUrl: 'Http://127.0.0.1:' + ctx.stubPort,
+			email: 'q@e.fr',
+			password: 'secret'
+		}).then(function (res) {
+			assert.deepEqual(res.json, {ok: true});
+			assert.strictEqual(pairing.consumeResult(session).accessToken, 'tok123');
+		});
+	});
+});
+
+test('approve: the phone is not told it worked when the TV left meanwhile, or the code ran out', function () {
+	function approveWhile(meanwhile) {
+		return withServers(
+			function (req, res) {
+				meanwhile.now();
+				answerToken(req, res);
+			},
+			function (ctx) {
+				var session = pairing.createSession(Date.now());
+				ctx.setSession(session);
+				meanwhile.now = function () { meanwhile.act(ctx, session); };
+				return postJson(ctx.pairingPort, '/approve', {
+					code: session.code,
+					serverUrl: 'http://127.0.0.1:' + ctx.stubPort,
+					email: 'q@e.fr',
+					password: 'secret'
+				}).then(function (res) {
+					assert.strictEqual(res.json.ok, false);
+					assert.ok(/Start again on the TV/.test(res.json.error));
+					assert.strictEqual(session.result, null);
+				});
+			}
+		);
+	}
+	return approveWhile({act: function (ctx) { ctx.setSession(null); }}).then(function () {
+		return approveWhile({act: function (ctx, session) { session.expiresAt = 0; }});
+	});
 });
 
 test('approve: wrong password leaves the session pending for a retry', function () {
@@ -268,7 +318,9 @@ function parseUrlWithoutClass(text) {
 
 test('parseUrl refuses a malformed authority instead of guessing a host or a port', function () {
 	['http://immich.test:abc', 'http://immich.test:2283x', 'http://immich.test:22 83', 'http://immich.test:99999',
-		'http://192.168.1.10:2283:2283', 'http://ex ample.com', 'http://192.168.1.10 :2283', 'http://[fd00::1'].forEach(function (text) {
+		'http://192.168.1.10:2283:2283', 'http://ex ample.com', 'http://192.168.1.10 :2283', 'http://[fd00::1',
+		// Node replaces port 0 with the default one: another server.
+		'http://immich.test:0', 'https://immich.test:00/photos', 'http://[fd00::1]:0'].forEach(function (text) {
 		assert.strictEqual(compat.parseUrl(text), null, text);
 		assert.strictEqual(parseUrlWithoutClass(text), null, text);
 	});
@@ -300,6 +352,8 @@ test('parseUrl keeps valid servers', function () {
 		['http://user:pw@immich.test:2283', 'immich.test', '2283'],
 		['http://photos.b\u00fccher.test', 'photos.xn--bcher-kva.test', ''],
 		['http://nas.local.:2283', 'nas.local.', '2283'],
+		['http://immich.test:', 'immich.test', ''],
+		['Https://immich.test:8443', 'immich.test', '8443'],
 	].forEach(function (c) {
 		[compat.parseUrl(c[0]), parseUrlWithoutClass(c[0])].forEach(function (u) {
 			assert.strictEqual(u.hostname, c[1], c[0]);

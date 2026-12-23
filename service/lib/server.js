@@ -14,6 +14,7 @@ var pairing = require('./pairing');
 var immich = require('./immich');
 
 var MAX_BODY_BYTES = 16 * 1024;
+var EXPIRED = 'This pairing session has expired. Start again on the TV.';
 
 var pageCache = null;
 function verifyPage() {
@@ -93,10 +94,7 @@ function createPairingServer(context) {
 				var session = context.getSession();
 				var codeStatus = pairing.checkCode(session, now(), body.code);
 				if (codeStatus !== 'ok') {
-					var message =
-						codeStatus === 'bad_code'
-							? "That code doesn't match the one on the TV"
-							: 'This pairing session has expired. Start again on the TV.';
+					var message = codeStatus === 'bad_code' ? "That code doesn't match the one on the TV" : EXPIRED;
 					sendJson(res, 400, {ok: false, error: message});
 					return;
 				}
@@ -106,12 +104,13 @@ function createPairingServer(context) {
 						sendJson(res, 401, {ok: false, error: login.error});
 						return;
 					}
-					pairing.markApproved(session, now(), {
+					// The TV may have left its sign-in screen, or the code run out, while Immich was answering.
+					var isDelivered = context.getSession() === session && pairing.markApproved(session, now(), {
 						baseUrl: immich.normalizeBaseUrl(body.serverUrl),
 						email: String(body.email),
 						accessToken: login.accessToken
 					});
-					sendJson(res, 200, {ok: true});
+					sendJson(res, isDelivered ? 200 : 400, isDelivered ? {ok: true} : {ok: false, error: EXPIRED});
 				});
 			})
 			.catch(function () {
