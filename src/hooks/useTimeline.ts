@@ -13,14 +13,14 @@ import {arrowsAtRest} from '../utils/heldKey';
 function scopeKey(scope: TimelineScope): string {
 	switch (scope.kind) {
 		case 'main':
-			return scope.withPartners ? 'main' : 'main:own';
+		case 'recent':
+			return scope.withPartners ? scope.kind : `${scope.kind}:own`;
 		case 'album':
 			return `album:${scope.albumId}:${scope.order}`;
 		case 'person':
 			return `person:${scope.personId}`;
 		case 'favorites':
 		case 'archive':
-		case 'recent':
 			return scope.kind;
 	}
 }

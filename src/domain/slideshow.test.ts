@@ -206,9 +206,9 @@ describe('createSlideshowPlaylist', () => {
 		expect(await playlist.next()).not.toBeNull();
 	});
 
-	test('the library without the photos of partners is shuffled here: the server would draw among them too', async () => {
+	test.each(['main', 'recent'] as const)('%s without the photos of partners is shuffled here: the server would draw among them too', async (kind) => {
 		const fetchMonth = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets: monthImages(timeBucket), count: 3}]));
-		const shown = await drain(albumShuffle(fetchMonth, {kind: 'main', withPartners: false}), months.length * 3);
+		const shown = await drain(albumShuffle(fetchMonth, {kind, withPartners: false}), months.length * 3);
 		expect([...shown].sort()).toEqual(months.flatMap(monthImages).map((asset) => asset.id).sort());
 	});
 
@@ -239,7 +239,7 @@ describe('createSlideshowPlaylist', () => {
 		expect(videosOnly).toHaveBeenCalledTimes(months.length);
 
 		const fetchMonth = jest.fn();
-		const others: TimelineScope[] = [MAIN_TIMELINE, {kind: 'recent'}, {kind: 'person', personId: 'p1'}, ownAlbum];
+		const others: TimelineScope[] = [MAIN_TIMELINE, {kind: 'recent', withPartners: true}, {kind: 'person', personId: 'p1'}, ownAlbum];
 		for (const scope of others) expect(await albumShuffle(fetchMonth, scope).next()).toBeNull();
 		expect(fetchMonth).not.toHaveBeenCalled();
 	});

@@ -56,7 +56,7 @@ export type TimelineScope =
 	| {kind: 'person'; personId: string}
 	| {kind: 'favorites'}
 	| {kind: 'archive'}
-	| {kind: 'recent'};
+	| {kind: 'recent'; withPartners: boolean};
 
 // Those the server draws at random among the right photos: its draw among favorites or archived photos brings in
 // the partners' own.

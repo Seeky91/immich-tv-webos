@@ -40,7 +40,7 @@ function timelineScopeParams(scope: TimelineScope): string {
 		case 'archive':
 			return 'visibility=archive&withStacked=true';
 		case 'recent':
-			return `${libraryParams(true)}&orderBy=createdAt`;
+			return `${libraryParams(scope.withPartners)}&orderBy=createdAt`;
 	}
 }
 

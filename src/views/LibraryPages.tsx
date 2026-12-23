@@ -6,9 +6,10 @@ import type {TimelineScope} from '../domain/types';
 import {useSearch, type SearchQuery} from '../hooks/useSearch';
 import {useT} from '../i18n';
 import type {PageProps} from '../types/navigation';
+import {partnerPhotos} from '../utils/settings';
+import {useStoreValue} from '../utils/valueStore';
 
 const VIDEOS: SearchQuery = {type: 'videos'};
-const RECENT: TimelineScope = {kind: 'recent'};
 const ARCHIVE: TimelineScope = {kind: 'archive'};
 
 // No timeline of videos on the server, hence no date rail here. Nor a slideshow, which leaves videos out.
@@ -35,7 +36,10 @@ export const VideosPage: React.FC<PageProps> = ({onBack, contentWidth}) => {
 
 export const RecentPage: React.FC<PageProps> = (page) => {
 	const t = useT();
-	return <TimelinePage {...page} scope={RECENT} title={t('recentlyAdded')} />;
+	// Those of Photos, in another order: hence the same setting.
+	const withPartners = useStoreValue(partnerPhotos);
+	const scope = useMemo<TimelineScope>(() => ({kind: 'recent', withPartners}), [withPartners]);
+	return <TimelinePage {...page} scope={scope} title={t('recentlyAdded')} />;
 };
 
 export const ArchivePage: React.FC<PageProps> = (page) => {

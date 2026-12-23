@@ -7,6 +7,7 @@ import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import type {TimelineAsset, TimelineBucket, TimelineScope} from '../domain/types';
 import {simulateScreen} from '../testing/simulatedScreen';
+import {partnerPhotos} from '../utils/settings';
 import {DetailPage} from './DetailPage';
 import FavoritesPanel from './FavoritesPanel/FavoritesPanel';
 import {Page} from './Page';
@@ -83,9 +84,15 @@ test('no favorites: says how to have some, with nothing to start', async () => {
 });
 
 test('recently added: the days are those of the import', async () => {
-	expect(await open(detail('recent'), [month('2026-03-01', 1)], [photo('a', {addedAt: '2024-03-08T09:00:00.000Z'})])).toEqual({kind: 'recent'});
+	expect(await open(detail('recent'), [month('2026-03-01', 1)], [photo('a', {addedAt: '2024-03-08T09:00:00.000Z'})])).toEqual({kind: 'recent', withPartners: true});
 	expect(texts()).toContain('Fri, Mar 8, 2024');
 	expect(texts()).not.toContain('2019');
+});
+
+test('recently added: without the photos of partners once Photos goes without them', async () => {
+	partnerPhotos.set(false);
+	expect(await open(detail('recent'), [month('2026-03-01', 1)], [photo('a')])).toEqual({kind: 'recent', withPartners: false});
+	partnerPhotos.set(true);
 });
 
 test('an empty archive gives the focus to the arrow', async () => {

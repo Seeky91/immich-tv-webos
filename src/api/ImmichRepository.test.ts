@@ -109,7 +109,8 @@ describe('ImmichRepository timeline endpoints', () => {
 		// The server refuses the partners here, and draws among their photos all the same.
 		['the favorites', {kind: 'favorites'}, 'isFavorite=true&withStacked=true', null],
 		['the archive', {kind: 'archive'}, 'visibility=archive&withStacked=true', null],
-		['the latest added', {kind: 'recent'}, 'visibility=timeline&withPartners=true&withStacked=true&orderBy=createdAt', {visibility: 'timeline'}],
+		['the latest added', {kind: 'recent', withPartners: true}, 'visibility=timeline&withPartners=true&withStacked=true&orderBy=createdAt', {visibility: 'timeline'}],
+		['the latest added without the photos of partners', {kind: 'recent', withPartners: false}, 'visibility=timeline&withStacked=true&orderBy=createdAt', null],
 	])('%s: what the server is asked for', async (_, scope, params, draw) => {
 		const fetch = jest.fn(async (path: string) => (path.startsWith('/timeline/bucket?') ? {id: [], isImage: [], ratio: [], fileCreatedAt: [], duration: []} : []));
 		const repo = repoWithFetch(fetch);
@@ -129,7 +130,8 @@ describe('ImmichRepository timeline endpoints', () => {
 		const columnar = {id: ['old'], isImage: [true], ratio: [1], fileCreatedAt: [taken], createdAt: [added], duration: [null]};
 		const drawn = [{id: 'old', type: 'IMAGE', fileCreatedAt: taken, createdAt: added, duration: null}];
 		const repo = repoWithFetch(jest.fn(async (path: string) => (path === '/search/random' ? drawn : columnar)));
-		for (const photos of [await repo.getBucketAssets('2026-12-01', {kind: 'recent'}), await repo.searchRandomImages({kind: 'recent'}, 50)]) {
+		const recent: RandomScope = {kind: 'recent', withPartners: true};
+		for (const photos of [await repo.getBucketAssets('2026-12-01', recent), await repo.searchRandomImages(recent, 50)]) {
 			expect(photos).toMatchObject([{localDateTime: taken, addedAt: added}]);
 			expect(groupAssetsByDay(photos)[0]!.timeBucket).toBe('2026-12-23');
 		}
