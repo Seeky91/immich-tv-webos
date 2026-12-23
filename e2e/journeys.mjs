@@ -1,5 +1,5 @@
 // The journeys of a user with a remote. Each one starts the app anew, on a TV that remembers what `launch` gives.
-import {albums, alice, ARCHIVED, bob, KYOTO, LISBON, OSLO, people, photos, SEARCHES} from './library.mjs';
+import {albums, alice, ARCHIVED, bob, changes, KYOTO, LISBON, OSLO, people, photos, SEARCHES} from './library.mjs';
 
 const TIMELINE = photos.filter(({owner, isArchived}) => owner === alice && !isArchived);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -391,6 +391,145 @@ export const journeys = {
 		// Those months are there, above.
 		await tv.press('up', 8);
 		await tv.expect('the focus on the newest photos', async () => monthOf((await tv.settle()).photo) === 'Dec 2025');
+	},
+
+	async 'photos that come in and go'(tv, server) {
+		await openPhotos(tv, server);
+		// At the very top, a new photo shows by itself, and the focus stays on the first one.
+		const newest = changes.add('2025-12-28T22:00:00');
+		await tv.leaveAndComeBack();
+		await tv.expectFocusOnPhoto(newest);
+		await tv.press('right');
+		await tv.expectFocusOnPhoto(0);
+		// Of a month that wasn't there, and whose thumbnail isn't ready.
+		const next = changes.add('2026-01-03T10:00:00');
+		photoOf(next).isNew = true;
+		await tv.leaveAndComeBack();
+		await expectPhoto(tv, next);
+		await tv.expectFocusOnPhoto(0);
+		photoOf(next).isNew = false;
+		await tv.leaveAndComeBack();
+		await tv.expect('the thumbnail once it is ready', async () => (await tv.photos()).find(({photo}) => photo === next).hasPicture);
+
+		// The photo in focus goes: the next one takes the focus, on the way back from another view.
+		changes.remove(0);
+		await tv.leaveAndComeBack();
+		await tv.expectFocusOnPhoto(1);
+		await openView(tv, 'Albums');
+		await tv.expectText('Garden');
+		changes.remove(newest, next);
+		await openView(tv, 'Photos');
+		await tv.expect('photo 1 to come first', async () => numbersIn(await tv.photos())[0] === 1 || numbersIn(await tv.photos()).join(' '));
+	},
+
+	async 'changes far from the first photos'(tv, server) {
+		await openPhotos(tv, server);
+		await tv.hold('down', 2500);
+		await tv.wait(1500);
+		const before = await tv.settle();
+		const shown = await tv.photos();
+		const isSame = async (photo) => {
+			const seen = (await tv.photos()).find((candidate) => candidate.photo === photo.photo);
+			return !!seen && Math.abs(seen.box.top - photo.box.top) <= 1 && Math.abs(seen.box.left - photo.box.left) <= 1;
+		};
+		// Above: a new month, a month that goes, a month that changes. On the screen itself: nothing moves.
+		changes.add('2026-01-03T10:00:00');
+		changes.add('2025-12-29T10:00:00');
+		changes.remove(...photos.filter(({number}) => monthOf(number) === 'Nov 2025').map(({number}) => number));
+		await tv.leaveAndComeBack();
+		await tv.wait(1500);
+		await tv.expectFocusOnPhoto(before.photo);
+		for (const photo of shown) if (!(await isSame(photo))) throw new Error(`photo ${photo.photo} has moved`);
+
+		// Last of its day or not, the photo in focus leaves it to one next to it.
+		const {takenAt} = photoOf(before.photo);
+		const day = photos.filter((photo) => photo.takenAt.slice(0, 10) === takenAt.slice(0, 10)).map(({number}) => number);
+		const place = day.indexOf(before.photo);
+		changes.remove(before.photo);
+		await tv.leaveAndComeBack();
+		await tv.expectFocusOnPhoto(day[place + 1] ?? day[place - 1] ?? before.photo + 1);
+		await tv.hold('up', 5000);
+		await tv.expect('the new month at the top', async () => numbersIn(await tv.photos()).includes(9000));
+	},
+
+	async 'an album and a person that change'(tv, server) {
+		const [first, second] = album('Lighthouse');
+		const [zoe] = people;
+		await openPhotos(tv, server);
+		await openAlbum(tv, 'Lighthouse');
+		await tv.expectText('8 items');
+		await tv.press('back');
+		await tv.expectFocus('Lighthouse');
+		const lighthouse = albums.find(({name}) => name === 'Lighthouse');
+		const added = changes.add('2025-12-20T09:00:00', lighthouse);
+		await tv.press('ok');
+		await tv.expectFocusOnPhoto(added);
+		await tv.expectText('9 items');
+		changes.remove(added, first);
+		await tv.leaveAndComeBack();
+		await tv.expectFocusOnPhoto(second);
+		await tv.expectText('7 items');
+		changes.remove(...album('Lighthouse'));
+		await tv.leaveAndComeBack();
+		await tv.expectText('This album is empty.');
+		await tv.press('back');
+		await tv.expectFocus('Lighthouse');
+
+		await openView(tv, 'Search');
+		await tv.choose(zoe.name);
+		await expectPhoto(tv, zoe.photos[0].number);
+		const portrait = changes.add('2025-12-30T09:00:00', zoe);
+		await tv.leaveAndComeBack();
+		await expectPhoto(tv, portrait);
+	},
+
+	async 'photo deleted while on the whole screen'(tv, server) {
+		await openPhotos(tv, server, {immich_slideshow: {intervalSeconds: 5, order: 'sequential'}});
+		await tv.press('right right ok');
+		await tv.expectPicture(2);
+		const newest = changes.add('2025-12-28T22:00:00');
+		changes.remove(2, 4);
+		await tv.leaveAndComeBack();
+		await tv.wait(1500);
+		await tv.expectPicture(2);
+		await tv.press('left right');
+		await tv.expectPicture(2);
+		await tv.expectText(`3 / ${TIMELINE.length}`);
+		await tv.press('back');
+		await expectPhoto(tv, newest);
+		await tv.expectFocusOnPhoto(3);
+
+		// The slideshow goes over one that goes while it runs.
+		await tv.press('ok');
+		await tv.expectPicture(3);
+		await tv.press('down');
+		await tv.chooseIcon('Slideshow');
+		await tv.expectText('Pause');
+		changes.remove(6);
+		await tv.expect('the photo after the one deleted', async () => (await tv.picture())?.photo === 7, 20000);
+		await tv.press('back');
+		await tv.expectNoText('Pause');
+		await tv.press('back');
+		await tv.expectFocusOnPhoto(7);
+	},
+
+	async 'server down during a check'(tv, server) {
+		await openPhotos(tv, server);
+		await tv.press('right');
+		const shown = numbersIn(await tv.photos());
+		changes.remove(1);
+		for (const outage of ['/timeline/buckets', '/timeline/bucket?']) {
+			server.outages.clear();
+			server.outages.add(outage);
+			await tv.leaveAndComeBack();
+			await tv.wait(5000);
+			await tv.expectFocusOnPhoto(1);
+			await tv.expectNoText('Try again');
+			if (numbersIn(await tv.photos()).join() !== shown.join()) throw new Error('the photos on screen have changed');
+		}
+		server.outages.clear();
+		await tv.leaveAndComeBack();
+		await tv.expectFocusOnPhoto(2);
 	},
 
 	async 'switch accounts'(tv, server) {

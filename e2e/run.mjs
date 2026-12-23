@@ -3,6 +3,7 @@ import {existsSync, mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {createBrowser} from './browser.mjs';
 import {journeys} from './journeys.mjs';
+import {changes} from './library.mjs';
 import {createRemote} from './remote.mjs';
 import {startServer} from './server.mjs';
 
@@ -37,6 +38,8 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => v
 async function play(name, tv, server) {
 	server.problems.length = 0;
 	server.delays.clear();
+	server.outages.clear();
+	changes.undo();
 	await journeys[name](tv, server);
 	const problems = [...(await tv.errors()).map((error) => `uncaught error in the app: ${error}`), ...server.problems];
 	if (problems.length) throw new Error(problems.join('\n'));

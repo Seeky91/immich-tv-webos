@@ -18,6 +18,13 @@ export function installProbe() {
 	// platformBack asks the system to leave the app: it is what Back does at a root view.
 	window.webOSSystem = window.PalmSystem = {identifier: 'e2e', locale, deviceInfo: '{}', platformBack: () => probe.exits++, activate: () => {}, stageReady: () => {}};
 
+	/** What the page is told when another app covers this one, and when it comes back. */
+	probe.setForeground = (isForeground) => {
+		Object.defineProperty(document, 'visibilityState', {configurable: true, value: isForeground ? 'visible' : 'hidden'});
+		Object.defineProperty(document, 'hidden', {configurable: true, value: !isForeground});
+		document.dispatchEvent(new window.Event('visibilitychange', {bubbles: true}));
+	};
+
 	const all = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 	const isVisible = (element) => {
 		const box = element.getBoundingClientRect();

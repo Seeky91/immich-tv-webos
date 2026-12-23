@@ -86,11 +86,10 @@ function createRoutes(version) {
 			id: album.id,
 			albumName: album.name,
 			description: '',
-			albumThumbnailAssetId: album.photos[0].id,
+			albumThumbnailAssetId: album.photos[0]?.id ?? null,
 			assetCount: album.photos.length,
 			createdAt: '2025-12-31T10:00:00.000Z',
-			startDate: `${album.photos[album.photos.length - 1].takenAt}.000Z`,
-			endDate: `${album.photos[0].takenAt}.000Z`,
+			...(album.photos.length > 0 && {startDate: `${album.photos[album.photos.length - 1].takenAt}.000Z`, endDate: `${album.photos[0].takenAt}.000Z`}),
 			order: 'desc',
 			shared: guests.length > 0,
 			...(isV2 ? {ownerId: album.owner.id, assets: [], albumUsers: guests} : {albumUsers: [{user: {id: album.owner.id, name: album.owner.name}, role: 'owner'}, ...guests]}),
@@ -129,7 +128,8 @@ function createRoutes(version) {
 				isFavorite: month.map(() => false),
 				isTrashed: month.map(() => false),
 				livePhotoVideoId: month.map(() => null),
-				thumbhash: month.map(() => null),
+				// Null while the server has not made the thumbnail yet.
+				thumbhash: month.map(({isNew}) => (isNew ? null : '1QcSHQRnh493V4dIh4eXh1h4kJUI')),
 			};
 		}],
 		['GET', '/albums', 'album.read', ({user, query}) => {
@@ -161,7 +161,11 @@ function createRoutes(version) {
 			const drawn = searched(source, request).filter((photo) => type !== 'IMAGE' || isImage(photo));
 			return drawn.slice().sort((a, b) => ((a.number * 7919) % 1009) - ((b.number * 7919) % 1009)).slice(0, size).map((photo) => describePhoto(photo));
 		}],
-		['GET', '/assets/:id/thumbnail', 'asset.view', ({id, query}) => ({type: 'image/svg+xml', content: drawPhoto(findPhoto(id), query.get('size')), isMedia: true})],
+		['GET', '/assets/:id/thumbnail', 'asset.view', ({id, query}) => {
+			const photo = findPhoto(id);
+			if (photo.isNew) throw new HttpError(404, 'Asset media not found');
+			return {type: 'image/svg+xml', content: drawPhoto(photo, query.get('size')), isMedia: true};
+		}],
 		['GET', '/assets/:id/video/playback', 'asset.view', ({id}) => {
 			if (!findPhoto(id).isVideo) throw new HttpError(404, 'Not found');
 			return {type: 'video/mp4', content: clip, isMedia: true};
@@ -197,7 +201,7 @@ async function readBody(request) {
 	return text ? JSON.parse(text) : {};
 }
 
-function createApi(version, problems, delays) {
+function createApi(version, problems, delays, outages) {
 	const routes = createRoutes(version);
 	const latencyOf = (url) => LATENCY_MS + Math.max(0, ...[...delays].filter(([part]) => url.includes(part)).map(([, ms]) => ms));
 
@@ -217,6 +221,7 @@ function createApi(version, problems, delays) {
 		try {
 			const body = await readBody(request);
 			await new Promise((resolve) => setTimeout(resolve, latencyOf(request.url)));
+			if ([...outages].some((part) => request.url.includes(part))) throw new HttpError(502, 'Bad Gateway');
 			if (`${request.method} ${pathname}` === 'POST /api/auth/login') {
 				sendJson(201, signIn(body));
 				return;
@@ -278,12 +283,14 @@ const listen = (server, port) =>
 
 /**
  * `problems` fills with what the app asked and the fake server couldn't answer. `delays`: the milliseconds
- * added to the answers whose address holds a text, such as 'timeBucket=2025-12-01'.
+ * added to the answers whose address holds a text, such as 'timeBucket=2025-12-01'. `outages`: such texts too,
+ * for the requests that fail.
  */
 export async function startServer({dist, port, version}) {
 	const problems = [];
 	const delays = new Map();
-	const servers = [createApp(dist), createApi(version, problems, delays)];
+	const outages = new Set();
+	const servers = [createApp(dist), createApi(version, problems, delays, outages)];
 	await listen(servers[0], port);
 	await listen(servers[1], port + 1);
 	return {
@@ -291,6 +298,7 @@ export async function startServer({dist, port, version}) {
 		apiUrl: `http://127.0.0.1:${port + 1}`,
 		problems,
 		delays,
+		outages,
 		close: () => {
 			for (const server of servers) {
 				server.close();

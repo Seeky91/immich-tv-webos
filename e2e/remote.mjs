@@ -172,6 +172,14 @@ export function createRemote(send, {appUrl}) {
 			await load();
 		},
 
+		/** Goes to another app for a moment, as with the Home button. */
+		leaveAndComeBack: async () => {
+			trail.push('(away and back)');
+			await look('setForeground', false);
+			await sleep(200);
+			await look('setForeground', true);
+		},
+
 		press,
 		hold,
 		goTo,

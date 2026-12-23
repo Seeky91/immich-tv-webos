@@ -5,8 +5,8 @@ server. Needs Docker, on Linux.
 
 ```bash
 npm run pack-p               # the journeys play what is in dist/
-npm run e2e                  # every version, about five minutes
-npm run e2e -- 53            # webOS 4 only, just over a minute
+npm run e2e                  # every version, about ten minutes
+npm run e2e -- 53            # webOS 4 only, two and a half minutes
 npm run e2e -- 79 v2 albums  # the journeys with "albums" in their name, against Immich v2
 ```
 
@@ -30,7 +30,8 @@ fake server doesn't know.
 ## Files
 
 - `journeys.mjs`: what is played. Start here.
-- `library.mjs`: the photos, albums, people and accounts. All invented, and the same at every run.
+- `library.mjs`: the photos, albums, people and accounts. All invented, and the same at the start of every journey;
+  `changes` adds and deletes photos while the app is open.
 - `server.mjs`: the fake Immich, in its v2, v3 and v4 dialects, and the web server for the app.
 - `remote.mjs`: the keys, and what a journey can expect.
 - `probe.mjs`: what is read from the page.
@@ -41,11 +42,13 @@ fake server doesn't know.
 - Name things as a viewer would: a text, a role, the photo that has the focus. No class name, no position.
 - `goTo` and `choose` follow the boxes on screen, so they survive a new layout, but they only press arrows: a control
   the remote can't reach fails the journey.
-- Wait with `expect…`, which polls, never with a delay.
+- Wait with `expect…`, which polls, never with a delay, except to see that nothing happens.
+- `server.delays` and `server.outages` slow down or fail the requests whose address holds a text.
 - A new request needs a route in `server.mjs`, with the permission an API key needs for it. Like a real server, it
   answers 403 to a key that lacks it: the app has to cope, since the keys already in use won't have it.
 
 ## Not covered
 
-Phone sign-in (it needs the TV's service), the pointer, server failures, frame rates, and what only a TV has: its
-virtual keyboard, its video plane, its exit prompt.
+Phone sign-in (it needs the TV's service), the pointer, frame rates, what the app does by itself every two minutes, and
+what only a TV has: its virtual keyboard, its video plane, its exit prompt, its standby (`leaveAndComeBack` only tells
+the page that it was hidden).

@@ -1,4 +1,4 @@
-// The photo library the fake server holds. Everything in it is invented, and it is the same at every run.
+// The photo library the fake server holds. Everything in it is invented, and it is the same at the start of every journey.
 // Photos are numbered from 0, the newest: a journey can say "photo 12" and find its number on the picture.
 
 const PHOTO = 'a';
@@ -78,3 +78,29 @@ export const albums = [
 
 // What the smart search knows: any other text finds nothing.
 export const SEARCHES = {beach: alicePhotos.filter(({number}) => number % 10 === ARCHIVED)};
+
+const lists = [photos, ...albums.map((album) => album.photos), ...people.map((person) => person.photos), ...Object.values(SEARCHES)];
+const atFirst = lists.map((list) => list.slice());
+const FIRST_NEW_NUMBER = 9000;
+let newNumber = FIRST_NEW_NUMBER;
+
+/** What happens on the server while the app is open. */
+export const changes = {
+	/** A new photo of Alice, taken at "2025-12-28T21:00:00", in these albums and of these people. Answers its number. */
+	add(takenAt, ...collections) {
+		const number = newNumber++;
+		const photo = {id: photoId(number), number, owner: alice, takenAt, isVideo: false, ratio: RATIOS[0], isArchived: false, place: null};
+		for (const list of [photos, ...collections.map((collection) => collection.photos)]) {
+			const index = list.findIndex((other) => other.takenAt < takenAt);
+			list.splice(index < 0 ? list.length : index, 0, photo);
+		}
+		return number;
+	},
+	remove(...numbers) {
+		for (const list of lists) list.splice(0, list.length, ...list.filter(({number}) => !numbers.includes(number)));
+	},
+	undo() {
+		lists.forEach((list, i) => list.splice(0, list.length, ...atFirst[i]));
+		newNumber = FIRST_NEW_NUMBER;
+	},
+};
