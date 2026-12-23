@@ -1,7 +1,7 @@
 import {act, renderHook} from '@testing-library/react';
 import Spotlight from '@enact/spotlight';
 import {spottableClass} from '@enact/spotlight/Spottable';
-import {DATE_SCRUBBER_SPOTLIGHT_ID, NAVIGATION_RAIL_ID} from '../utils/constants';
+import {NAVIGATION_RAIL_ID} from '../utils/constants';
 import {focusTimelineViewport, useTimelineViewportFocus} from './useTimelineViewportFocus';
 
 function makeRect(left: number, top: number, width: number, height: number): DOMRect {
@@ -132,13 +132,13 @@ describe('useTimelineViewportFocus', () => {
 			useTimelineViewportFocus({
 				enabled: true,
 				viewportRef: {current: viewport},
-				rightEdgeSpotlightId: DATE_SCRUBBER_SPOTLIGHT_ID,
+				rightEdgeSpotlightId: 'date-scrubber',
 			})
 		);
 		const event = pressRight();
 
 		expect(setPointerMode).toHaveBeenCalledWith(false);
-		expect(focus).toHaveBeenCalledWith(DATE_SCRUBBER_SPOTLIGHT_ID);
+		expect(focus).toHaveBeenCalledWith('date-scrubber');
 		expect(event.defaultPrevented).toBe(true);
 	});
 

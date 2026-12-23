@@ -6,13 +6,13 @@ import {DateScrubber} from '../DateScrubber/DateScrubber';
 import {DateHeader} from '../DateHeader';
 import {ErrorRetry} from '../ErrorRetry';
 import {ErrorBoundary} from '../ErrorBoundary';
+import {useSpotlightId} from '../../hooks/useSpotlightId';
 import {useTimelineLayout} from '../../hooks/useTimelineLayout';
 import {focusTimelineViewport, useTimelineViewportFocus} from '../../hooks/useTimelineViewportFocus';
 import {createSpotlightContainer, isFocusLost} from '../../utils/spotlight';
 import type {JustifiedLayoutResult} from '../../utils/justifiedLayout';
 import {
 	BUCKET_HEADER_HEIGHT_PX,
-	DATE_SCRUBBER_SPOTLIGHT_ID,
 	DATE_SCRUBBER_WIDTH_PX,
 	FAILED_NOTICE_HEIGHT_PX,
 	GRID_INSET_LEFT_PX,
@@ -119,10 +119,11 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const gridWidth = Math.max(0, contentWidth - (timeline ? ri.scale(DATE_SCRUBBER_WIDTH_PX) : 0));
 
+	const scrubberSpotlightId = useSpotlightId('date-scrubber');
 	useTimelineViewportFocus({
 		enabled: !isCovered,
 		viewportRef: scrollRef,
-		rightEdgeSpotlightId: timeline ? DATE_SCRUBBER_SPOTLIGHT_ID : undefined,
+		rightEdgeSpotlightId: timeline ? scrubberSpotlightId : undefined,
 	});
 
 	const {layoutMap, heightMap, bucketHeights, bucketOffsets} = useTimelineLayout({
@@ -373,6 +374,7 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 				</ScrollContainer>
 				{timeline && timeline.allBuckets.length > 0 && (
 					<DateScrubber
+						spotlightId={scrubberSpotlightId}
 						buckets={timeline.allBuckets}
 						bucketHeights={bucketHeights}
 						activeIndex={activeBucketIndex}

@@ -155,6 +155,23 @@ export const journeys = {
 		await tv.expect('photos of the next year above', async () => photoOf((await tv.settle()).photo).takenAt > '2024');
 	},
 
+	async 'date rail of an album'(tv, server) {
+		await openPhotos(tv, server);
+		await openAlbum(tv, 'Harbour');
+		// The rail of the photos is still there, behind.
+		for (let i = 0; i < 10 && (await tv.settle()).role !== 'scrollbar'; i++) await tv.press('right');
+		await tv.expect('the date rail on the month on screen', async () => (await tv.focus()).value === 'Mar 2025' || (await tv.focus()).label);
+		await tv.press('down');
+		await tv.expect('the date rail a month earlier', async () => (await tv.focus()).value === 'Feb 2025' || (await tv.focus()).value);
+		await tv.press('ok left');
+		await tv.expect('the focus on a photo of that month', async () => {
+			const {photo} = await tv.settle();
+			return (photo !== null && monthOf(photo) === 'Feb 2025') || `photo ${photo}`;
+		});
+		await tv.press('back');
+		await tv.expectFocus('Harbour');
+	},
+
 	async 'photo on the whole screen'(tv, server) {
 		await openPhotos(tv, server);
 		await tv.press('right right right ok');
