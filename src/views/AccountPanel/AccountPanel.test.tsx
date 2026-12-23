@@ -74,6 +74,7 @@ const noopHandlers = {
 	onSetDefault: () => {},
 	onRemove: () => {},
 	onAddAccount: async () => ({success: true as const}),
+	onFormChange: () => {},
 	onCloseOverlay: () => {},
 };
 
@@ -211,6 +212,25 @@ describe('AccountPanel', () => {
 		fireEvent.click(screen.getByText(/Add account/i).closest('[role="button"]')!);
 		fireEvent.click(screen.getByRole('button', {name: /Back/i}));
 		expect(screen.queryByRole('button', {name: /Connect/i})).toBeNull();
+	});
+
+	test.each<[string, 'overlay' | 'first-launch', (view: ReturnType<typeof render>) => void]>([
+		['the Back button', 'overlay', () => fireEvent.click(screen.getByRole('button', {name: /Back/i}))],
+		['the Back key', 'overlay', () => fireEvent.keyDown(window, {keyCode: 461})],
+		['the Back key at first launch', 'first-launch', () => fireEvent.keyDown(window, {keyCode: 461})],
+		['the panel closing', 'overlay', ({unmount}) => unmount()],
+	])('opening the form is told, and leaving it by %s', (_, mode, leave) => {
+		const onFormChange = jest.fn();
+		const props = {mode, activeAccountId: 'a', defaultAccountId: null, ...noopHandlers, onFormChange};
+		const view = render(<AccountPanel {...props} accounts={mode === 'overlay' ? [acc] : []} />);
+		const elapsed = performance.now();
+		jest.spyOn(performance, 'now').mockReturnValue(elapsed + 1000);
+		expect(onFormChange).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByText('Add account'));
+		screen.getByRole('button', {name: 'Connect'});
+		expect(onFormChange).toHaveBeenCalledTimes(1);
+		leave(view);
+		expect(onFormChange).toHaveBeenCalledTimes(2);
 	});
 
 	test('Back key on overlay grid closes the overlay (webOS 10 keyCode 1536)', () => {

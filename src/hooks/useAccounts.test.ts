@@ -120,18 +120,10 @@ describe('switchTo', () => {
 
 describe('answers arriving out of order', () => {
 	const [a, b, c] = ['a', 'b', 'c'].map((id, i): Account => ({id, baseUrl: `http://${id}`, method: AuthMethod.API_KEY, apiKey: `k${id}`, addedAt: i})) as [Account, Account, Account];
-	const signIn = {method: AuthMethod.API_KEY as const, baseUrl: 'http://new', apiKey: 'knew'};
 	const pendingValidation = () => {
 		let settle: {resolve: (user: AuthenticatedUser | null) => void; reject: (error: Error) => void} = {resolve: () => {}, reject: () => {}};
 		mockValidate.mockImplementationOnce(() => new Promise((resolve, reject) => { settle = {resolve, reject}; }));
 		return {resolve: (user: AuthenticatedUser | null) => settle.resolve(user), reject: (error: Error) => settle.reject(error)};
-	};
-	const pendingSignIn = () => {
-		let answer: () => void = () => {};
-		global.fetch = jest.fn(() => new Promise((resolve) => {
-			answer = () => resolve({ok: true, status: 200, statusText: '', text: async () => '{}'} as Response);
-		})) as unknown as typeof fetch;
-		return {answer: () => answer()};
 	};
 	const openOn = async (accounts: Account[]) => {
 		seed(accounts);
@@ -222,38 +214,83 @@ describe('answers arriving out of order', () => {
 		expect(result.current.repository).toBe(repository);
 	});
 
-	test('an account removed while another one signs in stays removed', async () => {
-		const result = await openOn([a, b]);
-		const server = pendingSignIn();
-		let submission: Promise<unknown> = Promise.resolve();
-		act(() => { submission = result.current.addAccount(signIn); });
-		act(() => result.current.removeAccount('b'));
-		await act(async () => { server.answer(); await submission; });
-		expect(result.current.accounts.map(x => x.baseUrl)).toEqual(['http://a', 'http://new']);
-		expect(result.current.activeAccountId).toBe(result.current.accounts[1]?.id);
+	// The server keeps its answers until told: `answer(n)` gives the token `t<n>` to the nth sign-in.
+	const pendingLogins = () => {
+		const answers: Array<() => void> = [];
+		global.fetch = jest.fn(() => new Promise((resolve) => {
+			const body = JSON.stringify({accessToken: `t${answers.length}`, userId: 'me'});
+			answers.push(() => resolve({ok: true, status: 201, statusText: '', text: async () => body} as Response));
+		})) as unknown as typeof fetch;
+		return {answer: (n: number) => answers[n]!()};
+	};
+	const mine: Account = {id: 'mine', baseUrl: 'http://home', method: AuthMethod.USER_CREDENTIALS, email: 'me@x', accessToken: 'old', addedAt: 1};
+	const byPassword = {method: AuthMethod.USER_CREDENTIALS as const, baseUrl: 'http://home', email: 'me@x', password: 'p'};
+	const byKey = {method: AuthMethod.API_KEY as const, baseUrl: 'http://home', apiKey: 'k'};
+	const byPhone = {baseUrl: 'http://home', email: 'me@x', accessToken: 'phone'};
+	const stored = () => JSON.parse(localStorage.getItem('immich_accounts')!).accounts;
+
+	describe.each<[string, (hook: ReturnType<typeof useAccounts>) => void]>([
+		['leaving the form', (hook) => hook.giveUpWaiting()],
+		['removing an account', (hook) => hook.removeAccount('b')],
+		['opening another account', (hook) => hook.switchTo('b')],
+	])('%s gives up the sign-in that was waiting', (_, leave) => {
+		test.each<[string, (hook: ReturnType<typeof useAccounts>) => Promise<AuthSubmitResult>]>([
+			['by password', (hook) => hook.addAccount(byPassword)],
+			['by key', (hook) => hook.addAccount(byKey)],
+			['by phone', (hook) => hook.addPairedAccount(byPhone)],
+		])('%s', async (way, signIn) => {
+			const result = await openOn([mine, b]);
+			const server = pendingLogins();
+			const phone = way === 'by phone' ? pendingValidation() : null;
+			let submission: Promise<AuthSubmitResult> | undefined;
+			act(() => { submission = signIn(result.current); });
+			await act(async () => leave(result.current));
+			const {accounts, activeAccountId, repository} = result.current;
+			const before = stored();
+			await act(async () => {
+				if (phone) phone.resolve({id: 'me'}); else server.answer(0);
+				await submission;
+			});
+			// Not a success, which would close the form or the panel opened since, and nothing to say either.
+			expect(await submission).toEqual({success: false, errorMessage: ''});
+			expect(result.current).toMatchObject({accounts, activeAccountId});
+			expect(result.current.repository).toBe(repository);
+			expect(stored()).toEqual(before);
+		});
 	});
 
-	test('a sign-in answered after a switch is stored without leaving the account picked meanwhile', async () => {
-		const result = await openOn([a, b]);
-		const server = pendingSignIn();
-		let submission: Promise<unknown> = Promise.resolve();
-		act(() => { submission = result.current.addAccount(signIn); });
-		await act(async () => result.current.switchTo('b'));
-		await act(async () => { server.answer(); await submission; });
-		expect(result.current.accounts).toHaveLength(3);
-		expect(result.current.activeAccountId).toBe('b');
-		expect(JSON.parse(localStorage.getItem('immich_accounts')!).lastActiveAccountId).toBe('b');
+	test('signing out of the only account during a sign-in leaves none', async () => {
+		const result = await openOn([mine]);
+		const server = pendingLogins();
+		let submission: Promise<unknown> | undefined;
+		act(() => { submission = result.current.addAccount(byPassword); });
+		act(() => result.current.removeAccount('mine'));
+		await act(async () => { server.answer(0); await submission; });
+		expect(result.current).toMatchObject({accounts: [], activeAccountId: null, repository: null});
+		expect(stored()).toEqual([]);
 	});
 
-	test('a sign-in answered once every account is gone opens', async () => {
-		const result = await openOn([a]);
-		const server = pendingSignIn();
-		let submission: Promise<unknown> = Promise.resolve();
-		act(() => { submission = result.current.addAccount(signIn); });
-		act(() => result.current.removeAccount('a'));
-		await act(async () => { server.answer(); await submission; });
-		expect(result.current.repository).not.toBeNull();
-		expect(result.current.activeAccountId).toBe(result.current.accounts[0]?.id);
+	test('the answer of an older sign-in does not take the place of the newer one', async () => {
+		const result = await openOn([mine]);
+		const server = pendingLogins();
+		let [first, second]: Array<Promise<unknown> | undefined> = [];
+		act(() => { first = result.current.addAccount(byPassword); });
+		act(() => { second = result.current.addAccount(byPassword); });
+		await act(async () => { server.answer(1); await second; });
+		await act(async () => { server.answer(0); await first; });
+		expect(stored()).toMatchObject([{id: 'mine', accessToken: 't1'}]);
+		expect(result.current.activeAccountId).toBe('mine');
+	});
+
+	test('a failed sign-in given up says nothing', async () => {
+		const result = await openOn([mine]);
+		const phone = pendingValidation();
+		jest.spyOn(console, 'error').mockImplementationOnce(() => {});
+		let submission: Promise<unknown> | undefined;
+		act(() => { submission = result.current.addPairedAccount(byPhone); });
+		act(() => result.current.giveUpWaiting());
+		await act(async () => { phone.reject(new Error('timeout')); await submission; });
+		expect(await submission).toEqual({success: false, errorMessage: ''});
 	});
 });
 

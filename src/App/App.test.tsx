@@ -47,6 +47,24 @@ test('Back exits from a root view right after launch', () => {
 	expect(platformBack).toHaveBeenCalledTimes(1);
 });
 
+test('the first sign-in opens its account, unless its form was left', async () => {
+	const release: Array<() => void> = [];
+	global.fetch = jest.fn((url: string) => new Promise((resolve) => {
+		const answer = () => resolve({ok: true, status: 200, statusText: '', text: async () => (/albums/.test(url) ? '[]' : '{"accessToken":"t"}')});
+		if (/auth\/login/.test(url)) release.push(answer); else answer();
+	})) as unknown as typeof fetch;
+	const signIn = () => mockPanel.props.onAddAccount!({method: AuthMethod.USER_CREDENTIALS, baseUrl: 'http://home', email: 'me@x', password: 'p'}, null);
+	render(<App />);
+	let submission: Promise<unknown> | undefined;
+	act(() => { submission = signIn(); });
+	act(() => mockPanel.props.onFormChange!());
+	await act(async () => { release[0]!(); await submission; });
+	expect(mockPanel.props).toMatchObject({mode: 'first-launch', accounts: []});
+	act(() => { submission = signIn(); });
+	await act(async () => { release[1]!(); await submission; });
+	expect(await screen.findByText('app')).toBeTruthy();
+});
+
 test('a session that ends during the visit brings the accounts back in place of the app', async () => {
 	localStorage.setItem('immich_accounts', JSON.stringify({version: 2, accounts: [{id: 'a', baseUrl: 'http://a', method: 'API_KEY', apiKey: 'k', addedAt: 1}], defaultAccountId: null, lastActiveAccountId: 'a'}));
 	let status = 200;
@@ -114,6 +132,23 @@ describe('with two accounts', () => {
 		await openApp({id: 'mum-id', email: 'mum@x'});
 		await act(async () => { await signIn(); });
 		expect(JSON.parse(localStorage.getItem('immich_accounts')!).accounts).toMatchObject([{id: 'mum', userId: 'mum-id'}, {id: 'dad'}]);
+	});
+
+	test('a sign-in answered once its form is left changes nothing and leaves the panel open', async () => {
+		await openApp();
+		const before = localStorage.getItem('immich_accounts');
+		let release: (response: unknown) => void = () => {};
+		global.fetch = jest.fn(() => new Promise((resolve) => { release = resolve; })) as unknown as typeof fetch;
+		let submission: Promise<unknown> | undefined;
+		act(() => { submission = mockPanel.props.onAddAccount!({method: AuthMethod.API_KEY, baseUrl: 'http://home', apiKey: 'k'}, null); });
+		act(() => mockPanel.props.onFormChange!());
+		await act(async () => {
+			release({ok: true, status: 200, statusText: '', text: async () => '{}'});
+			await submission;
+		});
+		expect(localStorage.getItem('immich_accounts')).toBe(before);
+		expect(screen.getByText('accounts')).toBeTruthy();
+		expect(screen.getByText('app')).toBeTruthy();
 	});
 
 	test('with no account open, closing the panel is not offered: Back exits', async () => {

@@ -31,6 +31,7 @@ const AppBase: React.FC = () => {
 		validationError,
 		addAccount,
 		addPairedAccount,
+		giveUpWaiting,
 		removeAccount,
 		switchTo,
 		setAsDefault,
@@ -96,6 +97,7 @@ const AppBase: React.FC = () => {
 						onRemove={removeAccount}
 						onAddAccount={handleAddAccount}
 						onAddPairedAccount={handleAddPairedAccount}
+						onFormChange={giveUpWaiting}
 						pairingDriver={pairingDriver}
 					/>
 				</Panels>
@@ -139,6 +141,7 @@ const AppBase: React.FC = () => {
 					onRemove={removeAccount}
 					onAddAccount={handleAddAccount}
 					onAddPairedAccount={handleAddPairedAccount}
+					onFormChange={giveUpWaiting}
 					pairingDriver={pairingDriver}
 					onCloseOverlay={repository || isValidating ? closeOverlay : undefined}
 				/>

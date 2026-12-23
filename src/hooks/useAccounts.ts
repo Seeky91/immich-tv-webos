@@ -57,6 +57,9 @@ const findLiveCopy = async (account: Account, accounts: Account[]): Promise<Acco
 	return undefined;
 };
 
+// What a sign-in given up answers: no success, which would close the screen opened since, nor any message.
+const GIVEN_UP: AuthSubmitResult = {success: false, errorMessage: ''};
+
 export const useAccounts = () => {
 	const [store, setStore] = useState<AccountsStore>(readAccountsStore);
 	// The same, for the answers that arrive between two renders.
@@ -71,6 +74,11 @@ export const useAccounts = () => {
 	const [validationError, setValidationError] = useState('');
 	// Numbers the openings: the answer of a server that is slow, or down, must not undo a later choice.
 	const openingRef = useRef(0);
+	// Same for the sign-ins: only the last one counts, as long as its form is on screen.
+	const signInRef = useRef(0);
+	const giveUpWaiting = useCallback(() => {
+		signInRef.current++;
+	}, []);
 
 	const persist = useCallback((next: AccountsStore) => {
 		storeRef.current = next;
@@ -161,15 +169,9 @@ export const useAccounts = () => {
 		}
 	}, [open, persist, refuse, rememberUser]);
 
-	// Stores a new sign-in, then opens it unless another account was opened while its server was answering.
 	const openSignIn = useCallback(
-		(account: Account, startedAt: number, renewedId: string | null, email?: string) => {
-			const stored = storeRef.current;
-			const next = storeSignIn(stored, account, renewedId, email);
-			if (openingRef.current !== startedAt && stored.accounts.length > 0) {
-				persist({...next, lastActiveAccountId: stored.lastActiveAccountId});
-				return;
-			}
+		(account: Account, renewedId: string | null, email?: string) => {
+			const next = storeSignIn(storeRef.current, account, renewedId, email);
 			persist(next);
 			open(next.accounts.find(a => a.id === next.lastActiveAccountId) ?? account, ++openingRef.current);
 		},
@@ -188,7 +190,7 @@ export const useAccounts = () => {
 	// form that is submitting must stay mounted to show its error and keep its inputs.
 	const addAccount = useCallback(
 		async (input: AuthFormPayload, renewedId: string | null = null): Promise<AuthSubmitResult> => {
-			const startedAt = openingRef.current;
+			const signIn = ++signInRef.current;
 			try {
 				let account: Account;
 				let email: string | undefined;
@@ -230,9 +232,11 @@ export const useAccounts = () => {
 					};
 				}
 
-				openSignIn(account, startedAt, renewedId, email);
+				if (signIn !== signInRef.current) return GIVEN_UP;
+				openSignIn(account, renewedId, email);
 				return {success: true};
 			} catch (error) {
+				if (signIn !== signInRef.current) return GIVEN_UP;
 				console.error('[useAccounts] addAccount failed', error);
 				return {success: false, errorMessage: makeAuthErrorMessage(error, input)};
 			}
@@ -244,7 +248,7 @@ export const useAccounts = () => {
 	// only validates it and reuses the regular persist → repository tail.
 	const addPairedAccount = useCallback(
 		async (input: PairedAccountResult, renewedId: string | null = null): Promise<AuthSubmitResult> => {
-			const startedAt = openingRef.current;
+			const signIn = ++signInRef.current;
 			try {
 				const client = new APIClient({
 					baseUrl: input.baseUrl,
@@ -253,6 +257,7 @@ export const useAccounts = () => {
 					accessToken: input.accessToken,
 				});
 				const user = await validateAuth(client);
+				if (signIn !== signInRef.current) return GIVEN_UP;
 				if (!user) {
 					return {success: false, errorMessage: 'The server rejected the phone sign-in session. Try again.'};
 				}
@@ -265,9 +270,10 @@ export const useAccounts = () => {
 					userId: user.id,
 					addedAt: Date.now(),
 				};
-				openSignIn(account, startedAt, renewedId);
+				openSignIn(account, renewedId);
 				return {success: true};
 			} catch (error) {
+				if (signIn !== signInRef.current) return GIVEN_UP;
 				console.error('[useAccounts] addPairedAccount failed', error);
 				return {success: false, errorMessage: makeAuthErrorMessage(error, {...input, method: AuthMethod.USER_CREDENTIALS})};
 			}
@@ -277,6 +283,7 @@ export const useAccounts = () => {
 
 	const removeAccount = useCallback(
 		(id: string) => {
+			giveUpWaiting();
 			const next = removeAccountFromStore(storeRef.current, id);
 			if (id === activeAccountId) {
 				persist(next);
@@ -292,15 +299,16 @@ export const useAccounts = () => {
 				persist(next);
 			}
 		},
-		[activate, activeAccountId, openingId, persist],
+		[activate, activeAccountId, giveUpWaiting, openingId, persist],
 	);
 
 	const switchTo = useCallback(
 		(id: string) => {
+			giveUpWaiting();
 			persist(setLastActiveInStore(storeRef.current, id));
 			void activate(id);
 		},
-		[activate, persist],
+		[activate, giveUpWaiting, persist],
 	);
 
 	const setAsDefault = useCallback(
@@ -325,6 +333,7 @@ export const useAccounts = () => {
 			validationError,
 			addAccount,
 			addPairedAccount,
+			giveUpWaiting,
 			removeAccount,
 			switchTo,
 			setAsDefault,
@@ -340,6 +349,7 @@ export const useAccounts = () => {
 			validationError,
 			addAccount,
 			addPairedAccount,
+			giveUpWaiting,
 			removeAccount,
 			switchTo,
 			setAsDefault,

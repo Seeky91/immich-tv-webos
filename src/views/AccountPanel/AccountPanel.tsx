@@ -36,6 +36,8 @@ interface AccountPanelProps {
 	// `renewedId`: the account the form was opened for, null when adding another one.
 	onAddAccount: (payload: AuthFormPayload, renewedId: string | null) => Promise<AuthSubmitResult>;
 	onAddPairedAccount?: (result: PairedAccountResult, renewedId: string | null) => Promise<AuthSubmitResult>;
+	// The form was opened, or left: the answers still awaited no longer count.
+	onFormChange: () => void;
 	pairingDriver?: PairingDriver | null;
 	onCloseOverlay?: () => void;
 }
@@ -53,6 +55,7 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 	onRemove,
 	onAddAccount,
 	onAddPairedAccount,
+	onFormChange,
 	pairingDriver,
 	onCloseOverlay,
 }) => {
@@ -64,6 +67,13 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 
 	const goForm = useCallback(() => setSubMode('form'), []);
 	const goGrid = useCallback(() => setSubMode('grid'), []);
+
+	const isFormOpen = subMode !== 'grid';
+	useEffect(() => {
+		if (!isFormOpen) return undefined;
+		onFormChange();
+		return onFormChange;
+	}, [isFormOpen, onFormChange]);
 
 	// The welcome screen also takes the place of the last account removed.
 	const shownAtRef = useRef(0);
