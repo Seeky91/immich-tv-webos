@@ -4,6 +4,7 @@ import ExplorePanel from './ExplorePanel/ExplorePanel';
 import FavoritesPanel from './FavoritesPanel/FavoritesPanel';
 import MainPanel from './MainPanel';
 import SearchPanel from './SearchPanel';
+import SettingsPanel from './SettingsPanel/SettingsPanel';
 import type {LabelKey} from '../i18n';
 import type {RoutePanelProps, View} from '../types/navigation';
 
@@ -25,4 +26,5 @@ export const VIEWS: readonly ViewDefinition[] = [
 	{id: 'albums', icon: 'folder', labelKey: 'menuAlbums', Panel: AlbumsPanel},
 	{id: 'favorites', icon: 'heart', labelKey: 'menuFavorites', Panel: FavoritesPanel},
 	{id: 'search', icon: 'search', labelKey: 'menuSearch', Panel: SearchPanel},
+	{id: 'settings', icon: 'gear', labelKey: 'menuSettings', Panel: SettingsPanel, isAtFoot: true},
 ];

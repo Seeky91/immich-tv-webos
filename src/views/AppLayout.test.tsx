@@ -143,11 +143,11 @@ afterEach(() => {
 test('the menu lists the views in order, then the account', async () => {
 	await openApp();
 	const labels = rail().getAllByRole('button').map((button) => button.querySelector('span')!.textContent);
-	expect(labels.slice(0, 5)).toEqual(['Photos', 'Explore', 'Albums', 'Favorites', 'Search']);
+	expect(labels.slice(0, 6)).toEqual(['Photos', 'Explore', 'Albums', 'Favorites', 'Search', 'Settings']);
 	expect(rail().getAllByRole('button').pop()!.textContent).toContain('Account');
 });
 
-test.each(['Photos', 'Explore', 'Albums', 'Favorites', 'Search'])('Back on %s asks once to leave the app, and leaves it on screen', async (label) => {
+test.each(['Photos', 'Explore', 'Albums', 'Favorites', 'Search', 'Settings'])('Back on %s asks once to leave the app, and leaves it on screen', async (label) => {
 	await openApp();
 	await openTab(label);
 	const shown = layoutText();

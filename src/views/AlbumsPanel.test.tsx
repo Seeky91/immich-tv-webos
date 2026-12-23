@@ -67,7 +67,7 @@ const CoverablePanel = () => {
 	const [detail, setDetail] = useState<DetailView | null>(null);
 	return (
 		<>
-			<AlbumsPanel contentWidth={1600} openedDetail={detail} onOpenDetail={setDetail} />
+			<AlbumsPanel contentWidth={1600} openedDetail={detail} onOpenDetail={setDetail} onOpenAccount={() => {}} />
 			{detail && <button onClick={() => setDetail(null)}>close album</button>}
 		</>
 	);

@@ -64,7 +64,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({onOpenAccount, accountLetter, acco
 					const openedDetail = isActive ? details[0] ?? null : null;
 					return (isActive || staysMounted) && (
 						<Page key={id} spotlightId={`${pagesId}-${id}`} isOnTop={isActive && !openedDetail} visit={visit}>
-							<Panel contentWidth={contentWidth} openedDetail={openedDetail} onOpenDetail={openDetail} />
+							<Panel contentWidth={contentWidth} openedDetail={openedDetail} onOpenDetail={openDetail} onOpenAccount={onOpenAccount} />
 						</Page>
 					);
 				})}

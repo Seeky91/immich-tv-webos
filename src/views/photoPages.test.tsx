@@ -68,7 +68,7 @@ test('a person without a name, all in one year', async () => {
 });
 
 test('favorites, a view of the menu, have no arrow', async () => {
-	const panel = <FavoritesPanel contentWidth={1700} openedDetail={null} onOpenDetail={() => {}} />;
+	const panel = <FavoritesPanel contentWidth={1700} openedDetail={null} onOpenDetail={() => {}} onOpenAccount={() => {}} />;
 	expect(await open(panel, [month('2026-03-01', 1234)], [photo('a')])).toEqual({kind: 'favorites'});
 	expect(texts()).toContain('1,234 photos');
 	expect(focusedPhoto()).toBe('a');
@@ -77,7 +77,7 @@ test('favorites, a view of the menu, have no arrow', async () => {
 });
 
 test('no favorites: says how to have some, with nothing to start', async () => {
-	await open(<FavoritesPanel contentWidth={1700} openedDetail={null} onOpenDetail={() => {}} />, [], []);
+	await open(<FavoritesPanel contentWidth={1700} openedDetail={null} onOpenDetail={() => {}} onOpenAccount={() => {}} />, [], []);
 	expect(screen.getByText('No favorites yet')).toBeTruthy();
 	expect(screen.queryByRole('button', {name: /Slideshow/})).toBeNull();
 });

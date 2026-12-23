@@ -1,6 +1,6 @@
 import type {Person} from '../domain/types';
 
-export type View = 'photos' | 'explore' | 'albums' | 'favorites' | 'search';
+export type View = 'photos' | 'explore' | 'albums' | 'favorites' | 'search' | 'settings';
 
 /** A page opened from a view or from another page, over it. */
 export type DetailView =
@@ -19,6 +19,7 @@ export interface RoutePanelProps {
 	/** The page over this panel, which stays mounted behind it to keep its state and may render nothing. */
 	openedDetail: DetailView | null;
 	onOpenDetail: (detail: DetailView) => void;
+	onOpenAccount: () => void;
 }
 
 /** Shared props for every page opened over a panel. */

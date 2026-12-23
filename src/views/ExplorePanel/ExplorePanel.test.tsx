@@ -28,7 +28,7 @@ async function open(overrides: Partial<Record<keyof PhotoRepository, unknown>> =
 		<QueryClientProvider client={new QueryClient()}>
 			<RepositoryProvider repository={repository}>
 				<Page spotlightId="view-explore" isOnTop>
-					<ExplorePanel contentWidth={1700} openedDetail={null} onOpenDetail={onOpenDetail} />
+					<ExplorePanel contentWidth={1700} openedDetail={null} onOpenDetail={onOpenDetail} onOpenAccount={() => {}} />
 				</Page>
 			</RepositoryProvider>
 		</QueryClientProvider>

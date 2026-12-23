@@ -53,7 +53,7 @@ async function openSearch(overrides: Partial<PhotoRepository> = {}) {
 	render(
 		<QueryClientProvider client={new QueryClient()}>
 			<RepositoryProvider repository={repository}>
-				<SearchPanel contentWidth={1600} openedDetail={null} onOpenDetail={onOpenDetail} />
+				<SearchPanel contentWidth={1600} openedDetail={null} onOpenDetail={onOpenDetail} onOpenAccount={() => {}} />
 			</RepositoryProvider>
 		</QueryClientProvider>
 	);
@@ -114,7 +114,7 @@ describe('SearchPanel people list', () => {
 		render(
 			<QueryClientProvider client={new QueryClient()}>
 				<RepositoryProvider repository={{getPeople} as unknown as PhotoRepository}>
-					<SearchPanel contentWidth={1600} openedDetail={null} onOpenDetail={onOpenDetail} />
+					<SearchPanel contentWidth={1600} openedDetail={null} onOpenDetail={onOpenDetail} onOpenAccount={() => {}} />
 				</RepositoryProvider>
 			</QueryClientProvider>
 		);

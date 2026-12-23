@@ -15,7 +15,7 @@ const show = (getBuckets: jest.Mock) =>
 	render(
 		<QueryClientProvider client={new QueryClient()}>
 			<RepositoryProvider repository={{getBuckets} as unknown as PhotoRepository}>
-				<MainPanel contentWidth={1600} openedDetail={null} onOpenDetail={jest.fn()} />
+				<MainPanel contentWidth={1600} openedDetail={null} onOpenDetail={jest.fn()} onOpenAccount={() => {}} />
 			</RepositoryProvider>
 		</QueryClientProvider>
 	);

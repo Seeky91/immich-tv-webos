@@ -99,7 +99,7 @@ const open = async (page: React.ReactElement) => {
 	await settle();
 	return view;
 };
-const openPhotos = () => open(<MainPanel contentWidth={SCREEN.width} openedDetail={null} onOpenDetail={jest.fn()} />);
+const openPhotos = () => open(<MainPanel contentWidth={SCREEN.width} openedDetail={null} onOpenDetail={jest.fn()} onOpenAccount={() => {}} />);
 const openAlbum = () => open(<AlbumView albumId="italy" onBack={onBack} contentWidth={SCREEN.width} />);
 const choose = async (id: string) => {
 	const card = document.querySelector<HTMLElement>(`[data-asset-id="${id}"]`)!;
