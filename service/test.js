@@ -96,12 +96,12 @@ test('login tells a server without password sign-in from a wrong password', func
 	return new Promise(function (resolve) {
 		stub.listen(0, '127.0.0.1', resolve);
 	}).then(function () {
-		var url = 'http://127.0.0.1:' + stub.address().port;
-		return immich.login(url, 'a@b.c', 'p').then(function (res) {
+		var address = 'http://127.0.0.1:' + stub.address().port;
+		return immich.login(address, 'a@b.c', 'p').then(function (res) {
 			assert.strictEqual(res.ok, false);
 			assert.ok(/API key/.test(res.error));
 			message = 'Incorrect email or password';
-			return immich.login(url, 'a@b.c', 'p');
+			return immich.login(address, 'a@b.c', 'p');
 		});
 	}).then(function (res) {
 		assert.strictEqual(res.error, 'Invalid email or password');
