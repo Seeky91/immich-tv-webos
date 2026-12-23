@@ -1,4 +1,6 @@
-import {REFRESH_ON_RETURN, useRepositoryQuery} from './queryConfig';
+import {REFRESH_ON_RETURN, useLastFailure, useRepositoryQuery} from './queryConfig';
 
-export const useAlbumDetails = (albumId: string) =>
-	useRepositoryQuery(['album', albumId], (r) => r.getAlbum(albumId), REFRESH_ON_RETURN);
+export const useAlbumDetails = (albumId: string) => {
+	const query = useRepositoryQuery(['album', albumId], (r) => r.getAlbum(albumId), REFRESH_ON_RETURN);
+	return {data: query.data, ...useLastFailure(query)};
+};

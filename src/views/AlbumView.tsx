@@ -13,7 +13,7 @@ interface AlbumViewProps {
 
 const AlbumView: React.FC<AlbumViewProps> = ({albumId, onBack, contentWidth}) => {
 	const t = useT();
-	const {data: album, isLoading: isAlbumLoading, isLoadingError: hasAlbumFailed, error: albumError, refetch: refetchAlbum} = useAlbumDetails(albumId);
+	const {data: album, isLoading: isAlbumLoading, error: albumError, retry: retryAlbum} = useAlbumDetails(albumId);
 
 	// The timeline waits for the album's order, which drives the server-side sort. It is the one known as the page opens:
 	// another one means another list, which would take away what is on screen. It is there the next time.
@@ -31,8 +31,8 @@ const AlbumView: React.FC<AlbumViewProps> = ({albumId, onBack, contentWidth}) =>
 			subtitle={album && !timelineError ? t('itemCount', {count: photoCount}) : ''}
 			timeline={timeline}
 			isLoading={isAlbumLoading || isTimelineLoading}
-			error={hasAlbumFailed ? albumError : timelineError}
-			onRetry={album ? refetchTimeline : refetchAlbum}
+			error={albumError ?? timelineError}
+			onRetry={album ? refetchTimeline : retryAlbum}
 			isEmpty={!album || allBuckets.length === 0}
 			emptyText={t('albumEmpty')}
 			onBack={onBack}

@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {onlineManager, useQuery, useQueryClient} from '@tanstack/react-query';
-import {ASSETS_QUERY_CONFIG, REFRESH_INTERVAL_MS, REFRESH_ON_RETURN} from './queryConfig';
+import {ASSETS_QUERY_CONFIG, REFRESH_INTERVAL_MS, REFRESH_ON_RETURN, useLastFailure} from './queryConfig';
 import {useIsOnScreen} from './useIsOnScreen';
 import {useRepository} from '../domain/RepositoryContext';
 import {monthsToRead, withFreshIndex, type LoadedMonth, type TimelineData} from '../domain/timelineData';
@@ -118,9 +118,9 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 		enabled: !!scope && isOnScreen,
 		refetchInterval: REFRESH_INTERVAL_MS,
 	});
-	// A failure only matters while there is nothing to show.
-	const {data, isLoading, isLoadingError: isError, refetch} = query;
-	const error = isError ? query.error : null;
+	const {data, refetch: check} = query;
+	const {isLoading, error, retry: refetch} = useLastFailure(query);
+	const isError = !!error;
 	const buckets = data?.buckets ?? NO_BUCKETS;
 	const loaded = data?.loaded ?? NO_LOADED_MONTHS;
 	const loadedMonths = useMemo<ReadonlyMap<string, DayGroup[]>>(() => new Map(Array.from(loaded, ([timeBucket, {days}]) => [timeBucket, days])), [loaded]);
@@ -130,9 +130,9 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 			onScreenRef.current = timeBuckets;
 			if (!timeBuckets || !isRefreshDueRef.current) return;
 			isRefreshDueRef.current = false;
-			void refetch({cancelRefetch: false});
+			void check({cancelRefetch: false});
 		},
-		[refetch]
+		[check]
 	);
 
 	// Tagged with its owning repository + scope and derived as empty after a switch — no reset

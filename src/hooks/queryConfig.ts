@@ -1,3 +1,4 @@
+import {useCallback, useState} from 'react';
 import {useQuery, type QueryKey, type UseQueryOptions, type UseQueryResult} from '@tanstack/react-query';
 import {APIError} from '../api/client';
 import {useRepository} from '../domain/RepositoryContext';
@@ -30,6 +31,21 @@ export const REFRESH_ON_RETURN = {
 	refetchOnMount: 'always' as const,
 	refetchOnWindowFocus: 'always' as const,
 };
+
+/**
+ * The failure of a query that has nothing to show yet. When the app tries again by itself, the message and its button
+ * stay as they are until something comes in; `retry` is for the user, and brings the loading text back.
+ */
+export function useLastFailure({data, isLoading, isLoadingError, error, refetch}: UseQueryResult<unknown, unknown>) {
+	const [failure, setFailure] = useState<unknown>(null);
+	if (isLoadingError && error !== failure) setFailure(error);
+	if (data !== undefined && failure) setFailure(null);
+	const retry = useCallback(() => {
+		void refetch();
+		setFailure(null);
+	}, [refetch]);
+	return {isLoading: isLoading && !failure, error: failure, retry};
+}
 
 export function useRepositoryQuery<T>(
 	queryKey: QueryKey,

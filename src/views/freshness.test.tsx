@@ -528,20 +528,48 @@ describe('behind a photo on the whole screen', () => {
 	});
 });
 
-test('a server that is down or slow leaves what is on screen, without a word, until the next check', async () => {
-	await openPhotos();
-	await goToMay();
-	const focused = focusedPhoto();
-	server.isDown = true;
-	addPhoto('new', '2026-05-20', 1);
-	onCommit.mockClear();
-	await settle(TWO_MINUTES + 20000);
-	expect(server.asked.length).toBeGreaterThan(1);
-	expect(focusedPhoto()).toBe(focused);
-	expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
-	expect(card('new')).toBeUndefined();
-	server.isDown = false;
-	await settle(TWO_MINUTES);
-	expect(isInView('new')).toBe(true);
-	expect(focusedPhoto()).toBe(focused);
+describe('a server that does not answer', () => {
+	test('a server that is down or slow leaves what is on screen, without a word, until the next check', async () => {
+		await openPhotos();
+		await goToMay();
+		const focused = focusedPhoto();
+		server.isDown = true;
+		addPhoto('new', '2026-05-20', 1);
+		onCommit.mockClear();
+		await settle(TWO_MINUTES + 20000);
+		expect(server.asked.length).toBeGreaterThan(1);
+		expect(focusedPhoto()).toBe(focused);
+		expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+		expect(card('new')).toBeUndefined();
+		server.isDown = false;
+		await settle(TWO_MINUTES);
+		expect(isInView('new')).toBe(true);
+		expect(focusedPhoto()).toBe(focused);
+	});
+
+	test.each([['Photos', '2026-07-20#0'], ['Albums', 'Italy']])('down since the start: Try again stays still, with the focus, until %s are there', async (view, first) => {
+		server.isDown = true;
+		render(<App />);
+		if (view === 'Albums') await choose('Albums');
+		await settle(5000);
+		const button = screen.getAllByRole('button', {name: 'Try again'}).find((element) => !element.closest('.panelHidden'))!;
+		act(() => void Spotlight.focus(button as never));
+		server.asked = [];
+		for (let i = 0; i < 300; i++) {
+			await settle(1000);
+			expect(document.activeElement).toBe(button);
+		}
+		// One pressed by the user shows that something is going on.
+		fireEvent.click(button);
+		await settle(10);
+		expect(button.isConnected).toBe(false);
+		await settle(5000);
+		expect(document.activeElement!.textContent).toBe('Try again');
+
+		server.isDown = false;
+		await settle(TWO_MINUTES);
+		await settle();
+		const {activeElement} = document;
+		expect(activeElement!.getAttribute('data-asset-id') ?? activeElement!.textContent).toContain(first);
+	});
 });

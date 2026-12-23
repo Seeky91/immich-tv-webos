@@ -20,7 +20,7 @@ const NO_ALBUMS: Album[] = [];
 const AlbumsPanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) => {
 	const t = useT();
 	const isCovered = !!openedDetail;
-	const {data: albums = NO_ALBUMS, isLoading, error, refetch} = useAlbums({poll: !isCovered});
+	const {data: albums = NO_ALBUMS, isLoading, error, refetch, retry} = useAlbums({poll: !isCovered});
 	const [sort, setSort] = useAlbumSort();
 	const [query, setQuery] = useState('');
 	const [isTyping, setIsTyping] = useState(false);
@@ -74,7 +74,7 @@ const AlbumsPanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) =>
 			isLoading={isLoading}
 			error={error}
 			isEmpty={!total}
-			onRetry={refetch}
+			onRetry={retry}
 			contentSpotlightId={visibleAlbums[0] && albumCardSpotlightId(visibleAlbums[0].id)}
 			loadingText={t('albumsLoading')}
 			emptyText={t('albumsNone')}
