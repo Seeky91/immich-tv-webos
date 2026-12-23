@@ -31,6 +31,8 @@ interface Stage {
 const SLIDESHOW_SPOTLIGHT_ID = 'slideshow';
 const PLAY_BUTTON_SPOTLIGHT_ID = 'slideshow-play';
 const MAX_BROKEN_SKIPS = 5;
+const FIRST_RETRY_DELAY_S = 10;
+const MAX_RETRY_DELAY_S = 60;
 const PLAY_PAUSE_KEYCODES = new Set([415, 19, 179]);
 
 const Container = createSpotlightContainer({enterTo: 'default-element'});
@@ -51,11 +53,13 @@ interface SlideLayerProps {
 	slot: 0 | 1;
 	isFront: boolean;
 	onLoad: (slot: 0 | 1) => void;
+	onError: (slot: 0 | 1) => void;
 }
 
-const SlideLayer: React.FC<SlideLayerProps> = ({asset, slot, isFront, onLoad}) => {
+const SlideLayer: React.FC<SlideLayerProps> = ({asset, slot, isFront, onLoad, onError}) => {
 	const repository = useRepository();
 	const handleLoad = useCallback(() => onLoad(slot), [onLoad, slot]);
+	const handleError = useCallback(() => onError(slot), [onError, slot]);
 	const rotation = getRotation(asset.id);
 	const className = [css.layer, isFront && css.front, rotation % 180 && css.quarterTurn].filter(Boolean).join(' ');
 	return (
@@ -65,6 +69,7 @@ const SlideLayer: React.FC<SlideLayerProps> = ({asset, slot, isFront, onLoad}) =
 			className={className}
 			style={rotation ? {transform: `rotate(${rotation}deg)`} : undefined}
 			onLoad={handleLoad}
+			onError={handleError}
 		/>
 	);
 };
@@ -82,8 +87,8 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 	const [stage, setStage] = useState<Stage>({slots: [null, null], front: 0, incoming: null});
 	const [paused, setPaused] = useState(false);
 	const [isEmpty, setIsEmpty] = useState(false);
-	// Bumped after a failed advance so the dwell timer re-arms and retries.
-	const [retryTick, setRetryTick] = useState(0);
+	// Rounds in a row that found no photo to show: the server is out of reach, most likely.
+	const [failures, setFailures] = useState(0);
 	const generationRef = useRef(0);
 	const hasShownRef = useRef(false);
 	const current = stage.slots[stage.front];
@@ -93,10 +98,10 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 
 	// Latest request wins: a slow load can't overwrite a newer one (e.g. rapid Right presses).
 	const advance = useCallback(
-		(pick: () => Promise<TimelineAsset | null> | TimelineAsset | null) => {
+		(pick: () => Promise<TimelineAsset | null> | TimelineAsset | null, maxSkips = MAX_BROKEN_SKIPS) => {
 			const generation = ++generationRef.current;
 			const loadNext = async () => {
-				for (let skips = 0; skips <= MAX_BROKEN_SKIPS; skips++) {
+				for (let skips = 0; skips <= maxSkips; skips++) {
 					const asset = await (skips === 0 ? pick() : playlist.next());
 					if (generation !== generationRef.current) return undefined;
 					if (!asset) return null;
@@ -112,14 +117,20 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 			// Publish state from the load completion, including synchronous pick failures.
 			return loadNext().then(
 				(asset) => {
-					if (generation !== generationRef.current || asset === undefined) return;
+					if (generation !== generationRef.current) return;
+					if (asset === undefined) {
+						setFailures((count) => count + 1);
+						return;
+					}
 					if (!asset) {
 						if (!hasShownRef.current) setIsEmpty(true);
 						return;
 					}
 					hasShownRef.current = true;
+					setFailures(0);
 					setStage((prev) => {
-						if (prev.slots[prev.front]?.id === asset.id) return prev;
+						// Already on screen (two shuffled laps can meet on one photo): a new stage re-arms the dwell timer.
+						if (prev.slots[prev.front]?.id === asset.id) return {...prev, incoming: null};
 						const back = prev.front === 0 ? 1 : 0;
 						// Same image already in the back slot: no load event will fire, flip now.
 						if (prev.slots[back]?.id === asset.id) return {...prev, front: back, incoming: null};
@@ -129,7 +140,7 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 					});
 				},
 				() => {
-					if (generation === generationRef.current) setRetryTick((tick) => tick + 1);
+					if (generation === generationRef.current) setFailures((count) => count + 1);
 				}
 			);
 		},
@@ -140,19 +151,36 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 		setStage((prev) => (prev.incoming === slot ? {...prev, front: slot, incoming: null} : prev));
 	}, []);
 
+	// Preloaded, then lost before its turn (network down, image out of the cache).
+	const handleLayerError = useCallback((slot: 0 | 1) => {
+		setStage((prev) => {
+			if (prev.incoming !== slot) return prev;
+			const slots: Stage['slots'] = [...prev.slots];
+			slots[slot] = null;
+			return {...prev, slots, incoming: null};
+		});
+		setFailures((count) => count + 1);
+	}, []);
+
 	useEffect(() => {
 		void advance(() => playlist.next());
 	}, [playlist, advance]);
 
 	useEffect(() => {
-		if (paused || stage.incoming !== null || (!current && !retryTick)) return undefined;
+		if (paused || stage.incoming !== null || (!current && !failures)) return undefined;
+		if (failures) {
+			// One photo per attempt, less and less often: a server left off for the night isn't hammered.
+			const delay = Math.min(FIRST_RETRY_DELAY_S * 2 ** (failures - 1), MAX_RETRY_DELAY_S);
+			const retry = window.setTimeout(() => void advance(() => playlist.next(), 0), delay * 1000);
+			return () => window.clearTimeout(retry);
+		}
 		playlist
 			.peek()
 			.then((next) => next && preload(repository.previewUrl(next.id)))
 			.catch(() => {});
 		const timer = window.setTimeout(() => void advance(() => playlist.next()), settings.intervalSeconds * 1000);
 		return () => window.clearTimeout(timer);
-	}, [current, paused, stage.incoming, settings.intervalSeconds, playlist, repository, advance, retryTick]);
+	}, [current, paused, stage, settings.intervalSeconds, playlist, repository, advance, failures]);
 
 	useEffect(() => holdScreenSaver(), []);
 
@@ -202,9 +230,10 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 	return (
 		<Container spotlightId={SLIDESHOW_SPOTLIGHT_ID} spotlightRestrict="self-only" className={css.slideshow}>
 			{stage.slots.map((asset, slot) =>
-				asset ? <SlideLayer key={slot} asset={asset} slot={slot as 0 | 1} isFront={slot === stage.front} onLoad={handleLayerLoad} /> : null
+				asset ? <SlideLayer key={slot} asset={asset} slot={slot as 0 | 1} isFront={slot === stage.front} onLoad={handleLayerLoad} onError={handleLayerError} /> : null
 			)}
 			{isEmpty && <div className={css.message}>No photos to show.</div>}
+			{!current && failures > 0 && <div className={css.message}>Couldn’t load the photos. Trying again…</div>}
 			<div ref={osdRef} className={osdVisible ? chrome.chrome : `${chrome.chrome} ${chrome.hidden}`}>
 				<div className={chrome.topBar}>{current && <MediaInfo asset={current} />}</div>
 				<div className={chrome.bottomBar}>

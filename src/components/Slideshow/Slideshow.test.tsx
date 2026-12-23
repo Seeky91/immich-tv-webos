@@ -26,6 +26,21 @@ const mount = () => render(
 	</RepositoryProvider>
 );
 const load = async (image: HTMLImageElement) => { await act(async () => { image.dispatchEvent(new Event('load'));  }); };
+const fail = async (image: HTMLImageElement) => { await act(async () => { image.dispatchEvent(new Event('error')); }); };
+const wait = async (seconds: number) => { await act(async () => { jest.advanceTimersByTime(seconds * 1000); }); };
+const shownUrls = () => screen.queryAllByAltText('').map(image => image.getAttribute('src'));
+const showFirstPhoto = async () => {
+	mount();
+	await waitFor(() => expect(preloads).toHaveLength(1));
+	await load(preloads[0]!);
+	await load(screen.getByAltText('') as HTMLImageElement);
+};
+// Every image requested until the slideshow stops asking fails, as with the network down.
+const failPending = async (from: number) => {
+	let index = from;
+	while (index < preloads.length) await fail(preloads[index++]!);
+	return index;
+};
 
 beforeEach(() => {
 	jest.useFakeTimers();
@@ -67,7 +82,7 @@ test('reports an empty playlist after the asynchronous load completes', async ()
 test('retries an initial load failure, including a synchronous source exception', async () => {
 	playlist.next.mockImplementationOnce(() => { throw new Error('Source unavailable'); }).mockResolvedValue(photo('a'));
 	mount();
-	await waitFor(() => expect(playlist.peek).toHaveBeenCalled());
+	await screen.findByText('Couldn’t load the photos. Trying again…');
 	await act(async () => { jest.advanceTimersByTime(10000); });
 	await load(preloads[0]!);
 	expect(screen.getByAltText('').getAttribute('src')).toBe('/preview/a');
@@ -85,4 +100,67 @@ test('ignores a late preload from the previous playback order', async () => {
 	await load(preloads[1]!);
 	await load(preloads[0]!);
 	expect(screen.getAllByAltText('').map(image => image.getAttribute('src'))).toEqual(['/preview/b']);
+});
+
+test('goes on by itself once the network is back, without hammering it meanwhile', async () => {
+	let n = 0;
+	playlist.next.mockImplementation(() => Promise.resolve(photo(`p${n++}`)));
+	await showFirstPhoto();
+
+	await wait(10);
+	const afterFirstRound = await failPending(1);
+	expect(afterFirstRound).toBe(7);
+	expect(shownUrls()).toEqual(['/preview/p0']);
+	expect(screen.queryByText('Couldn’t load the photos. Trying again…')).toBeNull();
+
+	// Ten minutes of outage: one image at a time, further and further apart.
+	let requested = afterFirstRound;
+	for (let second = 0; second < 600; second++) {
+		await wait(1);
+		requested = await failPending(requested);
+	}
+	expect(requested - afterFirstRound).toBeLessThanOrEqual(12);
+
+	await wait(60);
+	expect(preloads.length).toBe(requested + 1);
+	await load(preloads[requested]!);
+	expect(shownUrls()).toContain(preloads[requested]!.getAttribute('src'));
+});
+
+test('says so when it cannot show any photo, and starts once one loads', async () => {
+	let n = 0;
+	playlist.next.mockImplementation(() => Promise.resolve(photo(`p${n++}`)));
+	mount();
+	await waitFor(() => expect(preloads).toHaveLength(1));
+	const requested = await failPending(0);
+	expect(screen.getByText('Couldn’t load the photos. Trying again…')).toBeTruthy();
+
+	await wait(10);
+	await load(preloads[requested]!);
+	await load(screen.getByAltText('') as HTMLImageElement);
+	expect(screen.queryByText('Couldn’t load the photos. Trying again…')).toBeNull();
+});
+
+test('a photo lost between its preload and its display does not stop the slideshow', async () => {
+	playlist.next.mockResolvedValueOnce(photo('a')).mockResolvedValueOnce(photo('b')).mockResolvedValue(photo('c'));
+	await showFirstPhoto();
+	await wait(10);
+	await load(preloads[1]!);
+	await fail(screen.getAllByAltText('').find(image => image.getAttribute('src') === '/preview/b') as HTMLImageElement);
+	expect(shownUrls()).toEqual(['/preview/a']);
+
+	await wait(10);
+	await load(preloads[2]!);
+	expect(shownUrls()).toContain('/preview/c');
+});
+
+test('the same photo coming up twice in a row does not stop the slideshow', async () => {
+	playlist.next.mockResolvedValueOnce(photo('a')).mockResolvedValueOnce(photo('a')).mockResolvedValue(photo('b'));
+	await showFirstPhoto();
+	await wait(10);
+	await load(preloads[1]!);
+	await wait(10);
+	expect(preloads).toHaveLength(3);
+	await load(preloads[2]!);
+	expect(shownUrls()).toContain('/preview/b');
 });
