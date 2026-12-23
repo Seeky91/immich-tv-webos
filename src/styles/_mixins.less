@@ -7,12 +7,20 @@
 	box-shadow: 0 0 0 4px @bg-bottom, 0 0 0 (4px + @focus-ring-width) @focus-ring;
 }
 
-// All that moves in the app goes through these two: nothing does for a user who wants less motion (utils/reducedMotion.ts).
+// All that moves in the app goes through these three: nothing does for a user who wants less motion (utils/reducedMotion.ts).
 .motion(@transition) {
 	transition: @transition;
 
 	[data-reduced-motion] & {
 		transition: none;
+	}
+}
+
+.animation(@animation) {
+	animation: @animation;
+
+	[data-reduced-motion] & {
+		animation: none;
 	}
 }
 

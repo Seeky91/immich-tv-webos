@@ -1,4 +1,4 @@
-@import '../styles/_theme.less';
+@import '../styles/_mixins.less';
 
 .searchPanel {
 	display: flex;
@@ -31,9 +31,5 @@
 	overflow: hidden;
 	min-height: 0;
 	position: relative;
-	animation: fadeIn 0.2s ease-out;
-
-	[data-reduced-motion] & {
-		animation: none;
-	}
+	.animation(fadeIn 0.2s ease-out);
 }
