@@ -1,4 +1,5 @@
 import LS2Request from '@enact/webos/LS2Request';
+import {hasServiceBridge} from './serviceBridge';
 
 const SERVICE = 'luna://com.webos.service.tvpower/power';
 const CLIENT_NAME = 'com.seeky91.immichtv.slideshow';
@@ -10,7 +11,7 @@ const ignore = () => {};
  * subscribers, and replying ack:false vetoes it. Undocumented, so any failure is silent.
  */
 export function holdScreenSaver(): () => void {
-	if (typeof (window as {WebOSServiceBridge?: unknown}).WebOSServiceBridge !== 'function') return ignore;
+	if (!hasServiceBridge()) return ignore;
 	const subscription = new LS2Request().send({
 		service: SERVICE,
 		method: 'registerScreenSaverRequest',
