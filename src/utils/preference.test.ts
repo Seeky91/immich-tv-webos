@@ -1,4 +1,4 @@
-import {createChoice, createPreference} from './preference';
+import {createChoice, createPreference, createSwitch} from './preference';
 
 const SIZES = ['small', 'medium', 'large'] as const;
 const sizePreference = () => createChoice('size', SIZES, 'medium');
@@ -29,6 +29,18 @@ describe('preference', () => {
 		expect(sizePreference().get()).toBe('medium');
 		localStorage.setItem('order', '{not json');
 		expect(createPreference('order', (saved) => JSON.parse(saved ?? '"none"') as string).get()).toBe('none');
+	});
+
+	test('a switch is on or off, whichever it starts from', () => {
+		for (const isOnAtFirst of [true, false]) {
+			localStorage.clear();
+			const start = () => createSwitch('switch', isOnAtFirst);
+			expect(start().get()).toBe(isOnAtFirst);
+			start().set(!isOnAtFirst);
+			expect(start().get()).toBe(!isOnAtFirst);
+			localStorage.setItem('switch', 'perhaps');
+			expect(start().get()).toBe(isOnAtFirst);
+		}
 	});
 
 	test('applies for the session when the storage can be neither read nor written', () => {

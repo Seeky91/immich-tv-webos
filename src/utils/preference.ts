@@ -29,3 +29,6 @@ export function createPreference<T>(key: string, read: (saved: string | null) =>
 /** One of a few choices, stored as it is. */
 export const createChoice = <T extends string>(key: string, choices: readonly T[], initial: T): ValueStore<T> =>
 	createPreference(key, (saved) => choices.find((choice) => choice === saved) ?? initial);
+
+export const createSwitch = (key: string, isOnAtFirst: boolean): ValueStore<boolean> =>
+	createPreference(key, (saved) => (saved === 'on' || saved === 'off' ? saved === 'on' : isOnAtFirst), (isOn) => (isOn ? 'on' : 'off'));

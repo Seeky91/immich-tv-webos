@@ -4,9 +4,12 @@ import {QueryStateView} from '../components/QueryStateView';
 import {useFocusOnVisit} from '../hooks/useFocusOnVisit';
 import {hasStart, useTimeline} from '../hooks/useTimeline';
 import type {RoutePanelProps} from '../types/navigation';
+import {partnerPhotos} from '../utils/settings';
+import {useStoreValue} from '../utils/valueStore';
 
 const MainPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
-	const {timeline, isLoading, isError, error, refetch} = useTimeline();
+	const withPartners = useStoreValue(partnerPhotos);
+	const {timeline, isLoading, isError, error, refetch} = useTimeline({kind: 'main', withPartners});
 	const [hasFailed, setHasFailed] = useState(false);
 	if (isError && !hasFailed) setHasFailed(true);
 	useFocusOnVisit(hasStart(timeline));

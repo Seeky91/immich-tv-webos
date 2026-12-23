@@ -178,6 +178,8 @@ function shuffleSource(repository: PhotoRepository, timeline: SlideshowTimelineS
 	const {scope} = timeline;
 	switch (scope.kind) {
 		case 'main':
+			// The server always draws among the photos of the partners too.
+			return scope.withPartners ? randomSource(repository, scope) : shuffledTimelineSource(timeline);
 		case 'recent':
 		case 'person':
 			return randomSource(repository, scope);

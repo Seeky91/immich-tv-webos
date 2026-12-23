@@ -19,14 +19,15 @@ const METADATA_SEARCH_MAX_PAGES = 3;
 export const METADATA_SEARCH_LIMIT = METADATA_SEARCH_PAGE_SIZE * METADATA_SEARCH_MAX_PAGES;
 // How long the albums already received wait for the shared ones.
 const SHARED_ALBUMS_WAIT_MS = 10 * 1000;
+
 // Matches the official web client's main timeline: without visibility=timeline the server
 // defaults to ('archive','timeline') and archived assets leak in.
-const TIMELINE_FILTER_PARAMS = 'visibility=timeline&withPartners=true&withStacked=true';
+const libraryParams = (withPartners: boolean): string => `visibility=timeline${withPartners ? '&withPartners=true' : ''}&withStacked=true`;
 
 function timelineScopeParams(scope: TimelineScope): string {
 	switch (scope.kind) {
 		case 'main':
-			return TIMELINE_FILTER_PARAMS;
+			return libraryParams(scope.withPartners);
 		case 'album':
 			// Unfiltered like the web client: archived assets stay visible inside albums.
 			return `albumId=${scope.albumId}&order=${scope.order}`;
@@ -39,7 +40,7 @@ function timelineScopeParams(scope: TimelineScope): string {
 		case 'archive':
 			return 'visibility=archive&withStacked=true';
 		case 'recent':
-			return `${TIMELINE_FILTER_PARAMS}&orderBy=createdAt`;
+			return `${libraryParams(true)}&orderBy=createdAt`;
 	}
 }
 

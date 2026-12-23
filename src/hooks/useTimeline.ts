@@ -13,7 +13,7 @@ import {arrowsAtRest} from '../utils/heldKey';
 function scopeKey(scope: TimelineScope): string {
 	switch (scope.kind) {
 		case 'main':
-			return 'main';
+			return scope.withPartners ? 'main' : 'main:own';
 		case 'album':
 			return `album:${scope.albumId}:${scope.order}`;
 		case 'person':
@@ -83,6 +83,10 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 	const scope = useMemo(() => scopeInput, [key, isShared]);
 	const order = scope && 'order' in scope ? scope.order : undefined;
 	const queryKey = useMemo(() => ['timeline', key], [key]);
+	// The library with the photos of partners when this one is without, or the reverse. It stays on screen until this
+	// one is there, and leaves it the months that are the same: those that have the same count.
+	const otherKey = useMemo(() => (scope?.kind === 'main' ? ['timeline', scopeKey({...scope, withPartners: !scope.withPartners})] : null), [scope]);
+	const readOther = () => (otherKey ? queryClient.getQueryData<TimelineData>(otherKey) : undefined);
 
 	const readMonth = useCallback(
 		(timeBucket: string, signal?: AbortSignal) => repository.getBucketAssets(timeBucket, scope ?? MAIN_TIMELINE, signal).then((assets) => groupAssetsByDay(assets, order)),
@@ -97,11 +101,12 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 	 * is on screen as it is, until the next time.
 	 */
 	const readTimeline = async (): Promise<TimelineData> => {
-		const known = queryClient.getQueryData<TimelineData>(queryKey);
-		if (known && !onScreenRef.current) {
+		const own = queryClient.getQueryData<TimelineData>(queryKey);
+		if (own && !onScreenRef.current) {
 			isRefreshDueRef.current = true;
-			return known;
+			return own;
 		}
+		const known = own ?? readOther();
 		const asked = scope ?? MAIN_TIMELINE;
 		const buckets = await (known ? withDeadline(CHECK_DEADLINE_MS, (signal) => repository.getBuckets(asked, signal)) : repository.getBuckets(asked));
 		// The months read for a slideshow are not kept up to date below: the next one reads them again.
@@ -128,6 +133,7 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 		...REFRESH_ON_RETURN,
 		queryKey,
 		queryFn: readTimeline,
+		placeholderData: readOther,
 		staleTime: 0,
 		gcTime: 30 * 60 * 1000,
 		enabled: !!scope && isOnScreen,
@@ -180,7 +186,8 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 
 	const requestMonths = useCallback(
 		(timeBuckets: string[], {retryFailed = false}: RequestMonthsOptions = {}) => {
-			if (!scope) return;
+			const known = queryClient.getQueryData<TimelineData>(queryKey);
+			if (!scope || !known) return;
 			if (!requestsRef.current || requestsRef.current.repository !== repository || requestsRef.current.scope !== key) {
 				requestsRef.current = {repository, scope: key, failed: new Set(), pending: new Set()};
 			}
@@ -189,13 +196,12 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 				requests.failed = new Set();
 				setFailedState({repository, scope: key, months: new Set()});
 			}
-			const known = queryClient.getQueryData<TimelineData>(queryKey);
 			for (const timeBucket of timeBuckets) {
-				if (known?.loaded.has(timeBucket) || requests.pending.has(timeBucket) || requests.failed.has(timeBucket)) {
+				if (known.loaded.has(timeBucket) || requests.pending.has(timeBucket) || requests.failed.has(timeBucket)) {
 					continue;
 				}
 				requests.pending.add(timeBucket);
-				const indexCount = known?.buckets.find((bucket) => bucket.timeBucket === timeBucket)?.count ?? 0;
+				const indexCount = known.buckets.find((bucket) => bucket.timeBucket === timeBucket)?.count ?? 0;
 				fetchMonth(timeBucket)
 					.then((days) => {
 						queryClient.setQueryData<TimelineData>(queryKey, (current) => current && {...current, loaded: new Map(current.loaded).set(timeBucket, {days, indexCount})});

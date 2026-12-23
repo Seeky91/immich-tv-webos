@@ -50,7 +50,8 @@ export interface AlbumDetails extends Album {
 // What a timeline shows. Everything that depends on it goes through an exhaustive switch on `kind`
 // (cache key, request parameters, random draw), with no default case: a kind left out does not compile.
 export type TimelineScope =
-	| {kind: 'main'}
+	// With or without the photos that partners share with the user.
+	| {kind: 'main'; withPartners: boolean}
 	| {kind: 'album'; albumId: string; order: AssetOrder; isShared: boolean}
 	| {kind: 'person'; personId: string}
 	| {kind: 'favorites'}
@@ -61,7 +62,7 @@ export type TimelineScope =
 // the partners' own.
 export type RandomScope = Exclude<TimelineScope, {kind: 'favorites'} | {kind: 'archive'}>;
 
-export const MAIN_TIMELINE: TimelineScope = {kind: 'main'};
+export const MAIN_TIMELINE: Extract<TimelineScope, {kind: 'main'}> = {kind: 'main', withPartners: true};
 
 export interface Place {
 	city: string;

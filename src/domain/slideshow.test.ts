@@ -206,6 +206,12 @@ describe('createSlideshowPlaylist', () => {
 		expect(await playlist.next()).not.toBeNull();
 	});
 
+	test('the library without the photos of partners is shuffled here: the server would draw among them too', async () => {
+		const fetchMonth = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets: monthImages(timeBucket), count: 3}]));
+		const shown = await drain(albumShuffle(fetchMonth, {kind: 'main', withPartners: false}), months.length * 3);
+		expect([...shown].sort()).toEqual(months.flatMap(monthImages).map((asset) => asset.id).sort());
+	});
+
 	test('takes a month of 200 000 photos', async () => {
 		const assets = Array.from({length: 200000}, (_, i) => image(`p${i}`));
 		const fetchMonth = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets, count: assets.length}]));

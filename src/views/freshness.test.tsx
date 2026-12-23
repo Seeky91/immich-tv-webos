@@ -7,10 +7,10 @@ import {FloatingLayerDecorator} from '@enact/ui/FloatingLayer';
 import {APIError} from '../api/client';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
-import type {TimelineAsset, TimelineScope} from '../domain/types';
+import {MAIN_TIMELINE, type TimelineAsset, type TimelineScope} from '../domain/types';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import {SCREEN, simulateScreen} from '../testing/simulatedScreen';
-import {thumbnailSize} from '../utils/settings';
+import {partnerPhotos, thumbnailSize} from '../utils/settings';
 import AppLayout from './AppLayout';
 
 // The library changes on the server while the app is open. Everything is real but the server and the page geometry.
@@ -40,8 +40,8 @@ const addPhoto = (id: string, day: string, hour?: number) => {
 const deletePhotos = (...ids: string[]) => {
 	server.photos = server.photos.filter(({id}) => !ids.includes(id));
 };
-const photosOf = (scope: TimelineScope = {kind: 'main'}) => {
-	if (scope.kind === 'main') return server.photos;
+const photosOf = (scope: TimelineScope = MAIN_TIMELINE) => {
+	if (scope.kind === 'main') return server.photos.filter(({id}) => scope.withPartners || !id.startsWith('partner'));
 	const ids = scope.kind === 'album' ? server.albums[scope.albumId]! : scope.kind === 'person' ? server.people[scope.personId]! : [];
 	const photos = server.photos.filter(({id}) => ids.includes(id));
 	return scope.kind === 'album' && scope.order === 'asc' ? photos.reverse() : photos;
@@ -558,6 +558,58 @@ describe('changed in Settings, from another view', () => {
 		// The rail is on the month at the top of the screen.
 		const daysAbove = Array.from(document.querySelectorAll('.onTop [data-day]')).filter((day) => day.getBoundingClientRect().top <= 8);
 		expect(railMonth()).toBe(daysAbove.pop()!.getAttribute('data-day')!.includes('2026-05') ? 'May 2026' : 'Jun 2026');
+	});
+});
+
+describe('the photos of partners', () => {
+	const addPartner = () => {
+		for (const [i, day] of ['2026-08-01', '2026-06-10', '2026-05-20'].entries()) addPhoto(`partner${i}`, day, 23);
+	};
+	const switchPartners = async (isOn: boolean) => {
+		await choose('Albums');
+		act(() => partnerPhotos.set(isOn));
+		await choose('Photos');
+	};
+	afterEach(() => partnerPhotos.set(true));
+
+	test('leave Photos and come back to it; the photo that had the focus is still where it was', async () => {
+		addPartner();
+		await openPhotos();
+		await goToMay();
+		const focused = '2026-05-20#2';
+		await focusPhoto(focused);
+		const top = topOf(focused);
+		expect(card('partner2')).toBeDefined();
+
+		await switchPartners(false);
+		expect(card('partner2')).toBeUndefined();
+		expect(Math.abs(topOf(focused) - top)).toBeLessThanOrEqual(1);
+		await switchPartners(true);
+		expect(card('partner2')).toBeDefined();
+		expect(Math.abs(topOf(focused) - top)).toBeLessThanOrEqual(1);
+	});
+
+	test('the months they are not in are not asked for again', async () => {
+		addPartner();
+		await openPhotos();
+		await goToMay();
+		await switchPartners(false);
+		expect(server.asked[0]).toBe('index');
+		expect(server.asked.slice(1).every((month) => ['2026-06', '2026-05', '2026-04'].includes(month))).toBe(true);
+	});
+
+	test('a server that is down says so after a while, and the choice applies once it answers', async () => {
+		addPartner();
+		await openPhotos();
+		await goToMay();
+		server.isDown = true;
+		await switchPartners(false);
+		expect(card('partner2')).toBeDefined();
+		await settle(20000);
+		server.isDown = false;
+		await choose('Try again');
+		expect(isInView('2026-07-20#0')).toBe(true);
+		expect(card('partner0')).toBeUndefined();
 	});
 });
 

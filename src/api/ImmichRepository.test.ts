@@ -2,7 +2,7 @@ import {APIClient} from './client';
 import {ImmichRepository} from './ImmichRepository';
 import {AuthMethod, type ApiKeyConfig, type UserCredentialsConfig} from './types';
 import {groupAssetsByDay} from '../domain/transforms';
-import type {RandomScope, TimelineScope} from '../domain/types';
+import {MAIN_TIMELINE, type RandomScope, type TimelineScope} from '../domain/types';
 
 const apiKeyConfig: ApiKeyConfig = {
 	method: AuthMethod.API_KEY,
@@ -93,7 +93,8 @@ describe('ImmichRepository timeline endpoints', () => {
 	// Same filters as the web client on each page. Albums stay unfiltered (archived assets show inside
 	// albums) and honor the album order. The random draw follows the same visibility rules.
 	test.each<[string, TimelineScope, string, object | null]>([
-		['the library', {kind: 'main'}, 'visibility=timeline&withPartners=true&withStacked=true', {visibility: 'timeline'}],
+		['the library', {kind: 'main', withPartners: true}, 'visibility=timeline&withPartners=true&withStacked=true', {visibility: 'timeline'}],
+		['the library without the photos of partners', {kind: 'main', withPartners: false}, 'visibility=timeline&withStacked=true', {visibility: 'timeline'}],
 		['an album, oldest first', {kind: 'album', albumId: 'al1', order: 'asc', isShared: false}, 'albumId=al1&order=asc', {albumIds: ['al1']}],
 		['a shared album, latest first', {kind: 'album', albumId: 'al1', order: 'desc', isShared: true}, 'albumId=al1&order=desc', {albumIds: ['al1']}],
 		['a person', {kind: 'person', personId: 'p1'}, 'personId=p1&visibility=timeline', {visibility: 'timeline', personIds: ['p1']}],
@@ -370,7 +371,7 @@ describe('ImmichRepository.searchSmart', () => {
 describe('ImmichRepository.searchRandomImages', () => {
 	test('turns the images drawn into timeline assets', async () => {
 		const fetch = jest.fn().mockResolvedValue([{id: 'r1', type: 'IMAGE', fileCreatedAt: '2026-03-01T00:00:00.000Z', duration: null, width: 3, height: 2}]);
-		expect(await repoWithFetch(fetch).searchRandomImages({kind: 'main'}, 50)).toEqual([
+		expect(await repoWithFetch(fetch).searchRandomImages(MAIN_TIMELINE, 50)).toEqual([
 			{id: 'r1', type: 'IMAGE', ratio: 1.5, localDateTime: '2026-03-01T00:00:00.000Z', durationSeconds: null},
 		]);
 	});

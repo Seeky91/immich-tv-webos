@@ -4,7 +4,7 @@ import {act, renderHook, waitFor} from '@testing-library/react';
 import {APIError} from '../api/client';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
-import type {TimelineAsset, TimelineScope} from '../domain/types';
+import {MAIN_TIMELINE, type TimelineAsset, type TimelineScope} from '../domain/types';
 import {useTimeline} from './useTimeline';
 
 const asset = (id: string, localDateTime: string): TimelineAsset => ({id, type: 'IMAGE', ratio: 1, localDateTime, durationSeconds: null});
@@ -123,7 +123,7 @@ describe('useTimeline', () => {
 		const repository = makeRepository();
 		const wrapper = wrapperFor(repository);
 		const scopes: TimelineScope[] = [
-			{kind: 'main'},
+			MAIN_TIMELINE,
 			{kind: 'album', albumId: 'same-id', order: 'asc', isShared: false},
 			{kind: 'album', albumId: 'same-id', order: 'desc', isShared: false},
 			{kind: 'album', albumId: 'other-id', order: 'desc', isShared: false},
@@ -154,7 +154,7 @@ describe('useTimeline', () => {
 			return result.current.loadedMonths.get('2026-07-01')!.map((day) => day.timeBucket);
 		};
 		expect(await daysOf({kind: 'album', albumId: 'al1', order: 'asc', isShared: false})).toEqual(['2026-07-14', '2026-07-20']);
-		const others: TimelineScope[] = [{kind: 'main'}, {kind: 'album', albumId: 'al1', order: 'desc', isShared: false}, {kind: 'person', personId: 'p1'}];
+		const others: TimelineScope[] = [MAIN_TIMELINE, {kind: 'album', albumId: 'al1', order: 'desc', isShared: false}, {kind: 'person', personId: 'p1'}];
 		for (const scope of others) expect(await daysOf(scope)).toEqual(['2026-07-20', '2026-07-14']);
 	});
 
