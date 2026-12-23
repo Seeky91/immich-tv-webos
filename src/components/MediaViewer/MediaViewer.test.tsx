@@ -13,6 +13,9 @@ const assets = [asset('a', 'IMAGE'), asset('b', 'IMAGE'), asset('v', 'VIDEO'), a
 const getAssetAt = (index: number) => assets[index] ?? null;
 const onNavigate = jest.fn();
 const onClose = jest.fn();
+let load: jest.SpyInstance;
+
+const video = () => document.querySelector('video');
 
 const viewer = (index: number) => (
 	<RepositoryProvider repository={repository}>
@@ -35,7 +38,7 @@ const stage = () => document.querySelector('[data-spotlight-id="media-viewer-sta
 
 beforeAll(() => {
 	Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'});
-	jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+	load = jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 	jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
 	jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
 });
@@ -88,4 +91,35 @@ test('a late failure of the previous video does not condemn the one that replace
 	rerender(viewer(3));
 	fireEvent.error(previous);
 	expect(screen.queryByText(VIDEO_MESSAGE)).toBeNull();
+});
+
+test('a video left behind is unloaded without a message, and plays again when reopened', () => {
+	const {rerender} = render(viewer(2));
+	const left = video()!;
+	load.mockClear();
+
+	rerender(viewer(1));
+	expect(load.mock.contexts).toEqual([left]);
+	expect(left.querySelector('source')).toBeNull();
+	fireEvent.error(left);
+	expect(photo()!.getAttribute('src')).toBe('/preview/b');
+	expect(screen.queryByText(VIDEO_MESSAGE)).toBeNull();
+	expect(onClose).not.toHaveBeenCalled();
+
+	rerender(viewer(2));
+	expect(video()).not.toBe(left);
+	expect(source()!.getAttribute('src')).toBe('/video/v');
+	fireEvent.error(left);
+	expect(screen.queryByText(VIDEO_MESSAGE)).toBeNull();
+});
+
+test('closing the viewer unloads the video on screen, be it the second in a row', () => {
+	const {rerender, unmount} = render(viewer(2));
+	rerender(viewer(3));
+	const shown = video()!;
+	expect(source()!.getAttribute('src')).toBe('/video/w');
+	load.mockClear();
+	unmount();
+	expect(load.mock.contexts).toEqual([shown]);
+	expect(shown.querySelector('source')).toBeNull();
 });

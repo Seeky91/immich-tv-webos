@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect, useRef} from 'react';
 import {VideoPlayer as SandstoneVideoPlayer} from '@enact/sandstone/VideoPlayer';
 import css from './MediaViewer.module.less';
 
@@ -44,11 +44,26 @@ const PLAYER_PROPS = {
 };
 
 export const VideoPlayer: React.FC<VideoPlayerProps> = ({src, onControlsAvailable, onError, apiRef}) => {
+	const sourceRef = useRef<HTMLSourceElement>(null);
+
+	// Neither React nor Sandstone unloads the element on unmount: a video left while it is still
+	// loading would stay alive, player included. Without a source, load() drops everything and
+	// reports no error. The element is reached through its source: Sandstone's getVideoNode() returns
+	// its Media component, not the node.
+	useEffect(() => {
+		const video = sourceRef.current?.parentElement as HTMLVideoElement | null | undefined;
+		return () => {
+			if (!video) return;
+			video.textContent = '';
+			video.load();
+		};
+	}, []);
+
 	const playerProps = {...PLAYER_PROPS, onControlsAvailable, onError, ref: apiRef};
 	return (
 		<SandstoneVideoPlayer {...(playerProps as any)} className={css.viewerMedia}>
 			{/* Keyed: an error still on its way for the previous video leaves with its element. */}
-			<source key={src} src={src} type="video/mp4" />
+			<source key={src} ref={sourceRef} src={src} type="video/mp4" />
 		</SandstoneVideoPlayer>
 	);
 };
