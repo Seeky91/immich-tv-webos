@@ -90,8 +90,11 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 	// Rounds in a row that found no photo to show: the server is out of reach, most likely.
 	const [failures, setFailures] = useState(0);
 	const generationRef = useRef(0);
+	// The last request made by the slideshow itself rather than by the user.
+	const automaticRef = useRef(0);
 	const hasShownRef = useRef(false);
 	const current = stage.slots[stage.front];
+	const upcoming = stage.incoming === null ? null : stage.slots[stage.incoming];
 
 	const osdRef = useRef<HTMLDivElement>(null);
 	const {visible: osdVisible} = useAutoHideControls({enabled: true, controlsRef: osdRef});
@@ -147,6 +150,14 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 		[playlist, repository]
 	);
 
+	const goOn = useCallback(
+		(maxSkips?: number) => {
+			void advance(() => playlist.next(), maxSkips);
+			automaticRef.current = generationRef.current;
+		},
+		[advance, playlist]
+	);
+
 	const handleLayerLoad = useCallback((slot: 0 | 1) => {
 		setStage((prev) => (prev.incoming === slot ? {...prev, front: slot, incoming: null} : prev));
 	}, []);
@@ -173,23 +184,31 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 		if (failures) {
 			// One photo per attempt, less and less often: a server left off for the night isn't hammered.
 			const delay = Math.min(FIRST_RETRY_DELAY_S * 2 ** (failures - 1), MAX_RETRY_DELAY_S);
-			const retry = window.setTimeout(() => void advance(() => playlist.next(), 0), delay * 1000);
+			const retry = window.setTimeout(() => goOn(0), delay * 1000);
 			return () => window.clearTimeout(retry);
 		}
 		playlist
 			.peek()
 			.then((next) => next && preload(repository.previewUrl(next.id)))
 			.catch(() => {});
-		const timer = window.setTimeout(() => void advance(() => playlist.next()), settings.intervalSeconds * 1000);
+		const timer = window.setTimeout(() => goOn(), settings.intervalSeconds * 1000);
 		return () => window.clearTimeout(timer);
-	}, [current, paused, stage, settings.intervalSeconds, playlist, repository, advance, failures]);
+	}, [current, paused, stage, settings.intervalSeconds, playlist, repository, goOn, failures]);
 
 	useEffect(() => holdScreenSaver(), []);
 
 	const handleExit = useCallback(() => onExit(current), [onExit, current]);
 	const handleNext = useCallback(() => void advance(() => playlist.next()), [advance, playlist]);
 	const handlePrevious = useCallback(() => void advance(() => playlist.previous()), [advance, playlist]);
-	const togglePaused = useCallback(() => setPaused((value) => !value), []);
+	const togglePaused = useCallback(() => {
+		const shown = upcoming ?? current;
+		// The next photo may be on its way: the one on screen stays, and that one comes once the slideshow goes on.
+		if (!paused && shown && automaticRef.current === generationRef.current) {
+			generationRef.current++;
+			playlist.returnTo(shown.id);
+		}
+		setPaused(!paused);
+	}, [paused, upcoming, current, playlist]);
 
 	const toggleOrder = useCallback(() => {
 		const order = settings.order === 'shuffle' ? 'sequential' : 'shuffle';

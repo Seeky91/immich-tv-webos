@@ -2,12 +2,13 @@ import React from 'react';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {RepositoryProvider} from '../../domain/RepositoryContext';
 import type {PhotoRepository} from '../../domain/PhotoRepository';
-import {createSlideshowPlaylist} from '../../domain/slideshow';
+import {createSlideshowPlaylist, SlideshowPlaylist} from '../../domain/slideshow';
 import type {TimelineAsset} from '../../domain/types';
 import {Slideshow} from './Slideshow';
 
-jest.mock('../../domain/slideshow', () => ({createSlideshowPlaylist: jest.fn()}));
-jest.mock('../../hooks/useAutoHideControls', () => ({useAutoHideControls: () => ({visible: true})}));
+jest.mock('../../domain/slideshow', () => ({...jest.requireActual('../../domain/slideshow'), createSlideshowPlaylist: jest.fn()}));
+let mockIsOsdVisible = true;
+jest.mock('../../hooks/useAutoHideControls', () => ({useAutoHideControls: () => ({visible: mockIsOsdVisible})}));
 jest.mock('../MediaInfo/MediaInfo', () => ({MediaInfo: () => null}));
 jest.mock('../RoundButton', () => ({
 	RoundButton: ({tooltipText, onClick}: {tooltipText: string; onClick: () => void}) => <button onClick={onClick}>{tooltipText}</button>,
@@ -16,7 +17,7 @@ jest.mock('../RoundButton', () => ({
 const photo = (id: string): TimelineAsset => ({id, type: 'IMAGE', ratio: 1.5, localDateTime: '2026-09-19', durationSeconds: null});
 const repository = {previewUrl: (id: string) => `/preview/${id}`} as PhotoRepository;
 const source = {assets: [photo('a'), photo('b')]};
-const makePlaylist = () => ({next: jest.fn(), previous: jest.fn(), peek: jest.fn().mockResolvedValue(null), stop: jest.fn()});
+const makePlaylist = () => ({next: jest.fn(), previous: jest.fn(), peek: jest.fn().mockResolvedValue(null), stop: jest.fn(), returnTo: jest.fn()});
 let playlist: ReturnType<typeof makePlaylist>;
 let preloads: HTMLImageElement[];
 
@@ -46,6 +47,7 @@ const failPending = async (from: number) => {
 beforeEach(() => {
 	jest.useFakeTimers();
 	localStorage.clear();
+	mockIsOsdVisible = true;
 	playlist = makePlaylist();
 	(createSlideshowPlaylist as jest.Mock).mockReset().mockReturnValue(playlist);
 	preloads = [];
@@ -239,4 +241,64 @@ test('stays on the photo while paused', async () => {
 	fireEvent.click(screen.getByRole('button', {name: 'Play'}));
 	await wait(10);
 	expect(preloads).toHaveLength(2);
+});
+
+describe('while the next photo is on its way', () => {
+	const previewOf = (id: string) => preloads.filter((image) => image.getAttribute('src') === `/preview/${id}`).pop()!;
+	const front = () => document.querySelector('img.front')?.getAttribute('src');
+	const show = async (id: string) => {
+		await load(previewOf(id));
+		for (const image of screen.queryAllByAltText('')) await load(image as HTMLImageElement);
+	};
+	const press = async (key: string, keyCode: number) => {
+		fireEvent.keyDown(window, {key, keyCode});
+		await wait(0);
+	};
+	const open = async () => {
+		const photos = ['a', 'b', 'c', 'd'].map(photo);
+		(createSlideshowPlaylist as jest.Mock).mockReturnValue(new SlideshowPlaylist(() => Promise.resolve(photos)));
+		mount();
+		await wait(0);
+		await show('a');
+		expect(front()).toBe('/preview/a');
+	};
+
+	test('a pause keeps the one on screen, and that one comes once it goes on', async () => {
+		await open();
+		await wait(10);
+		fireEvent.click(screen.getByRole('button', {name: 'Pause'}));
+		await show('b');
+		expect(front()).toBe('/preview/a');
+
+		fireEvent.click(screen.getByRole('button', {name: 'Play'}));
+		await wait(10);
+		await show('b');
+		expect(front()).toBe('/preview/b');
+	});
+
+	test('a pause asks for no other if it fails', async () => {
+		await open();
+		await wait(10);
+		fireEvent.click(screen.getByRole('button', {name: 'Pause'}));
+		const requested = preloads.length;
+		for (const image of preloads.slice()) await fail(image);
+		await wait(300);
+		expect(preloads).toHaveLength(requested);
+	});
+
+	test('a pause does not hold back the one the user asked for', async () => {
+		mockIsOsdVisible = false;
+		await open();
+		await press('ArrowRight', 39);
+		await press('Pause', 19);
+		await show('b');
+		expect(front()).toBe('/preview/b');
+		await wait(300);
+		expect(front()).toBe('/preview/b');
+		await press('ArrowRight', 39);
+		await show('c');
+		await press('ArrowLeft', 37);
+		await show('b');
+		expect(front()).toBe('/preview/b');
+	});
 });

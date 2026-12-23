@@ -43,6 +43,13 @@ export class SlideshowPlaylist {
 		return this.position > this.dropped ? this.moveTo(this.position - 1) : Promise.resolve(null);
 	}
 
+	/** Back to a photo already given: those after it come again. */
+	returnTo(id: string): void {
+		let index = this.position - this.dropped;
+		while (index >= 0 && this.history[index]?.id !== id) index--;
+		if (index >= 0) this.position = this.dropped + index;
+	}
+
 	// Moves at once, even if the photo is still on its way: the next key counts from there.
 	private async moveTo(position: number): Promise<TimelineAsset | null> {
 		this.position = position;
