@@ -11,6 +11,7 @@ import type {TimelineAsset, TimelineScope} from '../domain/types';
 import {SCREEN, simulateScreen} from '../testing/simulatedScreen';
 import AlbumView from './AlbumView';
 import MainPanel from './MainPanel';
+import {Page} from './Page';
 
 // Real panels, grid, viewer, slideshow and Spotlight. Only the server and the page geometry are simulated:
 // four photos a month, each month high enough to fill the screen on its own.
@@ -88,7 +89,9 @@ const open = async (page: React.ReactElement) => {
 	const view = render(
 		<QueryClientProvider client={new QueryClient()}>
 			<RepositoryProvider repository={repository}>
-				<Layer>{page}</Layer>
+				<Layer>
+					<Page spotlightId="page-0" isOnTop>{page}</Page>
+				</Layer>
 			</RepositoryProvider>
 		</QueryClientProvider>
 	);
@@ -360,6 +363,63 @@ describe('a slideshow', () => {
 		await press('ArrowDown');
 		await press('ArrowUp');
 		expect(control('slideshow')!.contains(document.activeElement)).toBe(true);
+	});
+});
+
+describe('the date rail', () => {
+	const rail = () => document.querySelector<HTMLElement>('[role="scrollbar"]')!;
+	const browse = async (months: number) => {
+		act(() => void Spotlight.focus(rail() as never));
+		await press('ArrowDown', months);
+	};
+	const pressOk = async () => {
+		fireEvent.keyDown(document.activeElement!, {key: 'Enter', keyCode: 13});
+		await settle();
+	};
+
+	test('OK leads to the first photo of the month', async () => {
+		await openPhotos();
+		await browse(3);
+		expect(document.activeElement).toBe(rail());
+		await pressOk();
+		expect(focusedPhoto()).toBe('2026-04#0');
+	});
+
+	test('the last month never gets to the top of the screen: its own photo has the focus all the same', async () => {
+		await openPhotos();
+		await browse(5);
+		await pressOk();
+		expect(focusedPhoto()).toBe('2026-02#0');
+	});
+
+	test('the focus waits on the rail for a month on its way', async () => {
+		await openPhotos();
+		delay('2026-03');
+		await browse(4);
+		await pressOk();
+		expect(document.activeElement).toBe(rail());
+		await arrive('2026-03');
+		expect(focusedPhoto()).toBe('2026-03#0');
+	});
+
+	test('and stays there if the user goes on browsing', async () => {
+		await openPhotos();
+		delay('2026-03');
+		await browse(4);
+		await pressOk();
+		await press('ArrowUp');
+		await arrive('2026-03');
+		expect(document.activeElement).toBe(rail());
+	});
+
+	test('a month that cannot be loaded gives it to Try again', async () => {
+		jest.spyOn(console, 'error').mockImplementation(() => {});
+		await openPhotos();
+		server.failing.add('2026-03');
+		await browse(4);
+		await pressOk();
+		await settle(10000);
+		expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Try again'}));
 	});
 });
 

@@ -3,9 +3,10 @@ import {SIDEBAR_WIDTH} from '../utils/constants';
 import {createSpotlightContainer, forceFocus} from '../utils/spotlight';
 import {NavigationRail} from '../components/NavigationRail/NavigationRail';
 import {DetailPage} from './DetailPage';
+import {Page} from './Page';
 import {VIEWS} from './viewTable';
-import {OnScreenContext} from '../hooks/useIsOnScreen';
 import {useNavigation} from '../hooks/useNavigation';
+import {useSpotlightId} from '../hooks/useSpotlightId';
 import css from './AppLayout.module.less';
 
 interface AppLayoutProps {
@@ -15,12 +16,12 @@ interface AppLayoutProps {
 }
 
 const ViewContainer = createSpotlightContainer({enterTo: 'last-focused'});
-const PageContainer = createSpotlightContainer({enterTo: 'last-focused'});
-
-const pageSpotlightId = (level: number): string => `page-${level}`;
 
 const AppLayout: React.FC<AppLayoutProps> = ({onOpenAccount, accountLetter, accountGradient}) => {
-	const {view: activeView, details, goTo, openDetail, closeDetail} = useNavigation();
+	const {view: activeView, details, visit, goTo, openDetail, closeDetail} = useNavigation();
+	// Of this layout alone: after a change of account, Spotlight knows the pages of the new one before it forgets those of
+	// the old one.
+	const pagesId = useSpotlightId('page');
 	const [contentWidth, setContentWidth] = useState(window.innerWidth - SIDEBAR_WIDTH);
 
 	useEffect(() => {
@@ -42,11 +43,11 @@ const AppLayout: React.FC<AppLayoutProps> = ({onOpenAccount, accountLetter, acco
 		previousLevelRef.current = lastLevel;
 		if (lastLevel > previousLevel) {
 			const focused = document.activeElement as HTMLElement | null;
-			if (focused?.closest(`[data-spotlight-id="${pageSpotlightId(previousLevel)}"]`)) levelsWithFocus.add(previousLevel);
+			if (focused?.closest(`[data-spotlight-id="${pagesId}-${previousLevel}"]`)) levelsWithFocus.add(previousLevel);
 			else levelsWithFocus.delete(previousLevel);
 			focused?.blur();
-		} else if (lastLevel < previousLevel && levelsWithFocus.has(lastLevel)) forceFocus(pageSpotlightId(lastLevel));
-	}, [lastLevel]);
+		} else if (lastLevel < previousLevel && levelsWithFocus.has(lastLevel)) forceFocus(`${pagesId}-${lastLevel}`);
+	}, [lastLevel, pagesId]);
 
 	return (
 		<div className={css.layout}>
@@ -62,19 +63,15 @@ const AppLayout: React.FC<AppLayoutProps> = ({onOpenAccount, accountLetter, acco
 					const isActive = id === activeView;
 					const openedDetail = isActive ? details[0] ?? null : null;
 					return (isActive || staysMounted) && (
-						<div key={id} className={isActive && !openedDetail ? css.panelActive : css.panelHidden}>
-							<OnScreenContext.Provider value={isActive && !openedDetail}>
-								<Panel contentWidth={contentWidth} openedDetail={openedDetail} onOpenDetail={openDetail} />
-							</OnScreenContext.Provider>
-						</div>
+						<Page key={id} spotlightId={`${pagesId}-${id}`} isOnTop={isActive && !openedDetail} visit={visit}>
+							<Panel contentWidth={contentWidth} openedDetail={openedDetail} onOpenDetail={openDetail} />
+						</Page>
 					);
 				})}
 				{details.map((detail, level) => (
-					<PageContainer key={level} spotlightId={pageSpotlightId(level)} className={level === lastLevel ? css.panelActive : css.panelHidden}>
-						<OnScreenContext.Provider value={level === lastLevel}>
-							<DetailPage detail={detail} onBack={closeDetail} contentWidth={contentWidth} />
-						</OnScreenContext.Provider>
-					</PageContainer>
+					<Page key={level} spotlightId={`${pagesId}-${level}`} isOnTop={level === lastLevel}>
+						<DetailPage detail={detail} onBack={closeDetail} contentWidth={contentWidth} />
+					</Page>
 				))}
 			</ViewContainer>
 		</div>

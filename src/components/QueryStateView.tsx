@@ -1,7 +1,7 @@
-import React, {useEffect, useRef} from 'react';
+import React from 'react';
+import {useFocusOnRecovery} from '../hooks/useFocusOnRecovery';
 import {useT} from '../i18n';
 import {presentError} from '../utils/presentError';
-import {focusIfLost} from '../utils/spotlight';
 import {ErrorRetry} from './ErrorRetry';
 import css from './QueryStateView.module.less';
 
@@ -14,7 +14,7 @@ interface QueryStateViewProps {
 	contentSpotlightId?: string;
 	loadingText?: string;
 	errorText?: string;
-	emptyText?: string;
+	emptyText?: React.ReactNode;
 	className?: string;
 	children: React.ReactNode;
 }
@@ -33,13 +33,7 @@ export const QueryStateView: React.FC<QueryStateViewProps> = ({
 }) => {
 	const t = useT();
 	const hasFailed = !isLoading && isEmpty && !!error;
-	const recoversRef = useRef(false);
-	useEffect(() => {
-		if (hasFailed) recoversRef.current = true;
-		if (isLoading || hasFailed || !recoversRef.current || !contentSpotlightId) return;
-		recoversRef.current = false;
-		focusIfLost(contentSpotlightId);
-	}, [hasFailed, isLoading, contentSpotlightId]);
+	useFocusOnRecovery(hasFailed, isLoading ? undefined : contentSpotlightId);
 
 	const stateClass = className ? `${css.state} ${className}` : css.state;
 	if (isLoading) return <div className={stateClass}>{loadingText ?? t('loading')}</div>;

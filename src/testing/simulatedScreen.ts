@@ -2,7 +2,7 @@ export const SCREEN = {width: 1920, height: 1080};
 
 const boxOf = (element: Element): DOMRect => {
 	const box = (left: number, top: number, width: number, height: number) => ({left, top, width, height, right: left + width, bottom: top + height, x: left, y: top}) as DOMRect;
-	const panelLeft = element.closest('.panelHidden') ? -9999 : 0;
+	const panelLeft = element.closest('.behind') ? -9999 : 0;
 	const scroller = element.closest<HTMLElement>('.scroller');
 	if (!scroller || element === scroller) return box(panelLeft, 0, SCREEN.width, SCREEN.height);
 	const block = element.closest<HTMLElement>('.dateGroup, .notice');

@@ -1,7 +1,7 @@
 import ThemeDecorator from '@enact/sandstone/ThemeDecorator';
 import Panels from '@enact/sandstone/Panels';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
-import React, {useCallback, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {useAccounts} from '../hooks/useAccounts';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
@@ -10,6 +10,7 @@ import {useT} from '../i18n';
 import AppLayout from '../views/AppLayout';
 import {AccountPanel} from '../views/AccountPanel/AccountPanel';
 import {deriveInitial, pickGradient} from '../utils/accountVisual';
+import {forceFocus, isFocusLost} from '../utils/spotlight';
 import {createPairingDriver} from '../pairing/createPairingDriver';
 import type {PairedAccountResult} from '../pairing/types';
 import type {AuthFormPayload, AuthSubmitResult} from '../components/AuthForm/AuthForm';
@@ -49,6 +50,18 @@ const AppBase: React.FC = () => {
 
 	const openOverlay = useCallback(() => setOverlayOpen(true), []);
 	const closeOverlay = useCallback(() => setOverlayOpen(false), []);
+
+	// The panel gives the focus back to what opened it. If another session has started since, that is gone, and its app
+	// has just been launched: the focus goes to the first photo, or waits for it.
+	const openedInRef = useRef<number | null>(null);
+	useEffect(() => {
+		if (overlayOpen) {
+			openedInRef.current ??= sessionId;
+			return;
+		}
+		if (openedInRef.current !== null && openedInRef.current !== sessionId && isFocusLost()) forceFocus('[data-asset-id]');
+		openedInRef.current = null;
+	}, [overlayOpen, sessionId]);
 
 	const activeAccount = accounts.find(a => a.id === activeAccountId) ?? null;
 
