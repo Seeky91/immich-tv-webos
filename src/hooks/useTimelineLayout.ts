@@ -2,14 +2,16 @@ import {useMemo} from 'react';
 import ri from '@enact/ui/resolution';
 import {calculateJustifiedLayout} from '../utils/justifiedLayout';
 import type {JustifiedLayoutResult} from '../utils/justifiedLayout';
-import {TARGET_ROW_HEIGHT_PX, GRID_GAP_PX, GRID_HORIZONTAL_PADDING_PX, BUCKET_HEADER_HEIGHT_PX, BUCKET_HEADER_MARGIN_PX} from '../utils/constants';
+import {ROW_HEIGHTS_PX, GRID_GAP_PX, GRID_HORIZONTAL_PADDING_PX, BUCKET_HEADER_HEIGHT_PX, BUCKET_HEADER_MARGIN_PX} from '../utils/constants';
+import {thumbnailSize} from '../utils/settings';
+import {useStoreValue} from '../utils/valueStore';
 import type {TimelineBucket, DayGroup} from '../domain/types';
 
 // loadedGroups gets a fresh array identity every month-load; without this cache the memo would
 // recompute every already-loaded group's layout (frozen once loaded), not just new ones — O(months^2)
 // over a deep scroll session. Keyed by DayGroup identity (not the 'YYYY-MM-DD' string) so same-day
 // groups from different accounts can't collide. Module-scoped (not a ref) to stay render-pure.
-const layoutCache = new WeakMap<DayGroup, {width: number; layout: JustifiedLayoutResult}>();
+const layoutCache = new WeakMap<DayGroup, {width: number; rowHeight: number; layout: JustifiedLayoutResult}>();
 
 interface UseTimelineLayoutOptions {
 	allBuckets: TimelineBucket[];
@@ -19,24 +21,26 @@ interface UseTimelineLayoutOptions {
 }
 
 export const useTimelineLayout = ({allBuckets, loadedMonths, loadedGroups, viewportWidth}: UseTimelineLayoutOptions) => {
+	const rowHeight = ri.scale(ROW_HEIGHTS_PX[useStoreValue(thumbnailSize)]);
 	const headerBlock = ri.scale(BUCKET_HEADER_HEIGHT_PX) + ri.scale(BUCKET_HEADER_MARGIN_PX);
 
 	const layoutMap = useMemo(() => {
 		const map = new Map<string, JustifiedLayoutResult>();
 		for (const group of loadedGroups) {
 			const cached = layoutCache.get(group);
-			let layout = cached && cached.width === viewportWidth ? cached.layout : undefined;
+			let layout = cached && cached.width === viewportWidth && cached.rowHeight === rowHeight ? cached.layout : undefined;
 			if (!layout) {
 				layout = calculateJustifiedLayout(
 					group.assets.map((a) => a.ratio),
-					viewportWidth
+					viewportWidth,
+					rowHeight
 				);
-				layoutCache.set(group, {width: viewportWidth, layout});
+				layoutCache.set(group, {width: viewportWidth, rowHeight, layout});
 			}
 			map.set(group.timeBucket, layout);
 		}
 		return map;
-	}, [loadedGroups, viewportWidth]);
+	}, [loadedGroups, viewportWidth, rowHeight]);
 
 	const heightMap = useMemo(() => {
 		const map = new Map<string, number>();
@@ -47,10 +51,9 @@ export const useTimelineLayout = ({allBuckets, loadedMonths, loadedGroups, viewp
 	}, [layoutMap, headerBlock]);
 
 	// Frozen estimate for unloaded months, mirroring the Immich web client: assume 3:2 assets
-	// with a 0.7 packing factor, plus one header. Depending only on count + viewport width keeps
-	// every unloaded offset stable, so heights only change at the (compensable) moment a month loads.
+	// with a 0.7 packing factor, plus one header. Depending only on the count and the size of the grid
+	// and its rows keeps every unloaded offset stable, so heights only change at the (compensable) moment a month loads.
 	const estimatedMonthHeights = useMemo(() => {
-		const rowHeight = ri.scale(TARGET_ROW_HEIGHT_PX);
 		const gap = ri.scale(GRID_GAP_PX);
 		const usableWidth = Math.max(rowHeight, viewportWidth - ri.scale(GRID_HORIZONTAL_PADDING_PX));
 		return allBuckets.map((bucket) => {
@@ -58,7 +61,7 @@ export const useTimelineLayout = ({allBuckets, loadedMonths, loadedGroups, viewp
 			const rows = Math.max(1, Math.ceil(unwrappedWidth / usableWidth));
 			return headerBlock + rows * (rowHeight + gap);
 		});
-	}, [allBuckets, headerBlock, viewportWidth]);
+	}, [allBuckets, headerBlock, viewportWidth, rowHeight]);
 
 	const bucketHeights = useMemo(
 		() =>
@@ -81,6 +84,7 @@ export const useTimelineLayout = ({allBuckets, loadedMonths, loadedGroups, viewp
 	}, [bucketHeights]);
 
 	return {
+		rowHeight,
 		layoutMap,
 		heightMap,
 		bucketHeights,

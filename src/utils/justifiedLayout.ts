@@ -1,5 +1,5 @@
 import ri from '@enact/ui/resolution';
-import {TARGET_ROW_HEIGHT_PX, GRID_GAP_PX, GRID_HORIZONTAL_PADDING_PX} from './constants';
+import {GRID_GAP_PX, GRID_HORIZONTAL_PADDING_PX} from './constants';
 
 interface LayoutRow {
 	assets: number[];
@@ -18,8 +18,7 @@ export interface JustifiedLayoutResult {
 	assetLayouts: AssetLayout[];
 }
 
-export function calculateJustifiedLayout(ratios: number[], viewportWidth: number): JustifiedLayoutResult {
-	const rowHeight = ri.scale(TARGET_ROW_HEIGHT_PX);
+export function calculateJustifiedLayout(ratios: number[], viewportWidth: number, rowHeight: number): JustifiedLayoutResult {
 	const gap = ri.scale(GRID_GAP_PX);
 	const containerWidth = viewportWidth - ri.scale(GRID_HORIZONTAL_PADDING_PX);
 	const rows: LayoutRow[] = [];

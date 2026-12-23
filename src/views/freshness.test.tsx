@@ -10,6 +10,7 @@ import type {PhotoRepository} from '../domain/PhotoRepository';
 import type {TimelineAsset, TimelineScope} from '../domain/types';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import {SCREEN, simulateScreen} from '../testing/simulatedScreen';
+import {thumbnailSize} from '../utils/settings';
 import AppLayout from './AppLayout';
 
 // The library changes on the server while the app is open. Everything is real but the server and the page geometry.
@@ -530,6 +531,33 @@ describe('behind a photo on the whole screen', () => {
 		await press('GoBack');
 		await settle();
 		expect(server.asked).toEqual([]);
+	});
+});
+
+describe('changed in Settings, from another view', () => {
+	const railMonth = () => document.querySelector('.onTop [role="scrollbar"]')!.getAttribute('aria-valuetext');
+	afterEach(() => thumbnailSize.set('medium'));
+
+	test.each(['small', 'large'] as const)('%s thumbnails: the photo that had the focus is still where it was', async (size) => {
+		await openPhotos();
+		await goToMay();
+		await focusPhoto('2026-05-20#2');
+		const [top, height] = [topOf('2026-05-20#2'), card('2026-05-20#2')!.getBoundingClientRect().height];
+		await choose('Albums');
+		act(() => thumbnailSize.set(size));
+		await settle();
+		const behind = document.querySelector('.behind [data-asset-id="2026-05-20#2"]')!.getBoundingClientRect();
+		expect(Math.abs(behind.top - top)).toBeLessThanOrEqual(1);
+		expect(behind.height > height).toBe(size === 'large');
+		await choose('Photos');
+		expect(focusedPhoto()).toBe('2026-05-20#2');
+		// A larger photo may have to come up for its whole height to show.
+		const back = card('2026-05-20#2')!.getBoundingClientRect();
+		expect(back.bottom).toBeLessThanOrEqual(SCREEN.height);
+		expect(behind.bottom <= SCREEN.height && back.top !== behind.top).toBe(false);
+		// The rail is on the month at the top of the screen.
+		const daysAbove = Array.from(document.querySelectorAll('.onTop [data-day]')).filter((day) => day.getBoundingClientRect().top <= 8);
+		expect(railMonth()).toBe(daysAbove.pop()!.getAttribute('data-day')!.includes('2026-05') ? 'May 2026' : 'Jun 2026');
 	});
 });
 

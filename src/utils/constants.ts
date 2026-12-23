@@ -1,4 +1,7 @@
-export const TARGET_ROW_HEIGHT_PX = 400;
+import type {ThumbnailSize} from './settings';
+
+// Rows of photos are this high, or a little more to reach across the page.
+export const ROW_HEIGHTS_PX: Record<ThumbnailSize, number> = {small: 300, medium: 400, large: 560};
 export const GRID_GAP_PX = 8;
 export const GRID_INSET_LEFT_PX = 72;
 export const GRID_INSET_RIGHT_PX = 72;

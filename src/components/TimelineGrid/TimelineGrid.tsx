@@ -124,6 +124,24 @@ const FailedNotice: React.FC<FailedNoticeProps> = ({top, height, takesLostFocus,
 
 FailedNotice.displayName = 'FailedNotice';
 
+type SizedGeometry = TimelineGeometry & {rowHeight: number};
+
+interface ScrollPosition {
+	top: number;
+	geometry: SizedGeometry;
+	// The day of the last photo in focus. Null while the user waits for the month the grid opened on, jumped to or
+	// failed to load, and has not gone to a photo since.
+	focusedDay: string | null;
+	isFocusElsewhere: boolean;
+}
+
+/**
+ * The day that stays where it is as the layout changes: that of the photo in focus. With the focus elsewhere, none in
+ * particular, unless the thumbnails have changed size: that is done from another view, and the focus comes back to its photo.
+ */
+const dayToKeep = ({focusedDay, isFocusElsewhere}: Pick<ScrollPosition, 'focusedDay' | 'isFocusElsewhere'>, previous: SizedGeometry, next: SizedGeometry): string | null =>
+	isFocusElsewhere && previous.rowHeight === next.rowHeight ? '' : focusedDay;
+
 const cardOf = (grid: HTMLElement, id: string | undefined): HTMLElement | null => grid.querySelector(`[data-asset-id="${id}"]`);
 
 function cardRange(layout: JustifiedLayoutResult | undefined, gridTop: number, windowTop: number, windowBottom: number, count: number) {
@@ -149,7 +167,7 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 		rightEdgeSpotlightId: timeline ? scrubberSpotlightId : undefined,
 	});
 
-	const {layoutMap, heightMap, bucketHeights, bucketOffsets} = useTimelineLayout({
+	const {rowHeight, layoutMap, heightMap, bucketHeights, bucketOffsets} = useTimelineLayout({
 		allBuckets: timeline?.allBuckets ?? EMPTY_BUCKETS,
 		loadedMonths: timeline?.loadedMonths ?? EMPTY_MONTHS,
 		loadedGroups: dayGroups,
@@ -158,12 +176,11 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 
 	// Unloaded months keep their estimated space: the full skeleton exists from the start, so any
 	// point of the timeline is scrollable before it loads.
-	const geometry = useMemo(() => {
+	const geometry = useMemo<SizedGeometry>(() => {
 		const measure = ({timeBucket}: DayGroup) => ({height: heightMap.get(timeBucket) ?? 0, layout: layoutMap.get(timeBucket)});
-		return timeline
-			? buildGeometry(measure, {allBuckets: timeline.allBuckets, loadedMonths: timeline.loadedMonths, bucketOffsets, bucketHeights})
-			: buildGeometry(measure, dayGroups);
-	}, [timeline, dayGroups, heightMap, layoutMap, bucketOffsets, bucketHeights]);
+		const source = timeline ? {allBuckets: timeline.allBuckets, loadedMonths: timeline.loadedMonths, bucketOffsets, bucketHeights} : dayGroups;
+		return {...buildGeometry(measure, source), rowHeight};
+	}, [timeline, dayGroups, rowHeight, heightMap, layoutMap, bucketOffsets, bucketHeights]);
 
 	const [viewportHeight, setViewportHeight] = useState(() => window.innerHeight);
 	useEffect(() => {
@@ -181,21 +198,18 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 	// loads it is re-anchored in render, so the render window already follows the on-screen
 	// content: rendering the new layout with the stale offset would unmount the focused card and
 	// drop focus. Only events write it, never render, so no update can clobber another.
-	// `focusedDay`: the day of the photo in focus, empty once the focus has left the photos. Null while the
-	// user waits for the month the grid opened on, jumped to or failed to load, and has not gone to a photo
-	// since.
-	const [scroll, setScroll] = useState<{top: number; geometry: TimelineGeometry; focusedDay: string | null}>({top: 0, geometry, focusedDay: null});
-	const {focusedDay} = scroll;
+	const [scroll, setScroll] = useState<ScrollPosition>({top: 0, geometry, focusedDay: null, isFocusElsewhere: false});
+	const {focusedDay, isFocusElsewhere} = scroll;
 	const headerHeight = ri.scale(BUCKET_HEADER_HEIGHT_PX);
 	const scrollTop = useMemo(() => {
 		if (scroll.geometry === geometry || isNewStart(scroll.geometry, geometry, scroll.top, headerHeight)) return scroll.top;
-		const anchored = anchoredScrollTop(scroll.geometry, geometry, scroll.top, viewportHeight, scroll.focusedDay);
+		const anchored = anchoredScrollTop(scroll.geometry, geometry, scroll.top, viewportHeight, dayToKeep(scroll, scroll.geometry, geometry));
 		// No further than the end, where the browser stops: photos may have gone from there.
 		return Math.min(anchored, Math.max(0, geometry.totalHeight - viewportHeight));
 	}, [scroll, geometry, viewportHeight, headerHeight]);
 	const setFocusedDay = useCallback((day: string | null) => {
 		const node = scrollRef.current;
-		if (node) setScroll({top: node.scrollTop, geometry: committedGeometryRef.current, focusedDay: day});
+		if (node) setScroll({top: node.scrollTop, geometry: committedGeometryRef.current, focusedDay: day, isFocusElsewhere: false});
 	}, []);
 	// The last photo in focus, and its card for as long as it has it. A card that goes away with its photo
 	// sends no blur event: it is still here then.
@@ -204,17 +218,19 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 		(event: React.FocusEvent<HTMLElement>) => {
 			const day = event.currentTarget.getAttribute('data-day')!;
 			focusRef.current = {photo: {day, id: event.target.getAttribute('data-asset-id') ?? ''}, card: event.target};
-			if (day !== focusedDay) setFocusedDay(day);
+			if (day !== focusedDay || isFocusElsewhere) setFocusedDay(day);
 		},
-		[focusedDay, setFocusedDay]
+		[focusedDay, isFocusElsewhere, setFocusedDay]
 	);
 	const handlePhotoBlur = useCallback(
 		(event: React.FocusEvent<HTMLElement>) => {
 			focusRef.current.card = null;
 			// What covers the grid gives the focus back to its photo.
-			if (isOnScreen && !isCovered && !scrollRef.current?.contains(event.relatedTarget)) setFocusedDay('');
+			const node = scrollRef.current;
+			if (!node || !isOnScreen || isCovered || node.contains(event.relatedTarget)) return;
+			setScroll((current) => ({top: node.scrollTop, geometry: committedGeometryRef.current, focusedDay: current.focusedDay ?? '', isFocusElsewhere: true}));
 		},
-		[isOnScreen, isCovered, setFocusedDay]
+		[isOnScreen, isCovered]
 	);
 
 	// One viewport of overscan each way: the row the D-pad moves to is always mounted.
@@ -233,7 +249,8 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 		if (!node || previous === geometry) return;
 		const {photo, card} = focusRef.current;
 		const isStart = isNewStart(previous, geometry, node.scrollTop, headerHeight);
-		const target = isStart ? node.scrollTop : anchoredScrollTop(previous, geometry, node.scrollTop, node.clientHeight, focusedDay, focusedDay ? photo?.id : undefined);
+		const day = dayToKeep({focusedDay, isFocusElsewhere}, previous, geometry);
+		const target = isStart ? node.scrollTop : anchoredScrollTop(previous, geometry, node.scrollTop, node.clientHeight, day, day ? photo?.id : undefined);
 		if (Math.abs(target - node.scrollTop) > 0.5) node.scrollTop = target;
 
 		// The focus stays on its photo, or goes to the closest one if it is gone. At the start, it stays on
@@ -246,7 +263,7 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 			if (wasFirst || !isInView) heir = cardOf(node, geometry.days[0]?.group.assets[0]?.id);
 		}
 		if (heir !== document.activeElement) focusTimelineViewport(node, heir);
-	}, [geometry, focusedDay, headerHeight]);
+	}, [geometry, focusedDay, isFocusElsewhere, headerHeight]);
 
 	// A card scrolled away with the focus is not one whose photo is gone.
 	useLayoutEffect(() => {
@@ -303,7 +320,7 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 			const node = scrollRef.current;
 			if (node) node.scrollTop = target;
 			// Render the destination in this key event rather than after the async scroll event.
-			setScroll({top: target, geometry: committedGeometryRef.current, focusedDay: null});
+			setScroll({top: target, geometry: committedGeometryRef.current, focusedDay: null, isFocusElsewhere: false});
 			screenFirstRef.current = true;
 			timeline.requestMonths(monthsBetween(target, target + viewportHeight), {retryFailed: true});
 		},
