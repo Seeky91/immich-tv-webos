@@ -43,14 +43,17 @@ test('two pages turned before the screen follows count for two, and the ends hol
 	expect(current().index).toBe(1);
 });
 
-test('a photo that is not loaded shows up once it is, and covers nothing until then', () => {
+test('a photo that is not loaded opens at once, alone until it is', () => {
 	const {current, go, load} = open('a');
 	go((screen) => screen.openPhoto(asset('z')));
-	expect(current().isOpen).toBe(false);
+	expect(current()).toMatchObject({isOpen: true, index: 0, assets: [asset('z')]});
 	go((screen) => screen.navigate('next'));
-	expect(current().isOpen).toBe(false);
+	expect(current().assets[current().index]).toEqual(asset('z'));
 	load('a', 'z');
 	expect(current()).toMatchObject({isOpen: true, index: 1});
+	expect(current().assets).toHaveLength(2);
+	go((screen) => screen.navigate('prev'));
+	expect(current().index).toBe(0);
 });
 
 test('says which photo was seen last when it closes, and none after a slideshow of the page', () => {

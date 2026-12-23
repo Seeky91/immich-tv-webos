@@ -29,12 +29,15 @@ export function useFullScreen({groups, timeline, onClose}: FullScreenOptions) {
 	const [shown, setShown] = useState<Shown | null>(null);
 	const hasShown = !!shown;
 	// Only while it is of use: a library has tens of thousands of photos, and grows with each month loaded.
-	const assets = useMemo(() => (hasShown ? loadedAssets({groups, timeline}) : NO_ASSETS), [hasShown, groups, timeline]);
+	const loaded = useMemo(() => (hasShown ? loadedAssets({groups, timeline}) : NO_ASSETS), [hasShown, groups, timeline]);
 
 	const photo = shown?.kind === 'photo' ? shown.asset : null;
 	const slideshow = shown?.kind === 'slideshow' ? shown : null;
-	// A slideshow can end on a photo whose month is not loaded: it shows up once it is.
-	const index = photo ? assets.findIndex(({id}) => id === photo.id) : -1;
+	const loadedIndex = photo ? loaded.findIndex(({id}) => id === photo.id) : -1;
+	// A slideshow can end on a photo whose month is not loaded: it opens at once, alone until then.
+	const isAlone = !!photo && loadedIndex < 0;
+	const assets = useMemo(() => (isAlone ? [photo] : loaded), [isAlone, photo, loaded]);
+	const index = isAlone ? 0 : loadedIndex;
 
 	// Loads the month of the photo and its neighbours, so that paging rarely hits a gap.
 	useEffect(() => {
@@ -77,5 +80,5 @@ export function useFullScreen({groups, timeline, onClose}: FullScreenOptions) {
 		[slideshow, openPhoto, close]
 	);
 
-	return {isOpen: index >= 0 || !!slideshow, assets, timeline, index, slideshow, openPhoto, navigate, startSlideshow, closePhoto, exitSlideshow};
+	return {isOpen: hasShown, assets, timeline, index, isAlone, slideshow, openPhoto, navigate, startSlideshow, closePhoto, exitSlideshow};
 }

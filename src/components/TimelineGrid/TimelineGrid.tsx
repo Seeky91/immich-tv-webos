@@ -47,7 +47,10 @@ interface TimelineGridProps {
 }
 
 export interface TimelineGridHandle {
-	/** Scrolls to the card of a photo that is loaded and gives it the focus; null: to the first photo on screen. */
+	/**
+	 * Gives the focus to the card of a photo, and scrolls to it. To the last one that had it if the photo is not
+	 * loaded; null: to the first photo on screen.
+	 */
 	focusPhoto: (photo: TimelineAsset | null) => void;
 }
 
@@ -117,6 +120,8 @@ const FailedNotice: React.FC<FailedNoticeProps> = ({top, height, takesLostFocus,
 };
 
 FailedNotice.displayName = 'FailedNotice';
+
+const cardOf = (grid: HTMLElement, id: string | undefined): HTMLElement | null => grid.querySelector(`[data-asset-id="${id}"]`);
 
 function cardRange(layout: JustifiedLayoutResult | undefined, gridTop: number, windowTop: number, windowBottom: number, count: number) {
 	if (!layout) return {firstCard: 0, endCard: count};
@@ -222,12 +227,11 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 		// The focus stays on its photo, or goes to the closest one if it is gone. At the start, it stays on
 		// the first photo, whichever it is, and goes back to it when what comes in pushes its own off the screen.
 		if (!photo || !card || (card.isConnected && !isStart)) return;
-		const cardOf = (id: string | undefined) => node.querySelector<HTMLElement>(`[data-asset-id="${id}"]`);
-		let heir = cardOf(closestPhotoLeft(previous, geometry, photo)?.id);
+		let heir = cardOf(node, closestPhotoLeft(previous, geometry, photo)?.id);
 		if (isStart) {
 			const wasFirst = previous.days[0]?.group.assets[0]?.id === photo.id;
 			const isInView = !!heir && heir.getBoundingClientRect().bottom <= node.getBoundingClientRect().bottom;
-			if (wasFirst || !isInView) heir = cardOf(geometry.days[0]?.group.assets[0]?.id);
+			if (wasFirst || !isInView) heir = cardOf(node, geometry.days[0]?.group.assets[0]?.id);
 		}
 		if (heir !== document.activeElement) focusTimelineViewport(node, heir);
 	}, [geometry, focusedDay, headerHeight]);
@@ -338,7 +342,7 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 		if (!groupsLoaded || !node || recoveredRef.current === retried) return;
 		recoveredRef.current = retried;
 		if (!isFocusLost()) return;
-		const firstCard = node.querySelector<HTMLElement>(`[data-asset-id="${groupsLoaded[0]?.assets[0]?.id}"]`);
+		const firstCard = cardOf(node, groupsLoaded[0]?.assets[0]?.id);
 		const isInView = !!firstCard && firstCard.getBoundingClientRect().top >= node.getBoundingClientRect().top;
 		focusTimelineViewport(node, isInView ? firstCard : null);
 	}, [retried, timeline]);
@@ -352,17 +356,19 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 		(photo: TimelineAsset | null) => {
 			const node = scrollRef.current;
 			if (!node) return;
-			const findCard = () => (photo ? node.querySelector<HTMLElement>(`[data-asset-id="${photo.id}"]`) : null);
-			if (photo && !findCard()) {
+			if (photo && !cardOf(node, photo.id)) {
 				const isPhoto = ({id}: TimelineAsset) => id === photo.id;
 				const day = geometry.days.find(({group}) => group.assets.some(isPhoto));
-				if (!day) return;
+				if (!day) {
+					focusTimelineViewport(node, cardOf(node, focusRef.current.photo?.id));
+					return;
+				}
 				const place = layoutMap.get(day.group.timeBucket)?.assetLayouts[day.group.assets.findIndex(isPhoto)];
 				const cardTop = day.top + headerHeight + (place?.top ?? 0);
 				node.scrollTop = Math.max(0, cardTop - (node.clientHeight - (place?.height ?? 0)) / 2);
 				flushSync(() => setFocusedDay(day.key));
 			}
-			focusTimelineViewport(node, findCard());
+			focusTimelineViewport(node, cardOf(node, photo?.id));
 		},
 		[geometry, layoutMap, headerHeight, setFocusedDay]
 	);

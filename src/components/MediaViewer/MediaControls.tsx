@@ -61,7 +61,7 @@ export const MediaControls: React.FC<MediaControlsProps> = React.memo(
 						/>
 					)}
 					<MediaInfo asset={asset} />
-					<span className={chrome.pill}>{position}</span>
+					{position && <span className={chrome.pill}>{position}</span>}
 				</div>
 
 				{/* Pointer-only: the D-pad pages with left/right directly. */}

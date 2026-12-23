@@ -283,25 +283,74 @@ describe('a slideshow', () => {
 		expect(picture()).toBe('2026-07#2');
 	});
 
-	test('left on a photo of a month never loaded, loads that month and opens the photo', async () => {
-		localStorage.setItem('immich_slideshow', JSON.stringify({intervalSeconds: 10, order: 'shuffle'}));
-		server.random = [photosOf('2026-02')[2]!];
-		delay('2026-02');
-		await openPhotos();
-		await choose('2026-07#0');
-		await startFromViewer();
-		await settle(10000);
-		await showSlide();
-		expect(slide()).toBe('2026-02#2');
-		expect(server.asked).not.toContain('2026-02');
+	describe('left on a photo of a month never loaded', () => {
+		const leaveOn = async (photo: TimelineAsset) => {
+			localStorage.setItem('immich_slideshow', JSON.stringify({intervalSeconds: 10, order: 'shuffle'}));
+			server.random = [photo];
+			await openPhotos();
+			await choose('2026-07#1');
+			await startFromViewer();
+			await settle(10000);
+			await showSlide();
+			expect(slide()).toBe(photo.id);
+			expect(server.asked).not.toContain('2026-02');
+			await press('GoBack');
+			expect(isSlideshowOn()).toBe(false);
+		};
 
-		await press('GoBack');
-		expect(isSlideshowOn()).toBe(false);
-		await arrive('2026-02');
-		expect(picture()).toBe('2026-02#2');
-		expect(screen.getByText('23 / 24')).toBeTruthy();
-		await press('GoBack');
-		expect(focusedPhoto()).toBe('2026-02#2');
+		test('opens the photo at once, then has the photos around it', async () => {
+			delay('2026-02');
+			await leaveOn(photosOf('2026-02')[2]!);
+			expect(picture()).toBe('2026-02#2');
+			expect(document.activeElement).toBe(control('media-viewer-stage'));
+			await press('ArrowRight');
+			expect(picture()).toBe('2026-02#2');
+
+			await arrive('2026-02');
+			expect(picture()).toBe('2026-02#2');
+			expect(screen.getByText('23 / 24')).toBeTruthy();
+			await press('ArrowRight');
+			expect(picture()).toBe('2026-02#3');
+			await press('GoBack');
+			expect(focusedPhoto()).toBe('2026-02#3');
+		});
+
+		test('closed before the month is there, returns to the photo it all started from, and nothing opens afterwards', async () => {
+			server.failing.add('2026-02');
+			await leaveOn(photosOf('2026-02')[2]!);
+			await settle(20000);
+			expect(picture()).toBe('2026-02#2');
+			await press('GoBack');
+			expect(isViewerOn()).toBe(false);
+			expect(focusedPhoto()).toBe('2026-07#1');
+
+			server.failing.clear();
+			act(() => onlineManager.setOnline(false));
+			act(() => onlineManager.setOnline(true));
+			await settle(1000);
+			expect(isViewerOn()).toBe(false);
+			expect(focusedPhoto()).toBe('2026-07#1');
+		});
+
+		test('started again from there, starts from the photo on screen', async () => {
+			delay('2026-02');
+			await leaveOn(photosOf('2026-02')[2]!);
+			await startFromViewer();
+			expect(slide()).toBe('2026-02#2');
+			await press('GoBack');
+			expect(picture()).toBe('2026-02#2');
+		});
+
+		test('a photo the library does not list stays alone, without a rank', async () => {
+			await leaveOn({...photosOf('2026-02')[2]!, id: 'elsewhere'});
+			await settle(1000);
+			expect(picture()).toBe('elsewhere');
+			expect(screen.queryByText(/ \/ 24/)).toBeNull();
+			await press('ArrowLeft');
+			expect(picture()).toBe('elsewhere');
+			await press('GoBack');
+			expect(focusedPhoto()).toBe('2026-07#1');
+		});
 	});
 
 	test('has the arrows to itself', async () => {
