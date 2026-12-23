@@ -22,7 +22,8 @@ jobs:
       - name: Install global webOS tools
         # @webos-tools/cli is pinned to 3.2.3: 3.2.4 bumps rimraf to 6.x, which is no
         # longer callable the way ares-package invokes it and breaks the Package IPK step.
-        run: npm install -g @enact/cli @webos-tools/cli@3.2.3
+        # @enact/cli is pinned to the last version that runs on Node 20; checks.yml tests with it.
+        run: npm install -g @enact/cli@7.3.4 @webos-tools/cli@3.2.3
 
       - name: Install dependencies
         run: npm ci

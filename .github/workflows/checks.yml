@@ -1,0 +1,63 @@
+name: Checks
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The versions release.yml builds with: keep them equal.
+          - node: 20
+            enact: 7.3.4
+          # Enact CLI 7.4 refuses Node 20.
+          - node: 24
+            enact: 7.4.0
+    name: Node ${{ matrix.node }}, Enact CLI ${{ matrix.enact }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: 'npm'
+
+      - name: Install Enact CLI
+        run: npm install -g @enact/cli@${{ matrix.enact }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint -- -- --max-warnings=0
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: App tests
+        run: npm run test
+
+      - name: Phone sign-in service tests
+        run: npm run test-service
+
+      - name: Phone sign-in service tests, on the Node of webOS 4
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLO https://nodejs.org/dist/v0.12.2/node-v0.12.2-linux-x64.tar.gz
+          echo "4e1578efc2a2cc67651413a05ccc4c5d43f6b4329c599901c556f24d93cd0508  node-v0.12.2-linux-x64.tar.gz" | sha256sum -c
+          tar -xzf node-v0.12.2-linux-x64.tar.gz
+          node-v0.12.2-linux-x64/bin/node "$GITHUB_WORKSPACE/service/test.js"
+
+      - name: Build tooling tests
+        run: npm run test-tools
+
+      - name: Production build
+        run: npm run pack-p
