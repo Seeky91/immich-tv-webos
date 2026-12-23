@@ -59,8 +59,8 @@ const AppBase: React.FC = () => {
 	);
 
 	const handleAddAccount = useCallback(
-		async (payload: AuthFormPayload): Promise<AuthSubmitResult> => {
-			const result = await addAccount(payload);
+		async (payload: AuthFormPayload, renewedId: string | null): Promise<AuthSubmitResult> => {
+			const result = await addAccount(payload, renewedId);
 			if (result.success) closeOverlay();
 			return result;
 		},
@@ -68,8 +68,8 @@ const AppBase: React.FC = () => {
 	);
 
 	const handleAddPairedAccount = useCallback(
-		async (result: PairedAccountResult): Promise<AuthSubmitResult> => {
-			const login = await addPairedAccount(result);
+		async (result: PairedAccountResult, renewedId: string | null): Promise<AuthSubmitResult> => {
+			const login = await addPairedAccount(result, renewedId);
 			if (login.success) closeOverlay();
 			return login;
 		},

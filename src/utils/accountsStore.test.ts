@@ -120,7 +120,7 @@ describe('mutators', () => {
 	const b: Account = {id: 'b', baseUrl: 'http://b', method: AuthMethod.API_KEY, apiKey: 'kb', addedAt: 2};
 
 	test('storeSignIn appends a new account and sets lastActive', () => {
-		const next = storeSignIn(base, a, null);
+		const next = storeSignIn(base, a);
 		expect(next.accounts).toEqual([a]);
 		expect(next.lastActiveAccountId).toBe('a');
 		expect(next.defaultAccountId).toBeNull();
@@ -128,13 +128,14 @@ describe('mutators', () => {
 
 	test('storeSignIn preserves existing default', () => {
 		const initial = {...base, accounts: [a], defaultAccountId: 'a', lastActiveAccountId: 'a'};
-		const next = storeSignIn(initial, b, null);
+		const next = storeSignIn(initial, b);
 		expect(next.defaultAccountId).toBe('a');
 		expect(next.lastActiveAccountId).toBe('b');
 	});
 
 	describe('storeSignIn on a server already in the list', () => {
-		const login = (id: string, email: string, accessToken: string, baseUrl = 'http://immich.local:2283'): Account => ({
+		const SERVER = 'http://immich.local:2283';
+		const login = (id: string, email: string, accessToken: string, baseUrl = SERVER): Account => ({
 			id,
 			baseUrl,
 			method: AuthMethod.USER_CREDENTIALS,
@@ -142,14 +143,12 @@ describe('mutators', () => {
 			accessToken,
 			addedAt: 1,
 		});
-		const key = (id: string, apiKey: string): Account => ({id, baseUrl: 'http://immich.local:2283', method: AuthMethod.API_KEY, apiKey, addedAt: 1});
+		const key = (id: string, apiKey: string, baseUrl = SERVER): Account => ({id, baseUrl, method: AuthMethod.API_KEY, apiKey, addedAt: 1});
 		const of = (accounts: Account[], defaultAccountId: string | null = null): AccountsStore => ({...base, accounts, defaultAccountId, lastActiveAccountId: accounts[0]!.id});
 
 		test('same email: renews the entry in place, however the address was typed', () => {
-			const next = storeSignIn(of([login('old', 'me@x', 'dead'), a], 'old'), login('new', 'Me@X', 'fresh', 'HTTP://Immich.local:2283/api/'), 'old');
-			expect(next.accounts).toEqual([login('old', 'me@x', 'fresh'), a]);
-			expect(next.lastActiveAccountId).toBe('old');
-			expect(next.defaultAccountId).toBe('old');
+			const next = storeSignIn(of([login('old', 'me@x', 'dead'), a], 'old'), login('new', 'Me@X', 'fresh', 'HTTP://Immich.local:2283/api/'));
+			expect(next).toEqual({...of([login('old', 'me@x', 'fresh'), a], 'old'), lastActiveAccountId: 'old'});
 		});
 
 		test('copies left by older versions are all renewed and none is removed', () => {
@@ -159,30 +158,39 @@ describe('mutators', () => {
 		});
 
 		test.each([
-			['another email', login('new', 'you@x', 't')],
+			['another person on the same server', login('new', 'you@x', 't')],
 			['another server', login('new', 'me@x', 't', 'http://other.local')],
 			['another port', login('new', 'me@x', 't', 'http://immich.local')],
-		])('%s is another account, and the refused default stays', (_, account) => {
+			['a key for another server', key('new', 'k', 'http://other.local')],
+		])('%s gets its own entry, even from the form of a listed account', (_, account) => {
 			const next = storeSignIn(of([login('old', 'me@x', 'dead')], 'old'), account, 'old');
 			expect(next.accounts).toEqual([login('old', 'me@x', 'dead'), account]);
 			expect(next.defaultAccountId).toBe('old');
+			expect(next.lastActiveAccountId).toBe('new');
+		});
+
+		// A key doesn't say whose it is: only the account it was entered for tells.
+		test('a new key replaces the one of the account it was entered for', () => {
+			const next = storeSignIn(of([key('mine', 'dead'), key('yours', 'k2')], 'mine'), key('new', 'k'), 'mine');
+			expect(next).toEqual({...of([key('mine', 'k'), key('yours', 'k2')], 'mine'), lastActiveAccountId: 'mine'});
+		});
+
+		test('a new key added as another account leaves the listed ones alone', () => {
+			const next = storeSignIn(of([key('old', 'dead')], 'old'), key('new', 'k'));
+			expect(next.accounts).toEqual([key('old', 'dead'), key('new', 'k')]);
+			expect(next.defaultAccountId).toBe('old');
+		});
+
+		test('an account can move from a password to a key and back', () => {
+			const withKey = storeSignIn(of([login('me', 'me@x', 'dead')], 'me'), key('new', 'k'), 'me');
+			expect(withKey.accounts).toEqual([key('me', 'k')]);
+			expect(storeSignIn(withKey, login('new', 'me@x', 'fresh'), 'me').accounts).toEqual([login('me', 'me@x', 'fresh')]);
 		});
 
 		test('same API key: no second entry', () => {
-			const next = storeSignIn(of([key('old', 'k')]), key('new', 'k'), null);
+			const next = storeSignIn(of([key('old', 'k')]), key('new', 'k'));
 			expect(next.accounts).toEqual([key('old', 'k')]);
 			expect(next.lastActiveAccountId).toBe('old');
-		});
-
-		test('a new key takes over the default from a refused one, which stays listed', () => {
-			const next = storeSignIn(of([key('old', 'dead')], 'old'), key('new', 'k'), 'old');
-			expect(next.accounts).toHaveLength(2);
-			expect(next.defaultAccountId).toBe('new');
-		});
-
-		test('a new key leaves a default that still works, or that was refused by another server', () => {
-			expect(storeSignIn(of([key('old', 'k1')], 'old'), key('new', 'k2'), null).defaultAccountId).toBe('old');
-			expect(storeSignIn(of([b], 'b'), key('new', 'k2'), 'b').defaultAccountId).toBe('b');
 		});
 	});
 

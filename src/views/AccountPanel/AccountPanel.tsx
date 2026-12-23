@@ -32,8 +32,9 @@ interface AccountPanelProps {
 	onSwitch: (id: string) => void;
 	onSetDefault: (id: string | null) => void;
 	onRemove: (id: string) => void;
-	onAddAccount: (payload: AuthFormPayload) => Promise<AuthSubmitResult>;
-	onAddPairedAccount?: (result: PairedAccountResult) => Promise<AuthSubmitResult>;
+	// `renewedId`: the account the form was opened for, null when adding another one.
+	onAddAccount: (payload: AuthFormPayload, renewedId: string | null) => Promise<AuthSubmitResult>;
+	onAddPairedAccount?: (result: PairedAccountResult, renewedId: string | null) => Promise<AuthSubmitResult>;
 	pairingDriver?: PairingDriver | null;
 	onCloseOverlay?: () => void;
 }
@@ -73,6 +74,8 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 	}, []);
 
 	const activeAccount = accounts.find(a => a.id === activeAccountId);
+	const renewedAccount = subMode === 'reconnect' ? activeAccount : undefined;
+	const renewedId = renewedAccount?.id ?? null;
 
 	const recover = useCallback(() => {
 		if (isRefused) setSubMode('reconnect');
@@ -82,25 +85,25 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 
 	const handleSubmit = useCallback(
 		async (payload: AuthFormPayload): Promise<AuthSubmitResult> => {
-			const result = await onAddAccount(payload);
+			const result = await onAddAccount(payload, renewedId);
 			if (result.success && mode === 'overlay') {
 				setSubMode('grid');
 			}
 			return result;
 		},
-		[mode, onAddAccount],
+		[mode, onAddAccount, renewedId],
 	);
 
 	const handlePairedLogin = useMemo(() => {
 		if (!onAddPairedAccount) return undefined;
 		return async (result: PairedAccountResult): Promise<AuthSubmitResult> => {
-			const login = await onAddPairedAccount(result);
+			const login = await onAddPairedAccount(result, renewedId);
 			if (login.success && mode === 'overlay') {
 				setSubMode('grid');
 			}
 			return login;
 		};
-	}, [mode, onAddPairedAccount]);
+	}, [mode, onAddPairedAccount, renewedId]);
 
 	// Remote Back semantics: on form, peel back to grid; on grid in overlay mode, close
 	// the overlay. First-launch grid has no back target (root of app) so we leave the key
@@ -198,8 +201,8 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 				) : (
 					<AuthForm
 						initialUrl={activeAccount?.baseUrl ?? ''}
-						initialEmail={subMode === 'reconnect' ? activeAccount?.email : undefined}
-						initialMethod={subMode === 'reconnect' ? activeAccount?.method : undefined}
+						initialEmail={renewedAccount?.email}
+						initialMethod={renewedAccount?.method}
 						onSubmit={handleSubmit}
 						onBack={accounts.length > 0 ? goGrid : undefined}
 						pairingDriver={pairingDriver}

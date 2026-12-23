@@ -7,6 +7,7 @@ import {
 	readAccountsStore,
 	writeAccountsStore,
 	storeSignIn,
+	isSameLogin,
 	removeAccountFromStore,
 	setDefaultInStore,
 	setLastActiveInStore,
@@ -33,6 +34,16 @@ const accountToConfig = (acc: Account): UserCredentialsConfig | ApiKeyConfig => 
 
 const resolveActiveId = (store: AccountsStore): string | null =>
 	store.defaultAccountId ?? store.lastActiveAccountId ?? store.accounts[0]?.id ?? null;
+
+// Versions before 1.7.3 added a copy of the account at each new sign-in, and left the default on the
+// first one: look for a copy whose session is still alive, the latest first.
+const findLiveCopy = async (account: Account): Promise<Account | undefined> => {
+	const copies = readAccountsStore().accounts.filter(a => isSameLogin(a, account) && a.accessToken !== account.accessToken);
+	for (const copy of copies.reverse()) {
+		if (await validateAuth(new APIClient(accountToConfig(copy))).catch(() => false)) return copy;
+	}
+	return undefined;
+};
 
 export const useAccounts = () => {
 	let _initial: AccountsStore | undefined;
@@ -108,8 +119,18 @@ export const useAccounts = () => {
 		try {
 			const ok = await validateAuth(new APIClient(accountToConfig(account)));
 			if (!isStillWanted()) return;
-			if (ok) open(account, opening);
-			else refuse(account);
+			if (ok) {
+				open(account, opening);
+				return;
+			}
+			const liveCopy = await findLiveCopy(account);
+			if (!isStillWanted()) return;
+			if (liveCopy) {
+				persist(storeSignIn(readAccountsStore(), liveCopy, id));
+				open({...account, accessToken: liveCopy.accessToken}, opening);
+			} else {
+				refuse(account);
+			}
 		} catch (error) {
 			console.error('[useAccounts] validation failed', error);
 			if (!isStillWanted()) return;
@@ -119,14 +140,14 @@ export const useAccounts = () => {
 		} finally {
 			if (opening === openingRef.current) setIsValidating(false);
 		}
-	}, [open, refuse]);
+	}, [open, persist, refuse]);
 
 	// Stores a new sign-in, then opens it unless another account was opened while its server was answering.
 	const openSignIn = useCallback(
-		(account: Account, startedAt: number) => {
+		(account: Account, startedAt: number, renewedId: string | null) => {
 			// Read again: the list may have changed since the form was submitted.
 			const stored = readAccountsStore();
-			const next = storeSignIn(stored, account, refusedAccountId);
+			const next = storeSignIn(stored, account, renewedId);
 			if (openingRef.current !== startedAt && stored.accounts.length > 0) {
 				persist({...next, lastActiveAccountId: stored.lastActiveAccountId});
 				return;
@@ -134,7 +155,7 @@ export const useAccounts = () => {
 			persist(next);
 			open(next.accounts.find(a => a.id === next.lastActiveAccountId) ?? account, ++openingRef.current);
 		},
-		[open, persist, refusedAccountId],
+		[open, persist],
 	);
 
 	useEffect(() => {
@@ -148,7 +169,7 @@ export const useAccounts = () => {
 	// isValidating stays untouched below: it swaps the account panel for a loading screen, and the
 	// form that is submitting must stay mounted to show its error and keep its inputs.
 	const addAccount = useCallback(
-		async (input: AuthFormPayload): Promise<AuthSubmitResult> => {
+		async (input: AuthFormPayload, renewedId: string | null = null): Promise<AuthSubmitResult> => {
 			const startedAt = openingRef.current;
 			try {
 				let account: Account;
@@ -187,7 +208,7 @@ export const useAccounts = () => {
 					};
 				}
 
-				openSignIn(account, startedAt);
+				openSignIn(account, startedAt, renewedId);
 				return {success: true};
 			} catch (error) {
 				console.error('[useAccounts] addAccount failed', error);
@@ -200,7 +221,7 @@ export const useAccounts = () => {
 	// Phone-pairing login: the token was already minted by the service, so this
 	// only validates it and reuses the regular persist → repository tail.
 	const addPairedAccount = useCallback(
-		async (input: PairedAccountResult): Promise<AuthSubmitResult> => {
+		async (input: PairedAccountResult, renewedId: string | null = null): Promise<AuthSubmitResult> => {
 			const startedAt = openingRef.current;
 			try {
 				const client = new APIClient({
@@ -221,7 +242,7 @@ export const useAccounts = () => {
 					accessToken: input.accessToken,
 					addedAt: Date.now(),
 				};
-				openSignIn(account, startedAt);
+				openSignIn(account, startedAt, renewedId);
 				return {success: true};
 			} catch (error) {
 				console.error('[useAccounts] addPairedAccount failed', error);

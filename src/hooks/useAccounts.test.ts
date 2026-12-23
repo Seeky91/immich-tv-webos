@@ -152,6 +152,19 @@ describe('answers arriving out of order', () => {
 		expect(result.current.validationError).toBe('');
 	});
 
+	test('an expired account answering late does not throw out the one added since', async () => {
+		const result = await openOn([a, b]);
+		const slow = pendingValidation();
+		act(() => result.current.switchTo('b'));
+		await act(async () => { await result.current.addPairedAccount({baseUrl: 'http://c', email: 'c@e.fr', accessToken: 't'}); });
+		const added = result.current.accounts[2]?.id;
+		expect(result.current.activeAccountId).toBe(added);
+		await act(async () => slow.resolve(false));
+		expect(result.current.activeAccountId).toBe(added);
+		expect(result.current.repository).not.toBeNull();
+		expect(result.current.validationError).toBe('');
+	});
+
 	test('a slow success does not undo a later switch either', async () => {
 		const result = await openOn([a, b, c]);
 		const slow = pendingValidation();
@@ -349,16 +362,42 @@ describe('signing in again', () => {
 		expect(result.current.activeAccountId).toBe('old');
 	});
 
-	test('a refused default API key leaves its place to the new key', async () => {
-		const deadKey: Account = {id: 'key', baseUrl: 'http://immich.local', method: AuthMethod.API_KEY, apiKey: 'dead', addedAt: 1};
+	test('a key entered for a refused account takes the place of the dead one', async () => {
 		mockValidate.mockResolvedValueOnce(false);
-		seed([deadKey], {defaultAccountId: 'key'});
+		seed([{id: 'key', baseUrl: 'http://immich.local', method: AuthMethod.API_KEY, apiKey: 'dead', addedAt: 1}], {defaultAccountId: 'key'});
 		global.fetch = jest.fn(async () => ({ok: true, status: 200, text: async () => '{}'})) as unknown as typeof fetch;
 		const {result} = renderHook(() => useAccounts());
 		await waitFor(() => expect(result.current.isValidating).toBe(false));
-		await act(async () => { await result.current.addAccount({method: AuthMethod.API_KEY, baseUrl: 'http://immich.local', apiKey: 'new'}); });
-		expect(result.current.accounts.map(x => x.apiKey)).toEqual(['dead', 'new']);
-		expect(result.current.defaultAccountId).toBe(result.current.accounts[1]?.id);
+		await act(async () => { await result.current.addAccount({method: AuthMethod.API_KEY, baseUrl: 'http://immich.local', apiKey: 'new'}, 'key'); });
+		expect(result.current.accounts.map(x => [x.id, x.apiKey])).toEqual([['key', 'new']]);
+		expect(result.current.repository).not.toBeNull();
+	});
+});
+
+describe('copies of an account left by versions before 1.7.3', () => {
+	const copy = (id: string, accessToken: string, email = 'q@e.fr'): Account => ({id, baseUrl: 'http://immich.local', method: AuthMethod.USER_CREDENTIALS, email, accessToken, addedAt: 1});
+	const launch = async (accounts: Account[]) => {
+		mockValidate.mockImplementation(async (client) => JSON.stringify(client).indexOf('live') >= 0);
+		seed(accounts, {defaultAccountId: 'default'});
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.isValidating).toBe(false));
+		return result;
+	};
+
+	test('the default one, expired, opens with the session of the one signed in since', async () => {
+		const result = await launch([copy('default', 'dead'), copy('second', 'dead too'), copy('third', 'live')]);
+		expect(result.current.repository).not.toBeNull();
+		expect(result.current.activeAccountId).toBe('default');
+		expect(result.current.validationError).toBe('');
+		expect(result.current.accounts).toEqual([copy('default', 'live'), copy('second', 'live'), copy('third', 'live')]);
+	});
+
+	test('the session of somebody else on the same server is not borrowed', async () => {
+		const accounts = [copy('default', 'dead'), copy('other', 'live', 'you@e.fr')];
+		const result = await launch(accounts);
+		expect(result.current.repository).toBeNull();
+		expect(result.current.validationError).toMatch(/session has ended/);
+		expect(result.current.accounts).toEqual(accounts);
 	});
 });
 

@@ -345,6 +345,25 @@ describe('AccountPanel', () => {
 			fireEvent.click(screen.getByRole('button', {name: 'Enter a new key'}));
 			expect(screen.getByPlaceholderText('API Key')).toBeTruthy();
 		});
+
+		test('only the form opened for the account says which one it renews', () => {
+			const key: Account = {id: 'a', baseUrl: 'http://x', method: AuthMethod.API_KEY, apiKey: 'k', addedAt: 1};
+			const onAddAccount = jest.fn(async () => ({success: false as const, errorMessage: 'no'}));
+			renderPanel({accounts: [key], problem: 'Key refused.', isRefused: true, onAddAccount});
+			const submitKey = () => {
+				fireEvent.click(screen.getByRole('tab', {name: 'API Key'}));
+				fireEvent.change(screen.getByPlaceholderText('API Key'), {target: {value: 'new'}});
+				fireEvent.click(screen.getByRole('button', {name: 'Connect'}));
+			};
+			const payload = {method: AuthMethod.API_KEY, baseUrl: 'http://x', apiKey: 'new'};
+			fireEvent.click(screen.getByRole('button', {name: 'Enter a new key'}));
+			submitKey();
+			expect(onAddAccount).toHaveBeenLastCalledWith(payload, 'a');
+			fireEvent.keyDown(window, {keyCode: 461});
+			fireEvent.click(screen.getByText(/Add account/i).closest('[role="button"]')!);
+			submitKey();
+			expect(onAddAccount).toHaveBeenLastCalledWith(payload, null);
+		});
 	});
 
 	test('the card of the account on screen is a way back while another one is being opened', () => {
