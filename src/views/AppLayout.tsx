@@ -2,10 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {SIDEBAR_WIDTH} from '../utils/constants';
 import {createSpotlightContainer} from '../utils/spotlight';
 import {NavigationRail} from '../components/NavigationRail/NavigationRail';
-import MainPanel from './MainPanel';
-import AlbumsPanel from './AlbumsPanel';
-import PlacesPanel from './PlacesPanel';
-import SearchPanel from './SearchPanel';
+import {VIEWS} from './viewTable';
 import type {View} from '../types/navigation';
 import css from './AppLayout.module.less';
 
@@ -36,31 +33,14 @@ const AppLayout: React.FC<AppLayoutProps> = ({onOpenAccount, accountLetter, acco
 				accountLetter={accountLetter}
 				accountGradient={accountGradient}
 			/>
-			{/*
-				MainPanel reste mounté (CSS-hidden) pour préserver la position de scroll
-				du timeline. Le cache TanStack survit déjà via QueryClientProvider en haut, donc l'unmount
-				ne perdrait que la position scroll. Albums/Search réinitialisent leur navigation interne à
-				chaque retour, ce qui est désiré côté UX.
-			*/}
 			<ViewContainer className={css.viewContainer}>
-				<div className={activeView === 'photos' ? css.panelActive : css.panelHidden}>
-					<MainPanel contentWidth={contentWidth} />
-				</div>
-				{activeView === 'albums' && (
-					<div className={css.panelActive}>
-						<AlbumsPanel contentWidth={contentWidth} />
-					</div>
-				)}
-				{activeView === 'places' && (
-					<div className={css.panelActive}>
-						<PlacesPanel contentWidth={contentWidth} />
-					</div>
-				)}
-				{activeView === 'search' && (
-					<div className={css.panelActive}>
-						<SearchPanel contentWidth={contentWidth} />
-					</div>
-				)}
+				{VIEWS.map(({id, Panel, staysMounted}) => (
+					(id === activeView || staysMounted) && (
+						<div key={id} className={id === activeView ? css.panelActive : css.panelHidden}>
+							<Panel contentWidth={contentWidth} />
+						</div>
+					)
+				))}
 			</ViewContainer>
 		</div>
 	);
