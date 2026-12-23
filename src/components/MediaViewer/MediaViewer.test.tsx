@@ -1,12 +1,11 @@
 import React from 'react';
-import {act, cleanup, fireEvent, render, screen, within} from '@testing-library/react';
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import Spotlight from '@enact/spotlight';
 import {FloatingLayerDecorator} from '@enact/ui/FloatingLayer';
 import {spottableClass} from '@enact/spotlight/Spottable';
 import {RepositoryProvider} from '../../domain/RepositoryContext';
 import type {PhotoRepository} from '../../domain/PhotoRepository';
 import type {TimelineAsset} from '../../domain/types';
-import {rotateClockwise} from '../../utils/rotationStore';
 import {MediaViewer} from './MediaViewer';
 
 const asset = (id: string, type: TimelineAsset['type']): TimelineAsset => ({id, type, ratio: 1.5, localDateTime: '2026-09-19T10:00:00.000Z', durationSeconds: null});
@@ -261,7 +260,7 @@ describe('layer of its own for the photos Chromium would shrink on the CPU', () 
 
 	beforeEach(() => {
 		preview = null;
-		Object.assign(window, {innerWidth: 1920, innerHeight: 1080});
+		Object.assign(window, {innerWidth: 1920, innerHeight: 1080, devicePixelRatio: 1});
 		jest.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockImplementation(() => !!preview);
 		jest.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockImplementation(() => preview?.[0] ?? 0);
 		jest.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockImplementation(() => preview?.[1] ?? 0);
@@ -294,27 +293,43 @@ describe('layer of its own for the photos Chromium would shrink on the CPU', () 
 		expect(hasLayer()).toBe(expected);
 	});
 
+	// Same ratio for both photos: only their previews tell them apart.
 	test('a preloaded preview is right from the start, and the next photo starts over', () => {
 		preview = [1440, 2560];
-		const {rerender} = openWithRatio(1);
+		const {rerender} = openWithRatio(assets[1]!.ratio);
 		expect(hasLayer()).toBe(true);
 		preview = [2160, 1440];
 		rerender(viewer(1));
 		expect(hasLayer()).toBe(false);
 	});
 
+	test('the photo still on screen keeps its layer until the next one is loaded', () => {
+		preview = [1440, 2560];
+		const {rerender} = openWithRatio(0.5625);
+		preview = null;
+		rerender(viewer(1));
+		expect(hasLayer()).toBe(true);
+		preview = [2160, 1440];
+		fireEvent.load(photo()!);
+		expect(hasLayer()).toBe(false);
+	});
+
 	test('a photo turned by the user counts as it stands on screen', () => {
 		preview = [2560, 1440];
 		openWithRatio(1.778);
+		const rotate = document.querySelector('[data-spotlight-id="media-viewer-actions"] [role="button"]')!;
 		expect(hasLayer()).toBe(false);
-		cleanup();
-		rotateClockwise('a');
-		render(viewer(0));
+		fireEvent.click(rotate);
 		expect(photo()!.style.transform).toBe('rotate(90deg)');
 		expect(hasLayer()).toBe(true);
-		cleanup();
+		fireEvent.click(rotate);
+		expect(hasLayer()).toBe(false);
+	});
+
+	test('a screen with twice as many pixels does not shrink a 9:16 portrait by half', () => {
+		Object.assign(window, {devicePixelRatio: 2});
 		preview = [1440, 2560];
-		render(viewer(0));
+		openWithRatio(0.5625);
 		expect(hasLayer()).toBe(false);
 	});
 });

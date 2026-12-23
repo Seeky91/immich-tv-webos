@@ -43,9 +43,10 @@ interface PhotoProps {
 }
 
 // Chromium shrinks a picture at least twice as large as its place on screen on the CPU: a 9:16
-// portrait stalled the page turn for 0.7 s. On a layer of its own, the GPU does it. Not for every
-// photo: a layer costs the others about one frame. Nor beyond three times, where the GPU skips
-// too many pixels to keep fine detail clean. (1.99: servers round the ratio.)
+// portrait stalled the page turn for 0.7 s. On a layer of its own, the GPU does it (measured on
+// webOS 11, Chromium 132; Chromium 79 still halves it on the CPU). Not for every photo: a layer
+// costs the others about one frame. Nor beyond three times, where the GPU skips too many pixels to
+// keep fine detail clean. (1.99: servers round the ratio.)
 const needsOwnLayer = (reduction: number) => reduction >= 1.99 && reduction <= 3;
 
 const Photo: React.FC<PhotoProps> = ({src, ratio, rotation, onError}) => {
@@ -62,7 +63,9 @@ const Photo: React.FC<PhotoProps> = ({src, ratio, rotation, onError}) => {
 		const height = isLoaded ? img.naturalHeight : PREVIEW_SIDE / Math.min(ratio, 1);
 		const [boxWidth, boxHeight] = isSideways ? [window.innerHeight, window.innerWidth] : [window.innerWidth, window.innerHeight];
 		const reduction = Math.max(width / boxWidth, height / boxHeight) / window.devicePixelRatio;
-		img.style.willChange = needsOwnLayer(reduction) ? 'transform' : '';
+		const needsLayer = needsOwnLayer(reduction);
+		// The previous photo stays on screen until this one is loaded: it keeps the layer it may need.
+		if (isLoaded || needsLayer) img.style.willChange = needsLayer ? 'transform' : '';
 	}, [ratio, isSideways]);
 
 	useLayoutEffect(chooseLayer, [chooseLayer, src]);
