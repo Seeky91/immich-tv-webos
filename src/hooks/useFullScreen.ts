@@ -39,13 +39,15 @@ export function useFullScreen({groups, timeline, onClose}: FullScreenOptions) {
 	const assets = useMemo(() => (isAlone ? [photo] : loaded), [isAlone, photo, loaded]);
 	const index = isAlone ? 0 : loadedIndex;
 
-	// Loads the month of the photo and its neighbours, so that paging rarely hits a gap.
+	// Loads the month of the photo, then its neighbours, so that paging rarely hits a gap.
 	useEffect(() => {
 		if (!timeline || !photo) return;
 		const month = monthKey(photo.localDateTime);
 		const at = timeline.allBuckets.findIndex(({timeBucket}) => monthKey(timeBucket) === month);
-		if (at < 0) return;
-		timeline.requestMonths(timeline.allBuckets.slice(Math.max(0, at - 1), at + 2).map(({timeBucket}) => timeBucket));
+		const own = timeline.allBuckets[at];
+		if (!own) return;
+		const around = timeline.loadedMonths.has(own.timeBucket) ? timeline.allBuckets.slice(Math.max(0, at - 1), at + 2) : [own];
+		timeline.requestMonths(around.map(({timeBucket}) => timeBucket));
 	}, [timeline, photo]);
 
 	const openPhoto = useCallback((asset: TimelineAsset) => setShown({kind: 'photo', asset}), []);

@@ -1,6 +1,7 @@
 import {act, renderHook} from '@testing-library/react';
 import type {DayGroup, TimelineAsset} from '../domain/types';
 import {useFullScreen} from './useFullScreen';
+import type {Timeline} from './useTimeline';
 
 const asset = (id: string): TimelineAsset => ({
 	id,
@@ -54,6 +55,17 @@ test('a photo that is not loaded opens at once, alone until it is', () => {
 	expect(current().assets).toHaveLength(2);
 	go((screen) => screen.navigate('prev'));
 	expect(current().index).toBe(0);
+});
+
+test('asks for the month of the photo first, and for those next to it once it is there', () => {
+	const buckets = ['2026-08-01', '2026-07-01', '2026-06-01', '2026-05-01'].map((timeBucket) => ({timeBucket, count: 1}));
+	const requestMonths = jest.fn();
+	const timeline = (...loaded: string[]) => ({allBuckets: buckets, loadedMonths: new Map(loaded.map((month) => [month, [day('b')]])), failedMonths: new Set(), requestMonths}) as unknown as Timeline;
+	const {result, rerender} = renderHook((props) => useFullScreen({...props, onClose: jest.fn()}), {initialProps: {timeline: timeline()}});
+	act(() => result.current.openPhoto(asset('b')));
+	expect(requestMonths.mock.calls).toEqual([[['2026-07-01']]]);
+	rerender({timeline: timeline('2026-07-01')});
+	expect(requestMonths).toHaveBeenLastCalledWith(['2026-08-01', '2026-07-01', '2026-06-01']);
 });
 
 test('says which photo was seen last when it closes, and none after a slideshow of the page', () => {
