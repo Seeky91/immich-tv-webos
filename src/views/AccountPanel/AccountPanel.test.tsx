@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {act, render, screen, fireEvent} from '@testing-library/react';
 import Spotlight from '@enact/spotlight';
+import {spottableClass} from '@enact/spotlight/Spottable';
 import {AuthMethod} from '../../api/types';
 import type {Account} from '../../utils/accountsStore';
 import {AccountPanel} from './AccountPanel';
@@ -527,4 +528,23 @@ describe('AccountPanel', () => {
 			expect(onRemove.mock.calls).toEqual([['b']]);
 		});
 	});
+});
+
+test('gives the focus back to the control that opened it', () => {
+	const Page = ({isOpen}: {isOpen: boolean}) => (
+		<>
+			<button className={spottableClass}>opener</button>
+			{isOpen && <AccountPanel mode="overlay" accounts={[acc]} activeAccountId="a" defaultAccountId={null} {...noopHandlers} />}
+		</>
+	);
+	// With the real Spotlight, which the tests above do without.
+	Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'});
+	const {rerender} = render(<Page isOpen={false} />);
+	const opener = screen.getByText('opener');
+	Spotlight.focus(opener as never);
+	rerender(<Page isOpen />);
+	expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+	rerender(<Page isOpen={false} />);
+	expect(document.activeElement).toBe(opener);
+	Spotlight.terminate();
 });

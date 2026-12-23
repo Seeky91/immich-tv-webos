@@ -3,7 +3,7 @@ import Button from '@enact/sandstone/Button';
 import Spotlight, {getDirection} from '@enact/spotlight';
 import {AccountGrid, isDoublePress} from './AccountGrid';
 import {AuthForm, type AuthFormPayload, type AuthSubmitResult} from '../../components/AuthForm/AuthForm';
-import {createSpotlightContainer} from '../../utils/spotlight';
+import {createSpotlightContainer, focusIfLost} from '../../utils/spotlight';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
 import {useT} from '../../i18n';
 import {AuthMethod} from '../../api/types';
@@ -143,13 +143,18 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 	// behind it, and spotlightRestrict only applies once focus is inside the container.
 	// Spotlight intentionally refuses programmatic focus while the Magic Remote cursor is
 	// visible, so briefly enter 5-way mode for the focus call, then restore pointer mode.
+	// On close, the control that opened it gets the focus back, unless another account has replaced the page.
 	useEffect(() => {
-		if (mode !== 'overlay') return;
+		if (mode !== 'overlay') return undefined;
 
+		const opener = Spotlight.getCurrent() as unknown as HTMLElement | undefined;
 		const wasPointerMode = Spotlight.getPointerMode();
 		if (wasPointerMode) Spotlight.setPointerMode(false);
 		Spotlight.focus(OVERLAY_SPOTLIGHT_ID);
 		if (wasPointerMode) Spotlight.setPointerMode(true);
+		return () => {
+			if (opener && document.contains(opener)) focusIfLost(opener);
+		};
 	}, [mode]);
 
 	// Last-resort modal trap: a pointer event or a disappearing control can still leave DOM
