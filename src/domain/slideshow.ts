@@ -19,8 +19,14 @@ export class SlideshowPlaylist {
 	private cursor = -1;
 	private queue: TimelineAsset[] = [];
 	private filling: Promise<TimelineAsset | null> | null = null;
+	private isStopped = false;
 
 	constructor(private readonly pull: BatchSource) {}
+
+	// Nobody watches anymore: a source still looking for a photo asks for nothing more.
+	stop(): void {
+		this.isStopped = true;
+	}
 
 	current(): TimelineAsset | null {
 		return this.history[this.cursor] ?? null;
@@ -62,12 +68,14 @@ export class SlideshowPlaylist {
 	}
 
 	private async take(): Promise<TimelineAsset | null> {
-		while (this.queue.length === 0) {
+		while (!this.isStopped) {
+			const asset = this.queue.shift();
+			if (asset) return asset;
 			const batch = await this.pull();
 			if (!batch) return null;
 			this.queue = batch.filter(isImage);
 		}
-		return this.queue.shift() ?? null;
+		return null;
 	}
 }
 
@@ -113,16 +121,28 @@ function timelineSource(buckets: TimelineBucket[], fetchMonth: (timeBucket: stri
 
 // Months in a random order, mixed a few at a time: a large album isn't read whole up front.
 function shuffledTimelineSource({allBuckets, fetchMonth}: SlideshowTimelineSource): BatchSource {
-	const nextMonth = timelineSource(shuffled(allBuckets), fetchMonth, null);
-	const monthsPerBatch = Math.max(1, Math.min(SHUFFLED_MONTHS_PER_BATCH, allBuckets.length));
+	const months = shuffled(allBuckets);
+	let index = 0;
+	let monthsWithoutImages = 0;
 	return async () => {
-		const batch: TimelineAsset[] = [];
-		for (let i = 0; i < monthsPerBatch; i++) {
-			const month = await nextMonth();
-			if (!month) return null;
-			batch.push(...month);
-		}
-		return shuffled(batch);
+		// A full lap without a single image: the album only holds videos.
+		if (monthsWithoutImages >= months.length) return null;
+		const batch = months.slice(index, index + SHUFFLED_MONTHS_PER_BATCH);
+		index = index + batch.length < months.length ? index + batch.length : 0;
+		// A month that fails is left out until the next lap, unless there is nothing else to show.
+		let failure: unknown = null;
+		const loaded = await Promise.all(
+			batch.map(({timeBucket}) =>
+				fetchMonth(timeBucket).catch((error: unknown): DayGroup[] => {
+					failure = error;
+					return [];
+				})
+			)
+		);
+		const images = loaded.flatMap((groups) => groups.flatMap((group) => group.assets)).filter(isImage);
+		if (!images.length && failure) throw failure;
+		monthsWithoutImages = images.length ? 0 : monthsWithoutImages + batch.length;
+		return shuffled(images);
 	};
 }
 

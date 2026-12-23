@@ -16,7 +16,7 @@ jest.mock('../RoundButton', () => ({
 const photo = (id: string): TimelineAsset => ({id, type: 'IMAGE', ratio: 1.5, localDateTime: '2026-09-19', durationSeconds: null});
 const repository = {previewUrl: (id: string) => `/preview/${id}`} as PhotoRepository;
 const source = {assets: [photo('a'), photo('b')]};
-const makePlaylist = () => ({next: jest.fn(), previous: jest.fn(), peek: jest.fn().mockResolvedValue(null)});
+const makePlaylist = () => ({next: jest.fn(), previous: jest.fn(), peek: jest.fn().mockResolvedValue(null), stop: jest.fn()});
 let playlist: ReturnType<typeof makePlaylist>;
 let preloads: HTMLImageElement[];
 
@@ -163,4 +163,19 @@ test('the same photo coming up twice in a row does not stop the slideshow', asyn
 	expect(preloads).toHaveLength(3);
 	await load(preloads[2]!);
 	expect(shownUrls()).toContain('/preview/b');
+});
+
+test('stops its playlist when it closes, and when the order changes', async () => {
+	playlist.next.mockResolvedValue(photo('a'));
+	const {unmount} = mount();
+	expect(playlist.stop).not.toHaveBeenCalled();
+	const nextPlaylist = makePlaylist();
+	nextPlaylist.next.mockResolvedValue(null);
+	(createSlideshowPlaylist as jest.Mock).mockReturnValue(nextPlaylist);
+	fireEvent.click(screen.getByRole('button', {name: 'Shuffle off'}));
+	expect(playlist.stop).toHaveBeenCalled();
+	await screen.findByText('No photos to show.');
+	expect(nextPlaylist.stop).not.toHaveBeenCalled();
+	unmount();
+	expect(nextPlaylist.stop).toHaveBeenCalled();
 });

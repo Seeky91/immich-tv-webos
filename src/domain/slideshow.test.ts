@@ -13,6 +13,10 @@ async function drain(playlist: SlideshowPlaylist, count: number): Promise<(strin
 	return ids;
 }
 
+async function waitForCall(mock: jest.Mock): Promise<void> {
+	while (!mock.mock.calls.length) await Promise.resolve();
+}
+
 describe('SlideshowPlaylist', () => {
 	test('skips videos, then walks back and forth through its history', async () => {
 		const playlist = new SlideshowPlaylist(jest.fn().mockResolvedValueOnce([image('a'), video('v'), image('b')]).mockResolvedValue(null));
@@ -126,6 +130,48 @@ describe('createSlideshowPlaylist', () => {
 		});
 		expect(await playlist.next()).not.toBeNull();
 		expect(fetchMonth.mock.calls.length).toBeLessThanOrEqual(6);
+	});
+
+	test('a month that never loads does not hold back the photos of the others', async () => {
+		const fetchMonth = jest.fn((timeBucket: string) =>
+			timeBucket === months[2] ? Promise.reject(new Error('503')) : Promise.resolve([{timeBucket, assets: monthImages(timeBucket), count: 3}])
+		);
+		const lap = await drain(albumShuffle(jest.fn().mockResolvedValue([]), fetchMonth), 15);
+		const others = months.filter((timeBucket) => timeBucket !== months[2]).flatMap(monthImages);
+		expect([...lap].sort()).toEqual(others.map((asset) => asset.id).sort());
+	});
+
+	test('no month at all is an error to try again, not the end of the album', async () => {
+		let isDown = true;
+		const fetchMonth = jest.fn((timeBucket: string) =>
+			isDown ? Promise.reject(new Error('Network down')) : Promise.resolve([{timeBucket, assets: monthImages(timeBucket), count: 3}])
+		);
+		const playlist = albumShuffle(jest.fn().mockResolvedValue([]), fetchMonth);
+		await expect(playlist.next()).rejects.toThrow('Network down');
+		isDown = false;
+		expect(await playlist.next()).not.toBeNull();
+	});
+
+	test('takes a month of 200 000 photos', async () => {
+		const assets = Array.from({length: 200000}, (_, i) => image(`p${i}`));
+		const fetchMonth = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets, count: assets.length}]));
+		expect(await albumShuffle(jest.fn().mockResolvedValue([]), fetchMonth).next()).not.toBeNull();
+	});
+
+	test('asks for nothing more once stopped', async () => {
+		const videosOnly = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets: [video(`${timeBucket}-v`)], count: 1}]));
+		const allBuckets = Array.from({length: 120}, (_, m) => ({timeBucket: `${2026 - Math.floor(m / 12)}-${String(12 - (m % 12)).padStart(2, '0')}-01`, count: 1}));
+		const options = {start: null, repository: {searchRandomImages: jest.fn().mockResolvedValue([])} as unknown as PhotoRepository, assets: []};
+		for (const order of ['sequential', 'shuffle'] as const) {
+			videosOnly.mockClear();
+			const playlist = createSlideshowPlaylist({...options, order, timeline: {scope: {albumId: 'al1'}, allBuckets, fetchMonth: videosOnly}});
+			const next = playlist.next();
+			await waitForCall(videosOnly);
+			const asked = videosOnly.mock.calls.length;
+			playlist.stop();
+			expect(await next).toBeNull();
+			expect(videosOnly).toHaveBeenCalledTimes(asked);
+		}
 	});
 
 	test('an album of videos still ends, and an empty random draw elsewhere reads no month', async () => {
