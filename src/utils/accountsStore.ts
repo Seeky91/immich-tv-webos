@@ -115,9 +115,13 @@ const isSameServer = (a: Account, b: Account): boolean => {
 // Immich lowercases emails itself.
 const isSameEmail = (a?: string, b?: string): boolean => !!a && a.trim().toLowerCase() === b?.trim().toLowerCase();
 
+// Known for certain, on the same server: an email may be given to another person, or name another one
+// after the server was installed again.
+export const isSomebodyElse = (a: Account, b: Account): boolean => !!a.userId && !!b.userId && a.userId !== b.userId;
+
 // Same server and same email, or same API key.
 export const isSameLogin = (a: Account, b: Account): boolean => {
-	if (a.method !== b.method || !isSameServer(a, b)) return false;
+	if (a.method !== b.method || !isSameServer(a, b) || isSomebodyElse(a, b)) return false;
 	return a.method === AuthMethod.API_KEY ? a.apiKey === b.apiKey : isSameEmail(a.email, b.email);
 };
 
@@ -133,7 +137,7 @@ export function storeSignIn(store: AccountsStore, account: Account, renewedId: s
 	let openedId: string | null = null;
 	const accounts = store.accounts.map((stored) => {
 		const isLogin = isSameLogin(stored, account);
-		const isSamePerson = (!!stored.userId && stored.userId === account.userId) || isSameEmail(stored.email, email);
+		const isSamePerson = (!!stored.userId && stored.userId === account.userId) || (isSameEmail(stored.email, email) && !isSomebodyElse(stored, account));
 		const isRenewed = stored.id === renewedId && isSameServer(stored, account) && isSamePerson;
 		if (!isLogin && !isRenewed) return stored;
 		if (!openedId || stored.id === renewedId) openedId = stored.id;

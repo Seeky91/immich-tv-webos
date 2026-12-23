@@ -543,6 +543,20 @@ describe('copies of an account left by versions before 1.7.3', () => {
 		expect(result.current.validationError).toMatch(/session has ended/);
 		expect(result.current.accounts).toEqual(accounts);
 	});
+
+	test.each([
+		['the copy says so', 'dad-id', {}],
+		['the server says so', undefined, {id: 'dad-id'}],
+	])('nor is the one of somebody given the same email since: %s', async (_, userId, owner) => {
+		const accounts = [{...copy('default', 'dead'), userId: 'mum-id'}, {...copy('other', 'live'), userId}];
+		mockValidate.mockImplementation(async (client) => (JSON.stringify(client).indexOf('live') >= 0 ? owner : null));
+		seed(accounts, {defaultAccountId: 'default'});
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.isValidating).toBe(false));
+		expect(result.current.repository).toBeNull();
+		expect(result.current.validationError).toMatch(/session has ended/);
+		expect(JSON.stringify(result.current.accounts)).toBe(JSON.stringify(accounts));
+	});
 });
 
 describe('when the TV cannot store the accounts', () => {

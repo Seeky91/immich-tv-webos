@@ -8,6 +8,7 @@ import {
 	writeAccountsStore,
 	storeSignIn,
 	isSameLogin,
+	isSomebodyElse,
 	removeAccountFromStore,
 	setDefaultInStore,
 	setLastActiveInStore,
@@ -52,7 +53,9 @@ const checkStored = (account: Account): Promise<AuthenticatedUser | null> =>
 const findLiveCopy = async (account: Account, accounts: Account[]): Promise<Account | undefined> => {
 	const copies = accounts.filter(a => isSameLogin(a, account) && a.accessToken !== account.accessToken);
 	for (const copy of copies.reverse()) {
-		if (await checkStored(copy).catch(() => null)) return copy;
+		const user = await checkStored(copy).catch(() => null);
+		const found = {...copy, userId: user?.id ?? copy.userId};
+		if (user && !isSomebodyElse(found, account)) return found;
 	}
 	return undefined;
 };

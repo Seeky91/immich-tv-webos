@@ -209,6 +209,14 @@ describe('mutators', () => {
 			expect(next.accounts).toEqual([{...login('me', 'new@x', 'fresh'), userId: 'u'}]);
 		});
 
+		test('the same email given to somebody else since is another account, even from the form of the first', () => {
+			const mum = {...login('mum', 'me@x', 'dead'), userId: 'mum'};
+			const dad = {...login('new', 'me@x', 't'), userId: 'dad'};
+			expect(storeSignIn(of([mum], 'mum'), dad, 'mum').accounts).toEqual([mum, dad]);
+			const dadsKey = {...key('new', 'k'), userId: 'dad'};
+			expect(storeSignIn(of([mum], 'mum'), dadsKey, 'mum', 'me@x').accounts).toEqual([mum, dadsKey]);
+		});
+
 		test('same API key: no second entry', () => {
 			const next = storeSignIn(of([key('old', 'k')]), key('new', 'k'));
 			expect(next.accounts).toEqual([key('old', 'k')]);
