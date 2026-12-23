@@ -3,6 +3,7 @@ import {render, screen} from '@testing-library/react';
 import Spotlight from '@enact/spotlight';
 import type {DayGroup} from '../domain/types';
 import {AssetGridView} from './AssetGridView';
+import {NavigationRail} from './NavigationRail/NavigationRail';
 import type {TimelineGridTimeline} from './TimelineGrid/TimelineGrid';
 
 jest.mock('./TimelineGrid/TimelineGrid', () => ({TimelineGrid: jest.requireActual('react').forwardRef(() => null)}));
@@ -13,7 +14,7 @@ beforeEach(() => focus.mockClear());
 const NEWEST = '2026-03-01';
 const OLDER = '2026-02-01';
 
-function Album({loaded = [], failed = []}: {loaded?: string[]; failed?: string[]}) {
+function Album({loaded = [], failed = [], error = null}: {loaded?: string[]; failed?: string[]; error?: unknown}) {
 	const timeline: TimelineGridTimeline = {
 		scope: {albumId: 'al'},
 		allBuckets: [{timeBucket: NEWEST, count: 1}, {timeBucket: OLDER, count: 1}],
@@ -23,22 +24,26 @@ function Album({loaded = [], failed = []}: {loaded?: string[]; failed?: string[]
 		fetchMonth: () => Promise.resolve([]),
 	};
 	return (
-		<AssetGridView
-			title="Album"
-			subtitle=""
-			timeline={timeline}
-			isLoading={false}
-			error={null}
-			isEmpty={false}
-			spotlightId="album-grid"
-			onRetry={jest.fn()}
-			onBack={() => {}}
-			contentWidth={1600}
-		/>
+		<>
+			<NavigationRail activeView="albums" onNavigate={() => {}} onOpenAccount={() => {}} accountLetter="Q" accountGradient="#123456" />
+			<AssetGridView
+				title="Album"
+				subtitle=""
+				timeline={timeline}
+				isLoading={false}
+				error={error}
+				isEmpty={!!error}
+				spotlightId="album-grid"
+				onRetry={jest.fn()}
+				onBack={() => {}}
+				contentWidth={1600}
+			/>
+		</>
 	);
 }
 
 const slideshow = () => screen.queryByRole('button', {name: /Slideshow/});
+const rail = () => screen.getByRole('button', {name: /Albums/});
 
 describe('opening an album whose months answer in any order', () => {
 	test('focus waits for the first month, the Slideshow button does not', () => {
@@ -49,10 +54,8 @@ describe('opening an album whose months answer in any order', () => {
 		expect(focus.mock.calls).toEqual([['album-grid']]);
 	});
 
-	test('a first month that fails does not keep focus out of the others', () => {
-		const {rerender} = render(<Album failed={[NEWEST]} />);
-		expect(focus).not.toHaveBeenCalled();
-		rerender(<Album loaded={[OLDER]} failed={[NEWEST]} />);
+	test('a first month that fails does not keep focus out of the grid, where Try again is', () => {
+		render(<Album failed={[NEWEST]} />);
 		expect(focus.mock.calls).toEqual([['album-grid']]);
 	});
 
@@ -69,6 +72,29 @@ describe('opening an album whose months answer in any order', () => {
 	test('focus the user has already placed stays there', () => {
 		const {rerender} = render(<Album loaded={[OLDER]} />);
 		slideshow()!.focus();
+		rerender(<Album loaded={[OLDER, NEWEST]} />);
+		expect(focus).not.toHaveBeenCalled();
+	});
+
+	// While nothing has focus, Spotlight sends the first key to the rail.
+	test('a key pressed before the photos does not leave focus in the rail', () => {
+		const {rerender} = render(<Album />);
+		rail().focus();
+		rerender(<Album loaded={[NEWEST]} />);
+		expect(focus.mock.calls).toEqual([['album-grid']]);
+	});
+
+	test('a key pressed before a failure does not either', () => {
+		const {rerender} = render(<Album />);
+		rail().focus();
+		rerender(<Album error={new Error('HTTP 500')} />);
+		expect(focus.mock.calls).toEqual([['album-grid']]);
+	});
+
+	test('focus the user has taken from the view to the rail stays there', () => {
+		const {rerender} = render(<Album loaded={[OLDER]} />);
+		slideshow()!.focus();
+		rail().focus();
 		rerender(<Album loaded={[OLDER, NEWEST]} />);
 		expect(focus).not.toHaveBeenCalled();
 	});

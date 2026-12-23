@@ -4,7 +4,7 @@ import Button from '@enact/sandstone/Button';
 import ri from '@enact/ui/resolution';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import {createSpotlightContainer} from '../utils/spotlight';
-import {GRID_INSET_LEFT_PX} from '../utils/constants';
+import {GRID_INSET_LEFT_PX, NAVIGATION_RAIL_ID} from '../utils/constants';
 import {TimelineGrid, type TimelineGridHandle, type TimelineGridTimeline} from './TimelineGrid/TimelineGrid';
 import {QueryStateView} from './QueryStateView';
 import type {DayGroup} from '../domain/types';
@@ -50,28 +50,36 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 	const startSlideshow = useCallback(() => gridRef.current?.startSlideshow(), []);
 
 	const hasContent = timeline ? timeline.loadedMonths.size > 0 : !!groups?.length;
-	// Months load in any order: until the first one has answered the grid may hold no card yet, and
-	// focus would land on the date scrubber instead.
-	const firstMonth = timeline?.allBuckets[0]?.timeBucket;
-	const isFirstMonthPending = !!timeline && !!firstMonth && !timeline.loadedMonths.has(firstMonth) && !timeline.failedMonths.has(firstMonth);
-	const isGridReady = hasContent && !isFirstMonthPending;
+	// Months load in any order: until the first one has answered, with photos or with its Try again
+	// button, the grid may hold no card yet and focus would land on the date scrubber instead.
+	const firstMonth = timeline?.allBuckets[0]?.timeBucket ?? '';
+	const isGridReady = timeline ? timeline.loadedMonths.has(firstMonth) || timeline.failedMonths.has(firstMonth) : hasContent;
+	const hasFailed = !isLoading && isEmpty && !!error;
+	const hasNothingToShow = !isLoading && isEmpty && !error;
+
+	// Nothing has focus while the view loads, and Spotlight then sends the first key to the
+	// navigation rail: until focus has been in the view, finding it there is not the user's choice.
+	const hasHeldFocusRef = useRef(false);
+	const handleFocus = useCallback(() => {
+		hasHeldFocusRef.current = true;
+	}, []);
 
 	// When assets finish loading, move focus into the photo grid so the user can start
-	// navigating photos right away (its cards mount in the same commit as the data). The back
-	// button remains reachable via remote Back (above) and via D-pad up from the top row. Only once,
-	// since retrying a failed first month makes it pending again, and never from where the user has
-	// moved in the meantime.
+	// navigating photos right away (its cards mount in the same commit as the data), or to the Try
+	// again button that stands in for it. The back button remains reachable via remote Back (above)
+	// and via D-pad up from the top row. Only once, since retrying a failed first month makes it
+	// pending again, and never from where the user has moved in the meantime.
 	const hasEnteredGridRef = useRef(false);
 	useEffect(() => {
-		if (!isGridReady || hasEnteredGridRef.current) return;
-		hasEnteredGridRef.current = true;
-		if (!Spotlight.getCurrent()) Spotlight.focus(spotlightId);
-	}, [isGridReady, spotlightId]);
+		if (hasEnteredGridRef.current || !(isGridReady || hasFailed)) return;
+		hasEnteredGridRef.current = isGridReady;
+		const isInRail = !!document.activeElement?.closest(`#${NAVIGATION_RAIL_ID}`);
+		if (!Spotlight.getCurrent() || (isInRail && !hasHeldFocusRef.current)) Spotlight.focus(spotlightId);
+	}, [isGridReady, hasFailed, spotlightId]);
 
-	// Empty collections have no grid to land on: rest focus on the back button (failed ones have Try again).
+	// Empty collections have no grid to land on: rest focus on the back button.
 	const backSpotlightId = `${spotlightId}-back`;
 	const slideshowSpotlightId = `${spotlightId}-slideshow`;
-	const hasNothingToShow = !isLoading && isEmpty && !error;
 	useEffect(() => {
 		if (!hasNothingToShow) return;
 		const raf = requestAnimationFrame(() => Spotlight.focus(backSpotlightId));
@@ -79,7 +87,7 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 	}, [hasNothingToShow, backSpotlightId]);
 
 	return (
-		<Container className={css.view}>
+		<Container className={css.view} onFocus={handleFocus}>
 			{/* The two buttons name each other as neighbours: left to its geometry, Spotlight goes from the
 			    arrow down to the photos when the first row does not reach across the page. */}
 			<div className={css.header} style={{paddingLeft: ri.scale(GRID_INSET_LEFT_PX)}}>
