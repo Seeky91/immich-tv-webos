@@ -20,7 +20,7 @@ import {
 } from '../../utils/constants';
 import type {Timeline} from '../../hooks/useTimeline';
 import type {DayGroup, TimelineAsset, TimelineBucket} from '../../domain/types';
-import {anchoredScrollTop, bucketIndexAtOffset, buildGeometry, failedStretches, itemsInRange, noticeTop} from './timelineGeometry';
+import {anchoredScrollTop, bucketIndexAtOffset, buildGeometry, failedStretches, itemsInRange, noticeTop, type TimelineGeometry} from './timelineGeometry';
 import css from './TimelineGrid.module.less';
 
 interface TimelineGridProps {
@@ -158,21 +158,25 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 	// loads it is re-anchored in render, so the render window already follows the on-screen
 	// content: rendering the new layout with the stale offset would unmount the focused card and
 	// drop focus. Only events write it, never render, so no update can clobber another.
-	// `isResting`: the user waits for the month the grid opened on, jumped to or failed to load, and has
-	// not gone to a photo since.
-	const [scroll, setScroll] = useState({top: 0, geometry, isResting: true});
-	const {isResting} = scroll;
+	// `focusedDay`: the day of the last photo in focus. Null while the user waits for the month the grid
+	// opened on, jumped to or failed to load, and has not gone to a photo since.
+	const [scroll, setScroll] = useState<{top: number; geometry: TimelineGeometry; focusedDay: string | null}>({top: 0, geometry, focusedDay: null});
+	const {focusedDay} = scroll;
 	const scrollTop = useMemo(
-		() => (scroll.geometry === geometry ? scroll.top : anchoredScrollTop(scroll.geometry, geometry, scroll.top, viewportHeight, scroll.isResting)),
+		() => (scroll.geometry === geometry ? scroll.top : anchoredScrollTop(scroll.geometry, geometry, scroll.top, viewportHeight, scroll.focusedDay)),
 		[scroll, geometry, viewportHeight]
 	);
-	const setResting = useCallback((value: boolean) => {
+	const setFocusedDay = useCallback((day: string | null) => {
 		const node = scrollRef.current;
-		if (node) setScroll({top: node.scrollTop, geometry: committedGeometryRef.current, isResting: value});
+		if (node) setScroll({top: node.scrollTop, geometry: committedGeometryRef.current, focusedDay: day});
 	}, []);
-	const handlePhotoFocus = useCallback(() => {
-		if (isResting) setResting(false);
-	}, [isResting, setResting]);
+	const handlePhotoFocus = useCallback(
+		(event: React.FocusEvent<HTMLElement>) => {
+			const day = event.currentTarget.getAttribute('data-day');
+			if (day !== focusedDay) setFocusedDay(day);
+		},
+		[focusedDay, setFocusedDay]
+	);
 
 	// One viewport of overscan each way: the row the D-pad moves to is always mounted.
 	const windowTop = scrollTop - viewportHeight;
@@ -188,9 +192,9 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 		committedGeometryRef.current = geometry;
 		const node = scrollRef.current;
 		if (!node || previous === geometry) return;
-		const target = anchoredScrollTop(previous, geometry, node.scrollTop, node.clientHeight, isResting);
+		const target = anchoredScrollTop(previous, geometry, node.scrollTop, node.clientHeight, focusedDay);
 		if (Math.abs(target - node.scrollTop) > 0.5) node.scrollTop = target;
-	}, [geometry, isResting]);
+	}, [geometry, focusedDay]);
 
 	const monthsBetween = useCallback(
 		(top: number, bottom: number, extraEachWay = 0) => {
@@ -242,7 +246,7 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 			const node = scrollRef.current;
 			if (node) node.scrollTop = target;
 			// Render the destination in this key event rather than after the async scroll event.
-			setScroll({top: target, geometry: committedGeometryRef.current, isResting: true});
+			setScroll({top: target, geometry: committedGeometryRef.current, focusedDay: null});
 			screenFirstRef.current = true;
 			timeline.requestMonths(monthsBetween(target, target + viewportHeight), {retryFailed: true});
 		},
@@ -267,9 +271,9 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 			const index = bucketIndexAtOffset(bucketOffsets, bucketHeights, top);
 			const month = timeline?.allBuckets[index];
 			if (month) setRetried({index, timeBucket: month.timeBucket, offset: top - (bucketOffsets[index] ?? 0)});
-			setResting(true);
+			setFocusedDay(null);
 		},
-		[timeline, bucketOffsets, bucketHeights, setResting]
+		[timeline, bucketOffsets, bucketHeights, setFocusedDay]
 	);
 	const handleRetry = useCallback(
 		(top: number) => {
@@ -310,11 +314,11 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 				const place = layoutMap.get(day.group.timeBucket)?.assetLayouts[day.group.assets.findIndex(isPhoto)];
 				const cardTop = day.top + headerHeight + (place?.top ?? 0);
 				node.scrollTop = Math.max(0, cardTop - (node.clientHeight - (place?.height ?? 0)) / 2);
-				flushSync(() => setResting(false));
+				flushSync(() => setFocusedDay(day.key));
 			}
 			focusTimelineViewport(node, findCard());
 		},
-		[geometry, layoutMap, headerHeight, setResting]
+		[geometry, layoutMap, headerHeight, setFocusedDay]
 	);
 	useImperativeHandle(ref, () => ({focusPhoto}), [focusPhoto]);
 
@@ -338,7 +342,7 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 								const layout = layoutMap.get(day.group.timeBucket);
 								const {firstCard, endCard} = cardRange(layout, day.top + headerHeight, windowTop, windowBottom, day.group.count);
 								return (
-									<div key={day.key} className={css.dateGroup} onFocus={handlePhotoFocus} style={{transform: `translate3d(0, ${day.top}px, 0)`, ...insetStyle}}>
+									<div key={day.key} data-day={day.key} className={css.dateGroup} onFocus={handlePhotoFocus} style={{transform: `translate3d(0, ${day.top}px, 0)`, ...insetStyle}}>
 										<DayGroupContent
 											group={day.group}
 											layout={layout}

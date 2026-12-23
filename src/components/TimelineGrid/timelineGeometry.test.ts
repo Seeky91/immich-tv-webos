@@ -100,7 +100,21 @@ describe('anchoredScrollTop', () => {
 	test('once a photo has had the focus, keeps it in place when the first month loads above it', () => {
 		const before = months({'2026-06-01': june}, 300);
 		const after = months({'2026-07-01': july, '2026-06-01': june}, 300);
-		expect(anchoredScrollTop(before, after, 0, 1080, false)).toBe(200);
+		expect(anchoredScrollTop(before, after, 0, 1080, 'day:2026-06-20')).toBe(200);
+	});
+
+	test('keeps the photo in focus in place, rather than the first one in view, when a month between them loads', () => {
+		const before = months({'2026-07-01': july, '2026-05-01': may}, 300);
+		const after = months({'2026-07-01': july, '2026-06-01': june, '2026-05-01': may}, 300);
+		// July is 500 high, June estimated at 300 is really 1000: May moves down by 700.
+		expect(anchoredScrollTop(before, after, 0, 1080, 'day:2026-07-02')).toBe(0);
+		expect(anchoredScrollTop(before, after, 0, 1080, 'day:2026-05-05')).toBe(700);
+	});
+
+	test('goes by the first photo in view once the one in focus has left the screen', () => {
+		const before = months({'2026-06-01': june, '2026-05-01': may});
+		const after = months({'2026-07-01': july, '2026-06-01': june, '2026-05-01': may});
+		expect(anchoredScrollTop(before, after, 2100, 400, 'day:2026-06-20')).toBe(1600);
 	});
 
 	test('a jump lands on its month although browsers cut the scroll position to a whole pixel', () => {

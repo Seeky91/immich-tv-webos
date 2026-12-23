@@ -247,6 +247,24 @@ describe('TimelineGrid month skeleton', () => {
 		});
 	});
 
+	test('a month that loads between the first photos and the one in focus leaves that one in place, with the focus', () => {
+		const loaded = new Map([['2026-07-01', [dayGroup('2026-07-20', ['j1'])]], ['2026-05-01', [dayGroup('2026-05-20', ['m1']), dayGroup('2026-05-10', ['m2'])]]]);
+		// June is estimated at 300 px, so May is on the first screen too, and turns out three screens high.
+		const layout = (months: Map<string, DayGroup[]>, june: number) => ({...layoutFor(months, 300), bucketHeights: [300, june, 600, 10000], bucketOffsets: [0, 300, 300 + june, 900 + june]});
+		mockLayout = layout(loaded, 300);
+		const {container, rerender} = render(<TimelineGrid contentWidth={1920} timeline={makeTimeline(loaded)} />);
+		const node = scroller(container);
+		// From one day to another: the last one counts.
+		for (const id of ['j1', 'm1', 'm2']) act(() => screen.getByText(id).focus());
+		const card = screen.getByText('m2');
+
+		const all = new Map([...loaded, ['2026-06-01', Array.from({length: 10}, (_, i): DayGroup => dayGroup(`2026-06-${20 - i}`, [`june${i}`]))]]);
+		mockLayout = layout(all, 3000);
+		rerender(<TimelineGrid contentWidth={1920} timeline={makeTimeline(all)} />);
+		expect(node.scrollTop).toBe(2700);
+		expect(document.activeElement).toBe(card);
+	});
+
 	test('a jump opens on its month again, even after browsing photos', () => {
 		const may = new Map([['2026-05-01', [dayGroup('2026-05-20', ['m1'])]]]);
 		const layout = (loaded: Map<string, DayGroup[]>) => ({...layoutFor(loaded, 900), bucketHeights: [10000, loaded.has('2026-06-01') ? 900 : 500, 900, 10000], bucketOffsets: [0, 10000, loaded.has('2026-06-01') ? 10900 : 10500, 11800]});

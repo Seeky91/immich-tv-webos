@@ -373,6 +373,26 @@ export const journeys = {
 		await tv.expect('no photo', async () => (await tv.photos()).length === 0);
 	},
 
+	async 'recent months that come in late'(tv, server) {
+		const [zoe] = people;
+		await openPhotos(tv, server);
+		await openView(tv, 'Search');
+		await tv.goTo(zoe.name);
+		// November, last to come in, takes its place between December and the photo in focus.
+		server.delays.set('timeBucket=2025-12-01', 1000);
+		server.delays.set('timeBucket=2025-11-01', 1600);
+		await tv.press('ok');
+		await tv.expect('photos of the months before', async () => (await tv.photos()).length > 0);
+		await tv.press('down');
+		const {photo} = await tv.focus();
+		if (photo === null || ['Dec 2025', 'Nov 2025'].includes(monthOf(photo))) throw new Error(`the focus is on photo ${photo}: the journey proves nothing`);
+		await tv.wait(2000);
+		await tv.expectFocusOnPhoto(photo);
+		// Those months are there, above.
+		await tv.press('up', 8);
+		await tv.expect('the focus on the newest photos', async () => monthOf((await tv.settle()).photo) === 'Dec 2025');
+	},
+
 	async 'switch accounts'(tv, server) {
 		await openPhotos(tv, server, remember(keyAccount(server, alice), passwordAccount(server, bob)));
 		await tv.choose('Account');

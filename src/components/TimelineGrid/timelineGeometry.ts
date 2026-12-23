@@ -125,28 +125,32 @@ export function noticeTop(stretch: FailedStretch, noticeHeight: number, screenTo
 /**
  * Scroll position in `next` that keeps on-screen content where it was in `previous`.
  *
- * The top-most day in view that exists unchanged in both geometries is pinned: loaded days
- * never change height, so everything inside it stays pixel-identical whatever loaded around
- * it. With no surviving day in view (only an unloaded month's space, e.g. right after a
- * scrubber jump), the position stays at the same fraction of the month at the top.
+ * A day in view that exists unchanged in both geometries is pinned: loaded days never change
+ * height, so everything inside it stays pixel-identical whatever loaded around it. The day of
+ * the photo in focus, or else the top-most one: with a month missing between the two, pinning
+ * the latter would push the focus out of the screen. With no surviving day in view (only an
+ * unloaded month's space, e.g. right after a scrubber jump), the position stays at the same
+ * fraction of the month at the top.
  *
- * `isResting`: the user waits for the month at the top rather than being on a photo.
+ * `focusedDay`: the key of the day of the last photo in focus, null while the user waits for the
+ * month at the top rather than being on a photo.
  */
-export function anchoredScrollTop(previous: TimelineGeometry, next: TimelineGeometry, scrollTop: number, viewportHeight: number, isResting = true): number {
+export function anchoredScrollTop(previous: TimelineGeometry, next: TimelineGeometry, scrollTop: number, viewportHeight: number, focusedDay: string | null = null): number {
 	const [start, end] = itemsInRange(previous.days, scrollTop, scrollTop + viewportHeight);
 	// Resting on the start of a month that had not loaded (app launch, scrubber jump): that start is
 	// what the user is waiting for, even if a later month was already in view below it. Browsers cut
 	// scrollTop to a whole pixel, which can leave it just above that start: hence the pixel added.
 	const topBucket = bucketIndexAtOffset(previous.bucketOffsets, previous.bucketHeights, scrollTop + 1);
 	const monthTop = previous.bucketOffsets[topBucket];
-	if (isResting && monthTop !== undefined && Math.abs(scrollTop - monthTop) < 1 && previous.bucketOffsets.length === next.bucketOffsets.length) {
+	if (focusedDay === null && monthTop !== undefined && Math.abs(scrollTop - monthTop) < 1 && previous.bucketOffsets.length === next.bucketOffsets.length) {
 		const firstDay = previous.days[start];
 		if (!firstDay || firstDay.top >= monthTop + (previous.bucketHeights[topBucket] ?? 0)) return next.bucketOffsets[topBucket] ?? scrollTop;
 	}
 	if (start < end) {
 		const nextByKey = new Map(next.days.map((day) => [day.key, day]));
-		for (let index = start; index < end; index++) {
-			const before = previous.days[index]!;
+		const inView = previous.days.slice(start, end);
+		const focused = inView.filter((day) => day.key === focusedDay);
+		for (const before of [...focused, ...inView]) {
 			const after = nextByKey.get(before.key);
 			if (after && after.height === before.height) return scrollTop + after.top - before.top;
 		}
