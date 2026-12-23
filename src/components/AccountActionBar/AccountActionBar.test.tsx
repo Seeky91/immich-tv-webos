@@ -13,11 +13,13 @@ jest.mock('@enact/sandstone/Button', () => ({
 }));
 
 const noop = () => {};
+const idle = {focusedLabel: 'me@example.com', isConfirming: false, onAskRemove: noop, onCancelRemove: noop};
 
 describe('AccountActionBar', () => {
 	test('hides when focusedAccountId is null', () => {
 		render(
 			<AccountActionBar
+				{...idle}
 				focusedAccountId={null}
 				activeAccountId="a"
 				defaultAccountId={null}
@@ -32,6 +34,7 @@ describe('AccountActionBar', () => {
 	test('on the active card: Switch is not shown, Sign out is present', () => {
 		render(
 			<AccountActionBar
+				{...idle}
 				focusedAccountId="a"
 				activeAccountId="a"
 				defaultAccountId={null}
@@ -46,26 +49,29 @@ describe('AccountActionBar', () => {
 
 	test('on a non-active card: Switch and Remove are present and wired', () => {
 		const onSwitch = jest.fn();
-		const onRemove = jest.fn();
+		const onAskRemove = jest.fn();
 		render(
 			<AccountActionBar
+				{...idle}
+				onAskRemove={onAskRemove}
 				focusedAccountId="b"
 				activeAccountId="a"
 				defaultAccountId={null}
 				onSwitch={onSwitch}
 				onSetDefault={noop}
-				onRemove={onRemove}
+				onRemove={noop}
 			/>,
 		);
 		fireEvent.click(screen.getByRole('button', {name: /Switch/i}));
 		expect(onSwitch).toHaveBeenCalledWith('b');
 		fireEvent.click(screen.getByRole('button', {name: /Remove/i}));
-		expect(onRemove).toHaveBeenCalledWith('b');
+		expect(onAskRemove).toHaveBeenCalledTimes(1);
 	});
 
 	test('Set as default is disabled when focused card is already default', () => {
 		render(
 			<AccountActionBar
+				{...idle}
 				focusedAccountId="a"
 				activeAccountId="a"
 				defaultAccountId="a"

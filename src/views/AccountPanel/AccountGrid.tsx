@@ -1,11 +1,14 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import {flushSync} from 'react-dom';
 import Button from '@enact/sandstone/Button';
 import Icon from '@enact/sandstone/Icon';
 import Spotlight from '@enact/spotlight';
 import {AccountCard} from '../../components/AccountCard/AccountCard';
-import {AccountActionBar} from '../../components/AccountActionBar/AccountActionBar';
+import {AccountActionBar, CANCEL_REMOVE_SPOTLIGHT_ID, REMOVE_SPOTLIGHT_ID} from '../../components/AccountActionBar/AccountActionBar';
 import {ErrorMessage} from '../../components/ErrorMessage';
-import {SpottableDiv, createSpotlightContainer} from '../../utils/spotlight';
+import {useWebOSKeys} from '../../hooks/useWebOSKeys';
+import {SpottableDiv, createSpotlightContainer, forceFocus} from '../../utils/spotlight';
+import {deriveLabel} from '../../utils/accountVisual';
 import type {Account} from '../../utils/accountsStore';
 import css from './AccountGrid.module.less';
 
@@ -40,6 +43,8 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 	onAdd,
 }) => {
 	const [focusedId, setFocusedId] = useState<string | null>(activeAccountId);
+	const [isConfirmingRemoval, setIsConfirmingRemoval] = useState(false);
+	const focusedAccount = accounts.find(a => a.id === focusedId);
 
 	const sorted = useMemo(
 		() => [...accounts].sort((a, b) => b.addedAt - a.addedAt),
@@ -68,11 +73,45 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 	);
 
 	const focusHandlers = useMemo(
-		() => Object.fromEntries(sorted.map(a => [a.id, (): void => setFocusedId(a.id)])),
+		() =>
+			Object.fromEntries(
+				sorted.map(a => [
+					a.id,
+					(): void => {
+						setFocusedId(a.id);
+						setIsConfirmingRemoval(false);
+					},
+				]),
+			),
 		[sorted],
 	);
 
-	const handleAddFocus = useCallback(() => setFocusedId(null), []);
+	const handleAddFocus = useCallback(() => {
+		setFocusedId(null);
+		setIsConfirmingRemoval(false);
+	}, []);
+
+	// The bar swaps its buttons under the focus: render first, then place it.
+	const askRemove = useCallback(() => {
+		flushSync(() => setIsConfirmingRemoval(true));
+		forceFocus(CANCEL_REMOVE_SPOTLIGHT_ID);
+	}, []);
+	const cancelRemove = useCallback(() => {
+		flushSync(() => setIsConfirmingRemoval(false));
+		forceFocus(REMOVE_SPOTLIGHT_ID);
+	}, []);
+	const handleRemove = useCallback(
+		(id: string) => {
+			flushSync(() => {
+				setIsConfirmingRemoval(false);
+				onRemove(id);
+			});
+			forceFocus(GRID_SPOTLIGHT_ID);
+		},
+		[onRemove],
+	);
+
+	useWebOSKeys({onBack: isConfirmingRemoval ? cancelRemove : undefined});
 
 	useEffect(() => {
 		// Spotlight may target cards before they mount; defer until after layout.
@@ -115,12 +154,16 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 				</SpottableDiv>
 			</div>
 			<AccountActionBar
-				focusedAccountId={focusedId}
+				focusedAccountId={focusedAccount?.id ?? null}
+				focusedLabel={focusedAccount ? deriveLabel(focusedAccount) : ''}
 				activeAccountId={activeAccountId}
 				defaultAccountId={defaultAccountId}
+				isConfirming={isConfirmingRemoval}
 				onSwitch={onSwitch}
 				onSetDefault={onSetDefault}
-				onRemove={onRemove}
+				onAskRemove={askRemove}
+				onCancelRemove={cancelRemove}
+				onRemove={handleRemove}
 			/>
 		</GridContainer>
 	);

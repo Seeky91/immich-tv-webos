@@ -358,4 +358,65 @@ describe('AccountPanel', () => {
 		fireEvent.click(card);
 		expect(onSwitch).toHaveBeenCalledWith('a');
 	});
+
+	describe('removing an account', () => {
+		const other: Account = {id: 'b', baseUrl: 'http://y', method: AuthMethod.USER_CREDENTIALS, email: 'you@example.com', addedAt: 2};
+		const renderPanel = () => {
+			const onRemove = jest.fn();
+			const onCloseOverlay = jest.fn();
+			render(
+				<AccountPanel
+					mode="overlay"
+					accounts={[acc, other]}
+					activeAccountId="a"
+					defaultAccountId={null}
+					{...noopHandlers}
+					onRemove={onRemove}
+					onCloseOverlay={onCloseOverlay}
+				/>,
+			);
+			return {onRemove, onCloseOverlay};
+		};
+		const button = (name: string) => screen.getByRole('button', {name});
+		const focusCard = (email: string) => fireEvent.focus(screen.getByText(email).closest('[role="button"]')!);
+
+		test('asks first, with the focus on Cancel', () => {
+			const focus = jest.spyOn(Spotlight, 'focus');
+			const {onRemove} = renderPanel();
+			fireEvent.click(button('Sign out'));
+			expect(onRemove).not.toHaveBeenCalled();
+			expect(screen.getByText('Sign out of me@example.com?')).toBeTruthy();
+			expect(focus).toHaveBeenLastCalledWith('account-remove-cancel');
+
+			fireEvent.click(button('Cancel'));
+			expect(onRemove).not.toHaveBeenCalled();
+			expect(focus).toHaveBeenLastCalledWith('account-remove');
+
+			fireEvent.click(button('Sign out'));
+			fireEvent.click(button('Sign out'));
+			expect(onRemove.mock.calls).toEqual([['a']]);
+		});
+
+		test('Back answers no and leaves the panel open', () => {
+			const {onRemove, onCloseOverlay} = renderPanel();
+			fireEvent.click(button('Sign out'));
+			fireEvent.keyDown(window, {keyCode: 461});
+			expect(screen.queryByRole('button', {name: 'Cancel'})).toBeNull();
+			expect(onRemove).not.toHaveBeenCalled();
+			expect(onCloseOverlay).not.toHaveBeenCalled();
+			fireEvent.keyDown(window, {keyCode: 461});
+			expect(onCloseOverlay).toHaveBeenCalledTimes(1);
+		});
+
+		test('moving to a card drops the question', () => {
+			const {onRemove} = renderPanel();
+			fireEvent.click(button('Sign out'));
+			focusCard('you@example.com');
+			expect(screen.queryByRole('button', {name: 'Cancel'})).toBeNull();
+			fireEvent.click(button('Remove'));
+			expect(screen.getByText('Remove you@example.com?')).toBeTruthy();
+			fireEvent.click(button('Remove'));
+			expect(onRemove.mock.calls).toEqual([['b']]);
+		});
+	});
 });
