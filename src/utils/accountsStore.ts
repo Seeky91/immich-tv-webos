@@ -9,6 +9,9 @@ export interface Account {
 	email?: string;
 	accessToken?: string;
 	apiKey?: string;
+	// Whose account it is on its server, known once the account has opened (since 1.7.3): a key alone
+	// doesn't tell. Older versions ignore it.
+	userId?: string;
 	addedAt: number;
 }
 
@@ -109,36 +112,44 @@ const isSameServer = (a: Account, b: Account): boolean => {
 	return serverA === serverB;
 };
 
-// Same server and same email. Immich lowercases emails itself. An API key doesn't tell whose it is.
+// Immich lowercases emails itself.
+const isSameEmail = (a?: string, b?: string): boolean => !!a && a.trim().toLowerCase() === b?.trim().toLowerCase();
+
+// Same server and same email, or same API key.
 export const isSameLogin = (a: Account, b: Account): boolean => {
 	if (a.method !== b.method || !isSameServer(a, b)) return false;
-	if (a.method === AuthMethod.API_KEY) return a.apiKey === b.apiKey;
-	return !!a.email && a.email.trim().toLowerCase() === b.email?.trim().toLowerCase();
+	return a.method === AuthMethod.API_KEY ? a.apiKey === b.apiKey : isSameEmail(a.email, b.email);
 };
 
 /**
  * Stores the account that just signed in; the one to open is the store's last active account.
  * An account already listed is renewed under its own id: a second entry would leave the default, and so
  * every launch, on the dead session. Versions before 1.7.3 did add one, so all the copies are renewed.
- * `renewedId` is the account the user was asked to sign in to again, if any: it takes whatever its server
- * accepted, be it a new key, unless the email shows it is somebody else's.
+ * `renewedId` is the account the user was asked to sign in to again, if any. It takes another kind of
+ * sign-in, or a new key, only when its server says it is the same person (`email`: the one it gave for
+ * the key): otherwise, or in doubt, that is one more account.
  */
-export function storeSignIn(store: AccountsStore, account: Account, renewedId: string | null = null): AccountsStore {
+export function storeSignIn(store: AccountsStore, account: Account, renewedId: string | null = null, email = account.email): AccountsStore {
 	let openedId: string | null = null;
 	const accounts = store.accounts.map((stored) => {
 		const isLogin = isSameLogin(stored, account);
-		const isRenewed = stored.id === renewedId && isSameServer(stored, account) && !(stored.email && account.email);
+		const isSamePerson = (!!stored.userId && stored.userId === account.userId) || isSameEmail(stored.email, email);
+		const isRenewed = stored.id === renewedId && isSameServer(stored, account) && isSamePerson;
 		if (!isLogin && !isRenewed) return stored;
 		if (!openedId || stored.id === renewedId) openedId = stored.id;
 		return isLogin
-			? {...stored, accessToken: account.accessToken}
-			: {...account, id: stored.id, baseUrl: stored.baseUrl, addedAt: stored.addedAt};
+			? {...stored, accessToken: account.accessToken, userId: account.userId ?? stored.userId}
+			: {...account, id: stored.id, baseUrl: stored.baseUrl, email: account.email ?? stored.email, addedAt: stored.addedAt};
 	});
 	return {
 		...store,
 		accounts: openedId ? accounts : [...accounts, account],
 		lastActiveAccountId: openedId ?? account.id,
 	};
+}
+
+export function setUserInStore(store: AccountsStore, id: string, userId: string): AccountsStore {
+	return {...store, accounts: store.accounts.map(a => (a.id === id ? {...a, userId} : a))};
 }
 
 export function removeAccountFromStore(store: AccountsStore, id: string): AccountsStore {

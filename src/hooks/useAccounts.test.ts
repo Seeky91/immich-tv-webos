@@ -1,6 +1,6 @@
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {APIError} from '../api/client';
-import {AuthMethod, type AuthFormPayload, type AuthSubmitResult} from '../api/types';
+import {AuthMethod, type AuthFormPayload, type AuthSubmitResult, type AuthenticatedUser} from '../api/types';
 import type {Account} from '../utils/accountsStore';
 import {useAccounts} from './useAccounts';
 
@@ -8,7 +8,7 @@ jest.mock('../api/ImmichRepository', () => {
 	const actual = jest.requireActual('../api/ImmichRepository');
 	return {
 		...actual,
-		validateAuth: jest.fn(async () => true),
+		validateAuth: jest.fn(async () => ({})),
 	};
 });
 
@@ -19,7 +19,7 @@ const mockValidate = validateAuth as jest.MockedFunction<typeof validateAuth>;
 beforeEach(() => {
 	localStorage.clear();
 	mockValidate.mockReset();
-	mockValidate.mockResolvedValue(true);
+	mockValidate.mockResolvedValue({});
 });
 
 const seed = (
@@ -53,7 +53,7 @@ describe('useAccounts initial state', () => {
 	});
 
 	test('keeps activeAccountId set but repository null on 401', async () => {
-		mockValidate.mockResolvedValue(false);
+		mockValidate.mockResolvedValue(null);
 		const acc: Account = {id: 'a', baseUrl: 'http://a', method: AuthMethod.API_KEY, apiKey: 'k', addedAt: 1};
 		seed([acc]);
 		const {result} = renderHook(() => useAccounts());
@@ -110,7 +110,7 @@ describe('switchTo', () => {
 		seed([a, b], {lastActiveAccountId: 'a'});
 		const {result} = renderHook(() => useAccounts());
 		await waitFor(() => expect(result.current.activeAccountId).toBe('a'));
-		mockValidate.mockResolvedValueOnce(false);
+		mockValidate.mockResolvedValueOnce(null);
 		act(() => result.current.switchTo('b'));
 		await waitFor(() => expect(result.current.isValidating).toBe(false));
 		expect(result.current.activeAccountId).toBe('b');
@@ -122,9 +122,9 @@ describe('answers arriving out of order', () => {
 	const [a, b, c] = ['a', 'b', 'c'].map((id, i): Account => ({id, baseUrl: `http://${id}`, method: AuthMethod.API_KEY, apiKey: `k${id}`, addedAt: i})) as [Account, Account, Account];
 	const signIn = {method: AuthMethod.API_KEY as const, baseUrl: 'http://new', apiKey: 'knew'};
 	const pendingValidation = () => {
-		let settle: {resolve: (ok: boolean) => void; reject: (error: Error) => void} = {resolve: () => {}, reject: () => {}};
+		let settle: {resolve: (user: AuthenticatedUser | null) => void; reject: (error: Error) => void} = {resolve: () => {}, reject: () => {}};
 		mockValidate.mockImplementationOnce(() => new Promise((resolve, reject) => { settle = {resolve, reject}; }));
-		return {resolve: (ok: boolean) => settle.resolve(ok), reject: (error: Error) => settle.reject(error)};
+		return {resolve: (user: AuthenticatedUser | null) => settle.resolve(user), reject: (error: Error) => settle.reject(error)};
 	};
 	const pendingSignIn = () => {
 		let answer: () => void = () => {};
@@ -159,7 +159,7 @@ describe('answers arriving out of order', () => {
 		await act(async () => { await result.current.addPairedAccount({baseUrl: 'http://c', email: 'c@e.fr', accessToken: 't'}); });
 		const added = result.current.accounts[2]?.id;
 		expect(result.current.activeAccountId).toBe(added);
-		await act(async () => slow.resolve(false));
+		await act(async () => slow.resolve(null));
 		expect(result.current.activeAccountId).toBe(added);
 		expect(result.current.repository).not.toBeNull();
 		expect(result.current.validationError).toBe('');
@@ -170,7 +170,7 @@ describe('answers arriving out of order', () => {
 		const slow = pendingValidation();
 		act(() => result.current.switchTo('b'));
 		await act(async () => result.current.switchTo('c'));
-		await act(async () => slow.resolve(true));
+		await act(async () => slow.resolve({}));
 		expect(result.current.activeAccountId).toBe('c');
 		expect(result.current.isValidating).toBe(false);
 	});
@@ -180,7 +180,7 @@ describe('answers arriving out of order', () => {
 		const slow = pendingValidation();
 		act(() => result.current.switchTo('b'));
 		act(() => result.current.removeAccount('b'));
-		await act(async () => slow.resolve(true));
+		await act(async () => slow.resolve({}));
 		expect(result.current.activeAccountId).toBe('a');
 		expect(result.current.isValidating).toBe(false);
 		expect(JSON.parse(localStorage.getItem('immich_accounts')!).lastActiveAccountId).toBe('a');
@@ -191,9 +191,9 @@ describe('answers arriving out of order', () => {
 		const [first, second] = [pendingValidation(), pendingValidation()];
 		act(() => result.current.switchTo('b'));
 		act(() => result.current.switchTo('c'));
-		await act(async () => first.resolve(true));
+		await act(async () => first.resolve({}));
 		expect(result.current).toMatchObject({activeAccountId: 'a', isValidating: true, isSwitching: true});
-		await act(async () => second.resolve(true));
+		await act(async () => second.resolve({}));
 		expect(result.current).toMatchObject({activeAccountId: 'c', isValidating: false, isSwitching: false});
 	});
 
@@ -207,7 +207,7 @@ describe('answers arriving out of order', () => {
 		expect(result.current.activeAccountId).toBe('b');
 		const {repository} = result.current;
 		expect(repository).not.toBeNull();
-		await act(async () => slow.resolve(true));
+		await act(async () => slow.resolve({}));
 		expect(result.current.repository).toBe(repository);
 	});
 
@@ -248,7 +248,7 @@ describe('answers arriving out of order', () => {
 
 describe('a stored account the server no longer accepts', () => {
 	test('explains why the account list is back', async () => {
-		mockValidate.mockResolvedValue(false);
+		mockValidate.mockResolvedValue(null);
 		seed([{id: 'a', baseUrl: 'http://a', method: AuthMethod.USER_CREDENTIALS, email: 'a@b.c', accessToken: 'old', addedAt: 1}]);
 		const {result} = renderHook(() => useAccounts());
 		await waitFor(() => expect(result.current.validationError).toMatch(/session has ended/));
@@ -261,7 +261,7 @@ describe('adding an account without an active one', () => {
 		seed([{id: 'a', baseUrl: 'http://a', method: AuthMethod.API_KEY, apiKey: 'k', addedAt: 1}]);
 		const {result} = renderHook(() => useAccounts());
 		await waitFor(() => expect(result.current.isValidating).toBe(false));
-		let release: (ok: boolean) => void = () => {};
+		let release: (user: null) => void = () => {};
 		mockValidate.mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
 		let submission: Promise<unknown> = Promise.resolve();
 		act(() => {
@@ -269,7 +269,7 @@ describe('adding an account without an active one', () => {
 		});
 		expect(result.current.isValidating).toBe(false);
 		await act(async () => {
-			release(false);
+			release(null);
 			await submission;
 		});
 		expect(await submission).toMatchObject({success: false});
@@ -296,7 +296,7 @@ describe('addPairedAccount', () => {
 	});
 
 	test('rejected token: no account stored, error returned', async () => {
-		mockValidate.mockResolvedValue(false);
+		mockValidate.mockResolvedValue(null);
 		const {result} = renderHook(() => useAccounts());
 		let login;
 		await act(async () => {
@@ -322,7 +322,7 @@ describe('addPairedAccount', () => {
 describe('a request refused during the visit', () => {
 	const a: Account = {id: 'a', baseUrl: 'http://a', method: AuthMethod.USER_CREDENTIALS, email: 'q@e.fr', accessToken: 't', addedAt: 1};
 	const b: Account = {id: 'b', baseUrl: 'http://b', method: AuthMethod.API_KEY, apiKey: 'kb', addedAt: 2};
-	const openAndGetRefused = async (check: () => Promise<boolean>) => {
+	const openAndGetRefused = async (check: () => Promise<AuthenticatedUser | null>) => {
 		seed([a, b]);
 		const {result} = renderHook(() => useAccounts());
 		await waitFor(() => expect(result.current.repository).not.toBeNull());
@@ -333,7 +333,7 @@ describe('a request refused during the visit', () => {
 	};
 
 	test('closes the session when the server confirms it has ended', async () => {
-		const result = await openAndGetRefused(async () => false);
+		const result = await openAndGetRefused(async () => null);
 		expect(result.current.repository).toBeNull();
 		expect(result.current.activeAccountId).toBe('a');
 		expect(result.current.refusedAccountId).toBe('a');
@@ -341,7 +341,7 @@ describe('a request refused during the visit', () => {
 	});
 
 	test('leaves the session open when only that request was refused, or when the server cannot tell', async () => {
-		const accepted = await openAndGetRefused(async () => true);
+		const accepted = await openAndGetRefused(async () => ({}));
 		expect(accepted.current.repository).not.toBeNull();
 		const unreachable = await openAndGetRefused(async () => { throw new Error('offline'); });
 		expect(unreachable.current.repository).not.toBeNull();
@@ -350,7 +350,7 @@ describe('a request refused during the visit', () => {
 
 	test('is ignored once another account is being opened', async () => {
 		let confirmEnd: () => void = () => {};
-		const result = await openAndGetRefused(() => new Promise((resolve) => { confirmEnd = () => resolve(false); }));
+		const result = await openAndGetRefused(() => new Promise((resolve) => { confirmEnd = () => resolve(null); }));
 		await act(async () => result.current.switchTo('b'));
 		await act(async () => confirmEnd());
 		expect(result.current.activeAccountId).toBe('b');
@@ -362,7 +362,7 @@ describe('signing in again', () => {
 	const expired: Account = {id: 'old', baseUrl: 'http://immich.local', method: AuthMethod.USER_CREDENTIALS, email: 'q@e.fr', accessToken: 'dead', addedAt: 1};
 	const paired = {baseUrl: 'http://immich.local/', email: 'Q@e.fr', accessToken: 'fresh'};
 	const signInAgain = async (accounts: Account[], defaultAccountId?: string) => {
-		mockValidate.mockResolvedValueOnce(false);
+		mockValidate.mockResolvedValueOnce(null);
 		seed(accounts, {defaultAccountId});
 		const {result} = renderHook(() => useAccounts());
 		await waitFor(() => expect(result.current.isValidating).toBe(false));
@@ -388,22 +388,69 @@ describe('signing in again', () => {
 		expect(result.current.activeAccountId).toBe('old');
 	});
 
-	test('a key entered for a refused account takes the place of the dead one', async () => {
-		mockValidate.mockResolvedValueOnce(false);
-		seed([{id: 'key', baseUrl: 'http://immich.local', method: AuthMethod.API_KEY, apiKey: 'dead', addedAt: 1}], {defaultAccountId: 'key'});
-		global.fetch = jest.fn(async () => ({ok: true, status: 200, text: async () => '{}'})) as unknown as typeof fetch;
-		const {result} = renderHook(() => useAccounts());
-		await waitFor(() => expect(result.current.isValidating).toBe(false));
-		await act(async () => { await result.current.addAccount({method: AuthMethod.API_KEY, baseUrl: 'http://immich.local', apiKey: 'new'}, 'key'); });
-		expect(result.current.accounts.map(x => [x.id, x.apiKey])).toEqual([['key', 'new']]);
-		expect(result.current.repository).not.toBeNull();
+	describe('with a key', () => {
+		const SERVER = 'http://immich.local';
+		const key = (id: string, apiKey: string, userId?: string): Account => ({id, baseUrl: SERVER, method: AuthMethod.API_KEY, apiKey, userId, addedAt: 1});
+		const mum = {id: 'mum-id', email: 'Mum@x'};
+		const enterKeyFor = async (account: Account, owner: AuthenticatedUser) => {
+			mockValidate.mockResolvedValueOnce(null);
+			seed([account], {defaultAccountId: account.id});
+			global.fetch = jest.fn(async () => ({ok: true, status: 200, text: async () => JSON.stringify(owner)})) as unknown as typeof fetch;
+			const {result} = renderHook(() => useAccounts());
+			await waitFor(() => expect(result.current.isValidating).toBe(false));
+			await act(async () => { await result.current.addAccount({method: AuthMethod.API_KEY, baseUrl: SERVER, apiKey: 'new'}, account.id); });
+			expect(result.current.repository).not.toBeNull();
+			expect(result.current.defaultAccountId).toBe(account.id);
+			return result.current;
+		};
+
+		test.each([
+			['key of the same user', key('card', 'dead', 'mum-id'), {apiKey: 'new', userId: 'mum-id'}],
+			['password account of the same user, not opened since 1.7.3', {...expired, id: 'card', email: 'mum@x'}, {email: 'mum@x', apiKey: 'new', userId: 'mum-id'}],
+		])('%s: takes the place of the dead sign-in', async (_, account, expected) => {
+			const {accounts, activeAccountId} = await enterKeyFor(account, mum);
+			expect(accounts).toHaveLength(1);
+			expect(accounts[0]).toMatchObject({id: 'card', method: AuthMethod.API_KEY, ...expected});
+			expect(activeAccountId).toBe('card');
+		});
+
+		test.each([
+			['key of somebody else', key('card', 'dead', 'dad-id'), mum],
+			['password account of somebody else', {...expired, id: 'card', email: 'dad@x'}, mum],
+			['key whose user was never known', key('card', 'dead'), mum],
+			['user the server does not tell', key('card', 'dead', 'mum-id'), {}],
+		])('%s: one more account, the card is left as it was', async (_, account, owner) => {
+			const {accounts, activeAccountId} = await enterKeyFor(account, owner);
+			expect(accounts).toHaveLength(2);
+			expect(JSON.stringify(accounts[0])).toBe(JSON.stringify(account));
+			expect(accounts[1]).toMatchObject({apiKey: 'new'});
+			expect(activeAccountId).toBe(accounts[1]!.id);
+		});
+
+		test('the user of an account is learnt when it opens, once, and not at the cost of opening it', async () => {
+			mockValidate.mockResolvedValue(mum);
+			seed([key('card', 'k')]);
+			const open = async () => {
+				const {result, unmount} = renderHook(() => useAccounts());
+				await waitFor(() => expect(result.current.repository).not.toBeNull());
+				unmount();
+				return JSON.parse(localStorage.getItem('immich_accounts')!).accounts;
+			};
+			const write = jest.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('QuotaExceededError'); });
+			jest.spyOn(console, 'error').mockImplementationOnce(() => {});
+			expect(await open()).toEqual([key('card', 'k')]);
+			expect(await open()).toEqual([key('card', 'k', 'mum-id')]);
+			await open();
+			expect(write).toHaveBeenCalledTimes(2);
+			write.mockRestore();
+		});
 	});
 });
 
 describe('copies of an account left by versions before 1.7.3', () => {
 	const copy = (id: string, accessToken: string, email = 'q@e.fr'): Account => ({id, baseUrl: 'http://immich.local', method: AuthMethod.USER_CREDENTIALS, email, accessToken, addedAt: 1});
 	const launch = async (accounts: Account[]) => {
-		mockValidate.mockImplementation(async (client) => JSON.stringify(client).indexOf('live') >= 0);
+		mockValidate.mockImplementation(async (client) => (JSON.stringify(client).indexOf('live') >= 0 ? {} : null));
 		seed(accounts, {defaultAccountId: 'default'});
 		const {result} = renderHook(() => useAccounts());
 		await waitFor(() => expect(result.current.isValidating).toBe(false));

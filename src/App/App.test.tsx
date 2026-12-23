@@ -1,6 +1,7 @@
 import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {platformBack} from '@enact/webos/application';
+import {AuthMethod} from '../api/types';
 import type {AccountPanel} from '../views/AccountPanel/AccountPanel';
 import App from './App';
 
@@ -67,9 +68,9 @@ describe('with two accounts', () => {
 	const dad = {id: 'dad', baseUrl: 'http://home', method: 'USER_CREDENTIALS', email: 'dad@x', accessToken: 'dad-1', addedAt: 2};
 	// What the server answers to a request, by token; nothing means it never answers.
 	let answer: (path: string, token: string) => unknown;
-	const openApp = async () => {
+	const openApp = async (user = {}) => {
 		localStorage.setItem('immich_accounts', JSON.stringify({version: 2, accounts: [mum, dad], defaultAccountId: null, lastActiveAccountId: 'mum'}));
-		answer = (path, token) => (path === '/users/me' ? {} : [{id: token, albumName: `Album of ${token}`, assetCount: 1}]);
+		answer = (path, token) => (path === '/users/me' ? user : [{id: token, albumName: `Album of ${token}`, assetCount: 1}]);
 		global.fetch = jest.fn((url: string, {headers}: {headers: Record<string, string>}) => {
 			const body = answer(url.replace('http://home/api', '').replace(/\?.*/, ''), (headers.Authorization ?? '').replace('Bearer ', ''));
 			return body ? Promise.resolve({ok: true, status: 200, statusText: '', text: async () => JSON.stringify(body)}) : new Promise(() => {});
@@ -104,6 +105,15 @@ describe('with two accounts', () => {
 		expect(screen.getByText('app')).toBeTruthy();
 		expect(screen.queryByText('Album of mum-1')).toBeNull();
 		expect(screen.queryByText('zoomed')).toBeNull();
+	});
+
+	test.each<[string, () => Promise<unknown>]>([
+		['a key', () => mockPanel.props.onAddAccount!({method: AuthMethod.API_KEY, baseUrl: 'http://home', apiKey: 'k'}, 'mum')],
+		['the phone', () => mockPanel.props.onAddPairedAccount!({baseUrl: 'http://home', email: 'new-address@x', accessToken: 'mum-2'}, 'mum')],
+	])('signing in again with %s renews the account the panel names', async (_, signIn) => {
+		await openApp({id: 'mum-id', email: 'mum@x'});
+		await act(async () => { await signIn(); });
+		expect(JSON.parse(localStorage.getItem('immich_accounts')!).accounts).toMatchObject([{id: 'mum', userId: 'mum-id'}, {id: 'dad'}]);
 	});
 
 	test('with no account open, closing the panel is not offered: Back exits', async () => {

@@ -1,6 +1,6 @@
 import {useState, useEffect, useCallback, useMemo, useRef} from 'react';
 import {APIClient, unexpectedAnswer} from '../api/client';
-import {ImmichRepository, validateAuth} from '../api/ImmichRepository';
+import {ImmichRepository, fetchCurrentUser, validateAuth} from '../api/ImmichRepository';
 import {AuthMethod, type ApiKeyConfig, type UserCredentialsConfig, type AuthSubmitResult, type AuthFormPayload} from '../api/types';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import {
@@ -11,6 +11,7 @@ import {
 	removeAccountFromStore,
 	setDefaultInStore,
 	setLastActiveInStore,
+	setUserInStore,
 	type Account,
 	type AccountsStore,
 } from '../utils/accountsStore';
@@ -40,7 +41,7 @@ const resolveActiveId = (store: AccountsStore): string | null =>
 const findLiveCopy = async (account: Account): Promise<Account | undefined> => {
 	const copies = readAccountsStore().accounts.filter(a => isSameLogin(a, account) && a.accessToken !== account.accessToken);
 	for (const copy of copies.reverse()) {
-		if (await validateAuth(new APIClient(accountToConfig(copy))).catch(() => false)) return copy;
+		if (await validateAuth(new APIClient(accountToConfig(copy))).catch(() => null)) return copy;
 	}
 	return undefined;
 };
@@ -84,8 +85,8 @@ export const useAccounts = () => {
 			const config = accountToConfig(account);
 			// A single refused request doesn't prove the session is over: only close it if the server confirms.
 			const handleUnauthorized = async () => {
-				const isAccepted = await validateAuth(new APIClient(config)).catch(() => true);
-				if (!isAccepted && opening === openingRef.current) refuse(account);
+				const isRefused = await validateAuth(new APIClient(config)).then(user => !user, () => false);
+				if (isRefused && opening === openingRef.current) refuse(account);
 			};
 			setRepository(new ImmichRepository(new APIClient(config, handleUnauthorized)));
 			setActiveAccountId(account.id);
@@ -96,6 +97,18 @@ export const useAccounts = () => {
 		},
 		[refuse],
 	);
+
+	// Lets a later sign-in tell whether it is the same person.
+	const rememberUser = useCallback((id: string, userId?: string) => {
+		const stored = readAccountsStore();
+		if (!userId || stored.accounts.find(a => a.id === id)?.userId === userId) return;
+		try {
+			persist(setUserInStore(stored, id, userId));
+		} catch (error) {
+			// Storage full: the account is open all the same.
+			console.error('[useAccounts] could not store the user id', error);
+		}
+	}, [persist]);
 
 	const activate = useCallback(async (id: string | null) => {
 		const opening = ++openingRef.current;
@@ -112,10 +125,11 @@ export const useAccounts = () => {
 		setValidationError('');
 		setRefusedAccountId(null);
 		try {
-			const ok = await validateAuth(new APIClient(accountToConfig(account)));
+			const user = await validateAuth(new APIClient(accountToConfig(account)));
 			if (!isStillWanted()) return;
-			if (ok) {
+			if (user) {
 				open(account, opening);
+				rememberUser(id, user.id);
 				return;
 			}
 			const liveCopy = await findLiveCopy(account);
@@ -135,14 +149,14 @@ export const useAccounts = () => {
 		} finally {
 			if (opening === openingRef.current) setOpeningId(null);
 		}
-	}, [open, persist, refuse]);
+	}, [open, persist, refuse, rememberUser]);
 
 	// Stores a new sign-in, then opens it unless another account was opened while its server was answering.
 	const openSignIn = useCallback(
-		(account: Account, startedAt: number, renewedId: string | null) => {
+		(account: Account, startedAt: number, renewedId: string | null, email?: string) => {
 			// Read again: the list may have changed since the form was submitted.
 			const stored = readAccountsStore();
-			const next = storeSignIn(stored, account, renewedId);
+			const next = storeSignIn(stored, account, renewedId, email);
 			if (openingRef.current !== startedAt && stored.accounts.length > 0) {
 				persist({...next, lastActiveAccountId: stored.lastActiveAccountId});
 				return;
@@ -168,13 +182,14 @@ export const useAccounts = () => {
 			const startedAt = openingRef.current;
 			try {
 				let account: Account;
+				let email: string | undefined;
 				if (input.method === AuthMethod.USER_CREDENTIALS) {
 					const tempClient = new APIClient({
 						baseUrl: input.baseUrl,
 						method: AuthMethod.USER_CREDENTIALS,
 						email: input.email,
 					});
-					const loginResponse = await tempClient.fetch<{accessToken?: string}>('/auth/login', {
+					const loginResponse = await tempClient.fetch<{accessToken?: string; userId?: string}>('/auth/login', {
 						method: 'POST',
 						body: JSON.stringify({email: input.email, password: input.password}),
 					});
@@ -185,6 +200,7 @@ export const useAccounts = () => {
 						method: AuthMethod.USER_CREDENTIALS,
 						email: input.email,
 						accessToken: loginResponse.accessToken,
+						userId: loginResponse.userId,
 						addedAt: Date.now(),
 					};
 				} else {
@@ -193,17 +209,19 @@ export const useAccounts = () => {
 						method: AuthMethod.API_KEY,
 						apiKey: input.apiKey,
 					});
-					await probe.fetch('/users/me');
+					const user = await fetchCurrentUser(probe);
+					email = user.email;
 					account = {
 						id: randomId(),
 						baseUrl: input.baseUrl,
 						method: AuthMethod.API_KEY,
 						apiKey: input.apiKey,
+						userId: user.id,
 						addedAt: Date.now(),
 					};
 				}
 
-				openSignIn(account, startedAt, renewedId);
+				openSignIn(account, startedAt, renewedId, email);
 				return {success: true};
 			} catch (error) {
 				console.error('[useAccounts] addAccount failed', error);
@@ -225,8 +243,8 @@ export const useAccounts = () => {
 					email: input.email,
 					accessToken: input.accessToken,
 				});
-				const ok = await validateAuth(client);
-				if (!ok) {
+				const user = await validateAuth(client);
+				if (!user) {
 					return {success: false, errorMessage: 'The server rejected the phone sign-in session. Try again.'};
 				}
 				const account: Account = {
@@ -235,6 +253,7 @@ export const useAccounts = () => {
 					method: AuthMethod.USER_CREDENTIALS,
 					email: input.email,
 					accessToken: input.accessToken,
+					userId: user.id,
 					addedAt: Date.now(),
 				};
 				openSignIn(account, startedAt, renewedId);

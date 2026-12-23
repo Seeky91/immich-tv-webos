@@ -1,5 +1,5 @@
 import {APIError, type APIClient} from './client';
-import type {ColumnarAssetResponse, ImmichAlbum, ImmichAlbumDetails, ImmichAsset, ImmichPerson, PeopleResponse} from './types';
+import type {AuthenticatedUser, ColumnarAssetResponse, ImmichAlbum, ImmichAlbumDetails, ImmichAsset, ImmichPerson, PeopleResponse} from './types';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import {MAIN_TIMELINE, type Album, type AlbumDetails, type Person, type Place, type TimelineAsset, type TimelineBucket, type TimelineScope} from '../domain/types';
 import {toDurationSeconds} from '../utils/FormattingService';
@@ -239,12 +239,17 @@ export class ImmichRepository implements PhotoRepository {
 	}
 }
 
-export async function validateAuth(client: APIClient): Promise<boolean> {
+// The user a session or a key belongs to; null when the server refuses it.
+export async function validateAuth(client: APIClient): Promise<AuthenticatedUser | null> {
 	try {
-		await client.fetch('/users/me');
-		return true;
+		return await fetchCurrentUser(client);
 	} catch (error) {
-		if (error instanceof APIError && error.status === 401) return false;
+		if (error instanceof APIError && error.status === 401) return null;
 		throw error;
 	}
+}
+
+export async function fetchCurrentUser(client: APIClient): Promise<AuthenticatedUser> {
+	const user = await client.fetch<AuthenticatedUser | null>('/users/me');
+	return {id: user?.id, email: user?.email};
 }

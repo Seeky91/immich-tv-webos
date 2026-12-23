@@ -23,6 +23,12 @@ export interface ApiKeyConfig extends BaseAuthConfig {
 
 export type AuthConfig = UserCredentialsConfig | ApiKeyConfig;
 
+// What the app reads of GET /users/me.
+export interface AuthenticatedUser {
+	id?: string;
+	email?: string;
+}
+
 // One shared result for every auth path (credentials, API key, phone pairing); keep it single-source to avoid drift.
 export type AuthSubmitResult = {success: true} | {success: false; errorMessage: string};
 

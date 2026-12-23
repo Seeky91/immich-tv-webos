@@ -29,6 +29,10 @@ describe('deriveLabel', () => {
 		);
 	});
 
+	test('API_KEY keeps the email of the account the key was entered for', () => {
+		expect(deriveLabel(make({email: 'marie@example.com'}))).toBe('marie@example.com');
+	});
+
 	test('API_KEY tolerates baseUrl without scheme', () => {
 		expect(deriveLabel(make({method: AuthMethod.API_KEY, baseUrl: '192.168.1.42:2283'}))).toBe('192.168.1.42');
 	});

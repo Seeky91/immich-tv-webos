@@ -169,10 +169,27 @@ describe('mutators', () => {
 			expect(next.lastActiveAccountId).toBe('new');
 		});
 
-		// A key doesn't say whose it is: only the account it was entered for tells.
-		test('a new key replaces the one of the account it was entered for', () => {
-			const next = storeSignIn(of([key('mine', 'dead'), key('yours', 'k2')], 'mine'), key('new', 'k'), 'mine');
-			expect(next).toEqual({...of([key('mine', 'k'), key('yours', 'k2')], 'mine'), lastActiveAccountId: 'mine'});
+		test('the path of an address is case-sensitive', () => {
+			const next = storeSignIn(of([login('old', 'me@x', 'dead', `${SERVER}/Home`)]), login('new', 'me@x', 't', `${SERVER}/home`));
+			expect(next.accounts).toHaveLength(2);
+		});
+
+		test('a new key replaces the one of the account it was entered for, when it is the same person', () => {
+			const mine = {...key('mine', 'dead'), userId: 'me'};
+			const next = storeSignIn(of([mine, key('yours', 'k2')], 'mine'), {...key('new', 'k'), userId: 'me'}, 'mine');
+			expect(next).toEqual({...of([{...mine, apiKey: 'k'}, key('yours', 'k2')], 'mine'), lastActiveAccountId: 'mine'});
+		});
+
+		test.each([
+			['somebody else', 'mum', 'dad'],
+			['a card whose user is unknown', undefined, 'me'],
+			['a key whose user is unknown', 'me', undefined],
+			['both unknown', undefined, undefined],
+		])('a new key of %s is one more account', (_, cardUser, keyUser) => {
+			const card = {...key('card', 'dead'), userId: cardUser};
+			const added = {...key('new', 'k'), userId: keyUser};
+			const next = storeSignIn(of([card], 'card'), added, 'card');
+			expect(next).toEqual({...of([card, added], 'card'), lastActiveAccountId: 'new'});
 		});
 
 		test('a new key added as another account leaves the listed ones alone', () => {
@@ -181,10 +198,15 @@ describe('mutators', () => {
 			expect(next.defaultAccountId).toBe('old');
 		});
 
-		test('an account can move from a password to a key and back', () => {
-			const withKey = storeSignIn(of([login('me', 'me@x', 'dead')], 'me'), key('new', 'k'), 'me');
-			expect(withKey.accounts).toEqual([key('me', 'k')]);
+		test('an account can move from a password to a key and back, under the same name', () => {
+			const withKey = storeSignIn(of([login('me', 'me@x', 'dead')], 'me'), {...key('new', 'k'), userId: 'u'}, 'me', 'Me@x');
+			expect(withKey.accounts).toEqual([{...key('me', 'k'), email: 'me@x', userId: 'u'}]);
 			expect(storeSignIn(withKey, login('new', 'me@x', 'fresh'), 'me').accounts).toEqual([login('me', 'me@x', 'fresh')]);
+		});
+
+		test('an email changed on the server is still the same person', () => {
+			const next = storeSignIn(of([{...login('me', 'old@x', 'dead'), userId: 'u'}], 'me'), {...login('new', 'new@x', 'fresh'), userId: 'u'}, 'me');
+			expect(next.accounts).toEqual([{...login('me', 'new@x', 'fresh'), userId: 'u'}]);
 		});
 
 		test('same API key: no second entry', () => {
