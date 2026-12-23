@@ -8,6 +8,7 @@ import {useSearch} from '../hooks/useSearch';
 import {useTimeline} from '../hooks/useTimeline';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import type {SearchQuery} from '../hooks/useSearch';
+import type {TimelineScope} from '../domain/types';
 import {isServerDown} from '../utils/presentError';
 import {createSpotlightContainer, forceFocus} from '../utils/spotlight';
 import type {RoutePanelProps} from '../types/navigation';
@@ -19,7 +20,7 @@ const SEARCH_FIELD_SPOTLIGHT_ID = 'search-field';
 type ActiveSearch = SearchQuery | {type: 'person'; value: string};
 
 const PersonResults: React.FC<{personId: string; contentWidth: number}> = ({personId, contentWidth}) => {
-	const scope = useMemo(() => ({personId}), [personId]);
+	const scope = useMemo<TimelineScope>(() => ({kind: 'person', personId}), [personId]);
 	const {timeline, isLoading, isError, error, refetch} = useTimeline(scope);
 	return (
 		<QueryStateView

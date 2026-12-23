@@ -43,15 +43,14 @@ export interface AlbumDetails extends Album {
 	isShared: boolean;
 }
 
-// The empty scope is the main library timeline.
-export interface TimelineScope {
-	albumId?: string;
-	personId?: string;
-	order?: AssetOrder;
-	isShared?: boolean;
-}
+// What a timeline shows. Everything that depends on it goes through an exhaustive switch on `kind`
+// (cache key, request parameters, random draw), with no default case: a kind left out does not compile.
+export type TimelineScope =
+	| {kind: 'main'}
+	| {kind: 'album'; albumId: string; order: AssetOrder; isShared: boolean}
+	| {kind: 'person'; personId: string};
 
-export const MAIN_TIMELINE: TimelineScope = {};
+export const MAIN_TIMELINE: TimelineScope = {kind: 'main'};
 
 export interface Place {
 	city: string;

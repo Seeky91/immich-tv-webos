@@ -153,6 +153,18 @@ function randomSource(repository: PhotoRepository, scope: TimelineScope): BatchS
 	};
 }
 
+function shuffleSource(repository: PhotoRepository, timeline: SlideshowTimelineSource): BatchSource {
+	const {scope} = timeline;
+	switch (scope.kind) {
+		case 'main':
+		case 'person':
+			return randomSource(repository, scope);
+		case 'album':
+			// The server only draws among the user's own photos: it would leave out everyone else's.
+			return scope.isShared ? shuffledTimelineSource(timeline) : randomSource(repository, scope);
+	}
+}
+
 // The start asset leads so a slideshow launched from the viewer opens on the photo being viewed.
 function withLead(start: TimelineAsset | null, source: BatchSource): BatchSource {
 	let lead = start && isImage(start) ? [start] : null;
@@ -187,9 +199,7 @@ export function createSlideshowPlaylist({order, start, repository, timeline, ass
 	let source: BatchSource;
 	if (timeline) {
 		if (order === 'sequential') source = timelineSource(timeline.allBuckets, timeline.fetchMonth, start);
-		// The server only draws among the user's own photos: it would leave out everyone else's.
-		else if (timeline.scope.isShared) source = shuffledTimelineSource(timeline);
-		else source = randomSource(repository, timeline.scope);
+		else source = shuffleSource(repository, timeline);
 	} else {
 		source = listSource(assets, start ? assets.findIndex((asset) => asset.id === start.id) : -1, order);
 	}

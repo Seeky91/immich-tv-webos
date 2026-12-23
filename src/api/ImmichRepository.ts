@@ -20,10 +20,27 @@ const SHARED_ALBUMS_WAIT_MS = 10 * 1000;
 const TIMELINE_FILTER_PARAMS = 'visibility=timeline&withPartners=true&withStacked=true';
 
 function timelineScopeParams(scope: TimelineScope): string {
-	// Unfiltered like the web client: archived assets stay visible inside albums.
-	if (scope.albumId) return `albumId=${scope.albumId}&order=${scope.order ?? 'desc'}`;
-	if (scope.personId) return `personId=${scope.personId}&visibility=timeline`;
-	return TIMELINE_FILTER_PARAMS;
+	switch (scope.kind) {
+		case 'main':
+			return TIMELINE_FILTER_PARAMS;
+		case 'album':
+			// Unfiltered like the web client: archived assets stay visible inside albums.
+			return `albumId=${scope.albumId}&order=${scope.order}`;
+		case 'person':
+			return `personId=${scope.personId}&visibility=timeline`;
+	}
+}
+
+// Same visibility rules as timelineScopeParams.
+function randomScopeFilter(scope: TimelineScope): object {
+	switch (scope.kind) {
+		case 'main':
+			return {visibility: 'timeline'};
+		case 'album':
+			return {albumIds: [scope.albumId]};
+		case 'person':
+			return {visibility: 'timeline', personIds: [scope.personId]};
+	}
 }
 
 const pad2 = (n: number): string => (n < 10 ? '0' + n : '' + n);
@@ -213,13 +230,9 @@ export class ImmichRepository implements PhotoRepository {
 	}
 
 	public async searchRandomImages(scope: TimelineScope, size: number): Promise<TimelineAsset[]> {
-		// Same visibility rules as timelineScopeParams.
-		const filter = scope.albumId
-			? {albumIds: [scope.albumId]}
-			: {visibility: 'timeline', personIds: scope.personId ? [scope.personId] : undefined};
 		const items = await this.client.fetch<ImmichAsset[]>('/search/random', {
 			method: 'POST',
-			body: JSON.stringify({...filter, type: 'IMAGE', size}),
+			body: JSON.stringify({...randomScopeFilter(scope), type: 'IMAGE', size}),
 		});
 		return this.visibleAssets(items);
 	}

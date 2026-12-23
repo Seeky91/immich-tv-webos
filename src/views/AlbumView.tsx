@@ -15,7 +15,7 @@ const AlbumView: React.FC<AlbumViewProps> = ({albumId, onBack, contentWidth}) =>
 	const {data: album, isLoading: isAlbumLoading, error: albumError, refetch: refetchAlbum} = useAlbumDetails(albumId);
 
 	// The timeline waits for the album's order, which drives the server-side sort.
-	const scope = useMemo<TimelineScope | null>(() => (album ? {albumId, order: album.order, isShared: album.isShared} : null), [albumId, album]);
+	const scope = useMemo<TimelineScope | null>(() => (album ? {kind: 'album', albumId, order: album.order, isShared: album.isShared} : null), [albumId, album]);
 	const {timeline, isLoading: isTimelineLoading, error: timelineError, refetch: refetchTimeline} = useTimeline(scope);
 
 	return (

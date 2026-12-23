@@ -26,5 +26,5 @@ test('tells the grid whose slideshow it is: an album shared with others is shuff
 			</RepositoryProvider>
 		</QueryClientProvider>
 	);
-	await waitFor(() => expect(mockTimeline?.scope).toEqual({albumId: 'al1', order: 'asc', isShared: true}));
+	await waitFor(() => expect(mockTimeline?.scope).toEqual({kind: 'album', albumId: 'al1', order: 'asc', isShared: true}));
 });

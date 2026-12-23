@@ -16,7 +16,7 @@ const OLDER = '2026-02-01';
 
 function Album({loaded = [], failed = [], error = null}: {loaded?: string[]; failed?: string[]; error?: unknown}) {
 	const timeline: TimelineGridTimeline = {
-		scope: {albumId: 'al'},
+		scope: {kind: 'album', albumId: 'al', order: 'desc', isShared: false},
 		allBuckets: [{timeBucket: NEWEST, count: 1}, {timeBucket: OLDER, count: 1}],
 		loadedMonths: new Map(loaded.map((month): [string, DayGroup[]] => [month, []])),
 		failedMonths: new Set(failed),

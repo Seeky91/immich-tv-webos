@@ -101,32 +101,32 @@ describe('useTimeline', () => {
 
 	test('scopes buckets and months per album/person, never leaking one scope into another', async () => {
 		const repository = makeRepository();
-		const {result, rerender} = renderHook(({personId}) => useTimeline({personId}), {
+		const {result, rerender} = renderHook(({personId}) => useTimeline({kind: 'person', personId}), {
 			wrapper: wrapperFor(repository),
 			initialProps: {personId: 'p1'},
 		});
 		await waitFor(() => expect(result.current.allBuckets).toHaveLength(2));
-		expect(repository.getBuckets).toHaveBeenCalledWith({personId: 'p1'});
+		expect(repository.getBuckets).toHaveBeenCalledWith({kind: 'person', personId: 'p1'});
 
 		act(() => result.current.requestMonths(['2026-07-01']));
 		await waitFor(() => expect(result.current.loadedMonths.has('2026-07-01')).toBe(true));
-		expect(repository.getBucketAssets).toHaveBeenCalledWith('2026-07-01', {personId: 'p1'}, expect.anything());
+		expect(repository.getBucketAssets).toHaveBeenCalledWith('2026-07-01', {kind: 'person', personId: 'p1'}, expect.anything());
 
 		rerender({personId: 'p2'});
 		expect(result.current.loadedMonths.size).toBe(0);
-		await waitFor(() => expect(repository.getBuckets).toHaveBeenCalledWith({personId: 'p2'}));
+		await waitFor(() => expect(repository.getBuckets).toHaveBeenCalledWith({kind: 'person', personId: 'p2'}));
 	});
 
 	test('caches each scope apart: the library, an album in either order, a person', async () => {
 		const repository = makeRepository();
 		const wrapper = wrapperFor(repository);
 		const scopes: TimelineScope[] = [
-			{},
-			{albumId: 'same-id', order: 'asc', isShared: false},
-			{albumId: 'same-id', order: 'desc', isShared: false},
-			{albumId: 'other-id', order: 'desc', isShared: false},
-			{personId: 'same-id'},
-			{personId: 'other-id'},
+			{kind: 'main'},
+			{kind: 'album', albumId: 'same-id', order: 'asc', isShared: false},
+			{kind: 'album', albumId: 'same-id', order: 'desc', isShared: false},
+			{kind: 'album', albumId: 'other-id', order: 'desc', isShared: false},
+			{kind: 'person', personId: 'same-id'},
+			{kind: 'person', personId: 'other-id'},
 		];
 		for (const scope of [...scopes, ...scopes]) {
 			const {result, unmount} = renderHook(() => useTimeline(scope), {wrapper});
@@ -150,10 +150,9 @@ describe('useTimeline', () => {
 			await waitFor(() => expect(result.current.loadedMonths.has('2026-07-01')).toBe(true));
 			return result.current.loadedMonths.get('2026-07-01')!.map((day) => day.timeBucket);
 		};
-		expect(await daysOf({albumId: 'al1', order: 'asc', isShared: false})).toEqual(['2026-07-14', '2026-07-20']);
-		for (const scope of [{}, {albumId: 'al1', order: 'desc' as const, isShared: false}, {personId: 'p1'}]) {
-			expect(await daysOf(scope)).toEqual(['2026-07-20', '2026-07-14']);
-		}
+		expect(await daysOf({kind: 'album', albumId: 'al1', order: 'asc', isShared: false})).toEqual(['2026-07-14', '2026-07-20']);
+		const others: TimelineScope[] = [{kind: 'main'}, {kind: 'album', albumId: 'al1', order: 'desc', isShared: false}, {kind: 'person', personId: 'p1'}];
+		for (const scope of others) expect(await daysOf(scope)).toEqual(['2026-07-20', '2026-07-14']);
 	});
 
 	test('stays idle until a scope is known', () => {

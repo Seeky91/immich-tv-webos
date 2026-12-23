@@ -5,7 +5,7 @@ import Spotlight from '@enact/spotlight';
 import {spottableClass} from '@enact/spotlight/Spottable';
 import {TimelineGrid} from './TimelineGrid';
 import {focusTimelineViewport} from '../../hooks/useTimelineViewportFocus';
-import type {DayGroup, TimelineAsset, TimelineBucket} from '../../domain/types';
+import {MAIN_TIMELINE, type DayGroup, type TimelineAsset, type TimelineBucket} from '../../domain/types';
 
 let scrubberProps: {activeIndex: number; onJump: (timeBucket: string) => void} | undefined;
 let mockLayout: {
@@ -63,7 +63,7 @@ const buckets: TimelineBucket[] = [
 
 function makeTimeline(loadedMonths = new Map<string, DayGroup[]>(), failedMonths: string[] = []) {
 	return {
-		scope: {},
+		scope: MAIN_TIMELINE,
 		allBuckets: buckets,
 		loadedMonths,
 		failedMonths: new Set(failedMonths),

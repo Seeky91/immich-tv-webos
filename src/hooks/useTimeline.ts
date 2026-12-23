@@ -6,8 +6,16 @@ import {groupAssetsByDay} from '../domain/transforms';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import {MAIN_TIMELINE, type DayGroup, type TimelineScope} from '../domain/types';
 
-const scopeKey = ({albumId, personId, order}: TimelineScope): string =>
-	albumId ? `album:${albumId}:${order ?? 'desc'}` : personId ? `person:${personId}` : 'main';
+function scopeKey(scope: TimelineScope): string {
+	switch (scope.kind) {
+		case 'main':
+			return 'main';
+		case 'album':
+			return `album:${scope.albumId}:${scope.order}`;
+		case 'person':
+			return `person:${scope.personId}`;
+	}
+}
 
 export interface RequestMonthsOptions {
 	// Clears failed months first so an explicit user action (scrubber jump) retries them,
@@ -50,6 +58,7 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 		enabled: !!scope,
 	});
 	const buckets = useMemo(() => allBuckets ?? [], [allBuckets]);
+	const order = scope && 'order' in scope ? scope.order : undefined;
 
 	// Month state is tagged with its owning repository + scope and derives as empty after a
 	// switch — no reset effect (react-hooks/set-state-in-effect, Enact CI strict), and a late
@@ -66,13 +75,13 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 			queryClient.fetchQuery({
 				queryKey: ['timeline-bucket', key, timeBucket],
 				queryFn: ({signal}) =>
-					repository.getBucketAssets(timeBucket, scope ?? MAIN_TIMELINE, signal).then((assets) => groupAssetsByDay(assets, scope?.order)),
+					repository.getBucketAssets(timeBucket, scope ?? MAIN_TIMELINE, signal).then((assets) => groupAssetsByDay(assets, order)),
 				staleTime: Infinity,
 				gcTime: Infinity,
 				networkMode: ASSETS_QUERY_CONFIG.networkMode,
 				retry: ASSETS_QUERY_CONFIG.retry,
 			}),
-		[queryClient, repository, key, scope]
+		[queryClient, repository, key, scope, order]
 	);
 
 	const requestMonths = useCallback(
