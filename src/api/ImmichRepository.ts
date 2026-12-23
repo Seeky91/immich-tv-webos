@@ -128,8 +128,8 @@ export class ImmichRepository implements PhotoRepository {
 		return {id: p.id, name: p.name, assetCount: p.assetCount ?? 0};
 	}
 
-	public async getBuckets(scope: TimelineScope = MAIN_TIMELINE): Promise<TimelineBucket[]> {
-		const buckets = await this.client.fetch<TimelineBucket[]>(`/timeline/buckets?${timelineScopeParams(scope)}`);
+	public async getBuckets(scope: TimelineScope = MAIN_TIMELINE, signal?: AbortSignal): Promise<TimelineBucket[]> {
+		const buckets = await this.client.fetch<TimelineBucket[]>(`/timeline/buckets?${timelineScopeParams(scope)}`, {signal});
 		if (!Array.isArray(buckets)) throw unexpectedAnswer('No timeline index in the answer');
 		return buckets;
 	}

@@ -36,7 +36,7 @@ describe('ImmichRepository timeline endpoints', () => {
 		const buckets = await repoWithFetch(fetch).getBuckets();
 		// Without visibility=timeline the server defaults to ('archive','timeline') and
 		// archived assets leak into the TV timeline.
-		expect(fetch).toHaveBeenCalledWith('/timeline/buckets?visibility=timeline&withPartners=true&withStacked=true');
+		expect(fetch).toHaveBeenCalledWith('/timeline/buckets?visibility=timeline&withPartners=true&withStacked=true', {signal: undefined});
 		expect(buckets).toEqual([{timeBucket: '2026-03-01', count: 2}]);
 	});
 
@@ -94,7 +94,7 @@ describe('ImmichRepository timeline endpoints', () => {
 		await repo.getBucketAssets('2026-03-01', scope);
 		await repo.searchRandomImages(scope, 50);
 		expect(fetch.mock.calls).toEqual([
-			[`/timeline/buckets?${params}`],
+			[`/timeline/buckets?${params}`, {signal: undefined}],
 			[`/timeline/bucket?timeBucket=2026-03-01&${params}`, {signal: undefined}],
 			['/search/random', {method: 'POST', body: JSON.stringify({...draw, type: 'IMAGE', size: 50})}],
 		]);

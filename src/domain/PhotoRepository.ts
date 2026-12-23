@@ -4,7 +4,7 @@ export interface PhotoRepository {
 	/** The account is left: nothing more is asked in its name. */
 	close(): void;
 
-	getBuckets(scope?: TimelineScope): Promise<TimelineBucket[]>;
+	getBuckets(scope?: TimelineScope, signal?: AbortSignal): Promise<TimelineBucket[]>;
 	getBucketAssets(timeBucket: string, scope?: TimelineScope, signal?: AbortSignal): Promise<TimelineAsset[]>;
 
 	getAlbums(): Promise<Album[]>;

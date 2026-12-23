@@ -1,8 +1,9 @@
 import {useCallback, useState} from 'react';
-import {useQuery, type QueryKey, type UseQueryOptions, type UseQueryResult} from '@tanstack/react-query';
+import {useQuery, useQueryClient, type QueryKey, type UseQueryOptions, type UseQueryResult} from '@tanstack/react-query';
 import {APIError} from '../api/client';
 import {useRepository} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
+import {withDeadline} from '../utils/deadline';
 
 /**
  * Shared TanStack Query configuration for asset-related queries.
@@ -33,6 +34,12 @@ export const REFRESH_ON_RETURN = {
 };
 
 /**
+ * How long such a check waits for each answer. One that never came, as when the TV has slept in the meantime, would hold
+ * back all the next ones. What the user waits for in front of the screen has no limit.
+ */
+export const CHECK_DEADLINE_MS = 30 * 1000;
+
+/**
  * The failure of a query that has nothing to show yet. When the app tries again by itself, the message and its button
  * stay as they are until something comes in; `retry` is for the user, and brings the loading text back.
  */
@@ -53,9 +60,10 @@ export function useRepositoryQuery<T>(
 	options?: Partial<Omit<UseQueryOptions<T>, 'queryKey' | 'queryFn'>>,
 ): UseQueryResult<T> {
 	const repository = useRepository();
+	const queryClient = useQueryClient();
 	return useQuery({
 		queryKey,
-		queryFn: () => fetcher(repository),
+		queryFn: () => (queryClient.getQueryData(queryKey) === undefined ? fetcher(repository) : withDeadline(CHECK_DEADLINE_MS, () => fetcher(repository))),
 		...ASSETS_QUERY_CONFIG,
 		...options,
 	});

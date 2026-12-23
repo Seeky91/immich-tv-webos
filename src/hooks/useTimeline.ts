@@ -1,12 +1,13 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {onlineManager, useQuery, useQueryClient} from '@tanstack/react-query';
-import {ASSETS_QUERY_CONFIG, REFRESH_INTERVAL_MS, REFRESH_ON_RETURN, useLastFailure} from './queryConfig';
+import {ASSETS_QUERY_CONFIG, CHECK_DEADLINE_MS, REFRESH_INTERVAL_MS, REFRESH_ON_RETURN, useLastFailure} from './queryConfig';
 import {useIsOnScreen} from './useIsOnScreen';
 import {useRepository} from '../domain/RepositoryContext';
 import {isOutOfDate, monthsToRead, withFreshIndex, type LoadedMonth, type TimelineData} from '../domain/timelineData';
 import {groupAssetsByDay} from '../domain/transforms';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import {MAIN_TIMELINE, type DayGroup, type TimelineBucket, type TimelineScope} from '../domain/types';
+import {withDeadline} from '../utils/deadline';
 import {arrowsAtRest} from '../utils/heldKey';
 
 function scopeKey(scope: TimelineScope): string {
@@ -88,7 +89,8 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 			isRefreshDueRef.current = true;
 			return known;
 		}
-		const buckets = await repository.getBuckets(scope ?? MAIN_TIMELINE);
+		const asked = scope ?? MAIN_TIMELINE;
+		const buckets = await (known ? withDeadline(CHECK_DEADLINE_MS, (signal) => repository.getBuckets(asked, signal)) : repository.getBuckets(asked));
 		// The months read for a slideshow are not kept up to date below: the next one reads them again.
 		queryClient.removeQueries({queryKey: ['timeline-month', key], predicate: ({state}) => state.fetchStatus === 'idle'});
 		if (!known) return {buckets, loaded: NO_LOADED_MONTHS};
@@ -104,7 +106,7 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 			}
 			const missing = monthsToRead(current, buckets, onScreen).filter((timeBucket) => !read.has(timeBucket));
 			if (!missing.length) return withFreshIndex(current, buckets, read);
-			await Promise.all(missing.map(async (timeBucket) => read.set(timeBucket, await readMonth(timeBucket))));
+			await withDeadline(CHECK_DEADLINE_MS, (signal) => Promise.all(missing.map(async (timeBucket) => read.set(timeBucket, await readMonth(timeBucket, signal)))));
 		}
 	};
 

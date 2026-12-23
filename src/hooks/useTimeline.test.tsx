@@ -139,7 +139,7 @@ describe('useTimeline', () => {
 			unmount();
 		}
 		// The second round only asks whether anything has changed: the months come from the cache.
-		expect((repository.getBuckets as jest.Mock).mock.calls).toEqual([...scopes, ...scopes].map((scope) => [scope]));
+		expect((repository.getBuckets as jest.Mock).mock.calls.map(([scope]) => scope)).toEqual([...scopes, ...scopes]);
 		expect((repository.getBucketAssets as jest.Mock).mock.calls.map(([, scope]) => scope)).toEqual(scopes);
 	});
 

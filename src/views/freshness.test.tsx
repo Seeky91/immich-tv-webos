@@ -28,6 +28,8 @@ let server: {
 	isDown: boolean;
 	/** The month that fails. */
 	broken?: string;
+	/** Requests get no answer, not even an error. */
+	isSilent: boolean;
 	/** The months asked for, or "index". */
 	asked: string[];
 };
@@ -45,7 +47,7 @@ const photosOf = (scope: TimelineScope = {kind: 'main'}) => {
 };
 const ask = async (what?: string) => {
 	if (what) server.asked.push(what);
-	await new Promise((resolve) => setTimeout(resolve, 20));
+	await new Promise((resolve) => { if (!server.isSilent) setTimeout(resolve, 20); });
 	if (server.isDown || (what && what === server.broken)) throw new APIError('Bad gateway', 502);
 };
 const repository = {
@@ -153,7 +155,7 @@ beforeEach(() => {
 	jest.useFakeTimers();
 	localStorage.clear();
 	queryClient = new QueryClient();
-	server = {photos: MONTHS.flatMap(takePhotos), albums: {Italy: []}, names: {}, order: 'desc', people: {Zoe: []}, isDown: false, asked: []};
+	server = {photos: MONTHS.flatMap(takePhotos), albums: {Italy: []}, names: {}, order: 'desc', people: {Zoe: []}, isDown: false, isSilent: false, asked: []};
 	server.albums.Italy = server.people.Zoe = server.photos.map(({id}) => id);
 	simulateScreen();
 	Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'});
@@ -566,6 +568,33 @@ describe('a server that does not answer', () => {
 		server.broken = undefined;
 		await settle(TWO_MINUTES);
 		expect(isInView('new')).toBe(true);
+	});
+
+	test('one that says nothing at all does not hold back the next checks', async () => {
+		await openPhotos();
+		server.isSilent = true;
+		await comeBack();
+		server.isSilent = false;
+		addPhoto('new', '2026-07-21');
+		await comeBack();
+		expect(card('new')).toBeUndefined();
+		await settle(40 * 1000);
+		expect(isInView('new')).toBe(true);
+
+		await choose('Albums');
+		server.isSilent = true;
+		await comeBack();
+		server.isSilent = false;
+		server.albums.Japan = [];
+		await settle(40 * 1000);
+		expect(screen.getByText('Japan')).toBeTruthy();
+	});
+
+	test('what the user waits for may take as long as it needs', async () => {
+		server.isSilent = true;
+		render(<App />);
+		await settle(2 * TWO_MINUTES);
+		expect(screen.getByText('Loading…')).toBeTruthy();
 	});
 
 	test.each([['Photos', '2026-07-20#0'], ['Albums', 'Italy']])('down since the start: Try again stays still, with the focus, until %s are there', async (view, first) => {
