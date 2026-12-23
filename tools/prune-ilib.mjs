@@ -5,9 +5,10 @@
 // (~6500 files / ~74MB) into dist/node_modules/ilib/locale on every `enact pack`.
 // Two rules decide what ships:
 //
-// 1. Locales. The app UI is English-only, so only the root fallback data + `en/` + `und/`
-//    (region data, for any country) are kept. Every other language goes, along with the
-//    charmaps/, charset/, nf*/ and zoneinfo/ dirs (webOS reads time zones from the system).
+// 1. Locales. Only the root fallback data + `en/` + `und/` (region data, for any country) are
+//    kept. Every other language goes, those of the app included: its texts and dates come from
+//    src/i18n, and nothing on screen is written in words by ilib. Gone too are the charmaps/,
+//    charset/, nf*/ and zoneinfo/ dirs (webOS reads time zones from the system).
 // 2. Data kinds. ilib reads locale data only through Utils.loadData({name}), called by the
 //    ilib classes bundled into the app. A file ships only if a call site in the bundle can
 //    ask for its name: literally ("localeinfo.json"), or through ResBundle, which appends

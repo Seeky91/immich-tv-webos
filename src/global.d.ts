@@ -3,6 +3,16 @@
 
 declare const ENACT_PACK_ISOMORPHIC: boolean;
 
+// The packages' own declarations of these two are not modules.
+declare module '@enact/i18n' {
+	const ilib: {getLocale: () => string};
+	export default ilib;
+}
+
+declare module '@enact/sandstone/internal/$L' {
+	export function setResBundle(bundle: {getString: (text: string) => string}): void;
+}
+
 declare module '*.module.less' {
 	const classes: {[key: string]: string};
 	export default classes;
