@@ -36,6 +36,9 @@ const answers: Record<string, unknown> = {
 };
 
 let status: number;
+// The requests not interrupted yet, by the account that sent them, but for the check that a refused session is over:
+// it may be sent while the next account opens, and holds back none of its photos.
+let underWay: string[];
 let asked: {path: string; token: string}[];
 const askedBy = (token: string) => asked.filter((request) => request.token === token).map(({path}) => path);
 
@@ -67,11 +70,19 @@ beforeEach(() => {
 	localStorage.setItem('immich_accounts', JSON.stringify({version: 2, accounts: [account('mum', 1), account('dad', 2)], defaultAccountId: null, lastActiveAccountId: 'mum'}));
 	status = 200;
 	asked = [];
-	global.fetch = jest.fn(async (url: string, {headers}: {headers: Record<string, string>}) => {
+	underWay = [];
+	global.fetch = jest.fn(async (url: string, {headers, signal}: {headers: Record<string, string>; signal: AbortSignal}) => {
 		const path = url.replace('http://home/api', '').replace(/\?.*/, '');
 		const token = headers.Authorization!.replace('Bearer ', '');
 		asked.push({path, token});
+		if (path !== '/users/me') underWay.push(token);
+		const end = () => {
+			const index = underWay.indexOf(token);
+			underWay = underWay.filter((_, i) => i !== index);
+		};
+		signal.addEventListener('abort', end);
 		await new Promise((resolve) => setTimeout(resolve, ANSWER_MS));
+		if (!signal.aborted) end();
 		const answer = token === 'mum' ? status : 200;
 		return {ok: answer < 400, status: answer, statusText: '', text: async () => JSON.stringify(answer < 400 ? answers[path] : {})};
 	}) as unknown as typeof fetch;
@@ -118,10 +129,24 @@ describe.each(LEAVING)('%s', (_, leave) => {
 			await waitFor(path);
 			status = code;
 			await leave();
+			// Chromium keeps the next account waiting for the answer to the same address.
+			expect(underWay).not.toContain('mum');
 			const before = askedBy('mum').length;
 			await wait(5 * 60 * 1000);
 			expect(askedBy('mum').slice(before)).toEqual([]);
 			await waitFor('/timeline/bucket', 'dad');
 		});
+	});
+
+	test('while checking what is new on the server: the photos on screen are not read again', async () => {
+		await openApp();
+		await wait(10 * ANSWER_MS);
+		asked = [];
+		act(() => void window.dispatchEvent(new Event('visibilitychange')));
+		await waitFor('/timeline/buckets');
+		await leave();
+		const before = askedBy('mum').length;
+		await wait(5 * 60 * 1000);
+		expect(askedBy('mum').slice(before)).toEqual([]);
 	});
 });

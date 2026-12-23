@@ -41,6 +41,7 @@ export class APIClient {
 	private authConfig: AuthConfig;
 	private onUnauthorized?: () => void;
 	private isClosed = false;
+	private readonly underWay = new Set<AbortController>();
 
 	constructor(config: AuthConfig, onUnauthorized?: () => void) {
 		this.onUnauthorized = onUnauthorized;
@@ -48,9 +49,14 @@ export class APIClient {
 		this.authConfig = config;
 	}
 
-	/** Sends nothing from now on, neither the second try of a request that failed nor the next page of a search. */
+	/**
+	 * Sends nothing from now on, neither the second try of a request that failed nor the next page of a search, and
+	 * interrupts what is under way: Chromium holds back a request to an address it is still waiting for, be it for
+	 * another account. Except on webOS 4, whose Chromium can't interrupt a fetch.
+	 */
 	public close(): void {
 		this.isClosed = true;
+		this.underWay.forEach((request) => request.abort());
 	}
 
 	private getHeaders(): HeadersInit {
@@ -85,9 +91,16 @@ export class APIClient {
 		const method = options.method || 'GET';
 		if (this.isClosed) throw new APIError('This account is no longer open');
 
+		const request = new AbortController();
+		const {signal} = options;
+		const interrupt = () => request.abort();
+		if (signal?.aborted) interrupt();
+		signal?.addEventListener('abort', interrupt);
+		this.underWay.add(request);
 		try {
 			const response = await fetch(url, {
 				...options,
+				signal: request.signal,
 				headers: {...this.getHeaders(), ...options.headers},
 			});
 			if (!response.ok) {
@@ -109,6 +122,9 @@ export class APIClient {
 			}
 			console.error(`[API] ${method} ${url} network error:`, error);
 			throw new APIError(`Network error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+		} finally {
+			signal?.removeEventListener('abort', interrupt);
+			this.underWay.delete(request);
 		}
 	}
 
