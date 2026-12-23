@@ -1,27 +1,19 @@
-import React, {useCallback, useState} from 'react';
+import React, {useCallback} from 'react';
 import {PlaceCard, placeCardSpotlightId} from '../components/PlaceCard';
 import {CollectionGrid} from '../components/CollectionGrid/CollectionGrid';
 import {QueryStateView} from '../components/QueryStateView';
-import PlaceView from './PlaceView';
 import {usePlaces} from '../hooks/usePlaces';
 import {useFocusOnReturn} from '../hooks/useFocusOnReturn';
 import type {RoutePanelProps} from '../types/navigation';
 import {formatCount} from '../utils/FormattingService';
 
-const PlacesPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
-	const [selectedCity, setSelectedCity] = useState<string | null>(null);
+const PlacesPanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) => {
 	const {data: places, isLoading, error, refetch} = usePlaces();
 
-	const handleSelectPlace = useCallback((city: string) => {
-		setSelectedCity(city);
-	}, []);
+	const handleSelectPlace = useCallback((city: string) => onOpenDetail({kind: 'place', city}), [onOpenDetail]);
+	useFocusOnReturn(openedDetail?.kind === 'place' ? openedDetail.city : null, placeCardSpotlightId);
 
-	const handleBack = useCallback(() => setSelectedCity(null), []);
-	useFocusOnReturn(selectedCity, placeCardSpotlightId);
-
-	if (selectedCity) {
-		return <PlaceView city={selectedCity} onBack={handleBack} contentWidth={contentWidth} />;
-	}
+	if (openedDetail) return null;
 
 	return (
 		<QueryStateView

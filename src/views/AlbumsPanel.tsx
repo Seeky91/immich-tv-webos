@@ -1,10 +1,9 @@
-import React, {useCallback, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {AlbumCard, albumCardSpotlightId} from '../components/AlbumCard';
 import {ALBUM_FILTER_SPOTLIGHT_ID, AlbumsToolbar} from '../components/AlbumsToolbar/AlbumsToolbar';
 import {CollectionGrid} from '../components/CollectionGrid/CollectionGrid';
 import {QueryStateView} from '../components/QueryStateView';
 import {FollowingSectionRail, SectionRailSpacer} from '../components/SectionRail/SectionRail';
-import AlbumView from './AlbumView';
 import {filterAlbums, sortAlbums, type AlbumSort} from '../domain/albumList';
 import {useAlbums} from '../hooks/useAlbums';
 import {useAlbumSections} from '../hooks/useAlbumSections';
@@ -18,9 +17,9 @@ import {forceFocus} from '../utils/spotlight';
 
 const NO_ALBUMS: Album[] = [];
 
-const AlbumsPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
-	const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
-	const {data: albums = NO_ALBUMS, isLoading, error, refetch} = useAlbums({poll: !selectedAlbumId});
+const AlbumsPanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) => {
+	const isCovered = !!openedDetail;
+	const {data: albums = NO_ALBUMS, isLoading, error, refetch} = useAlbums({poll: !isCovered});
 	const [sort, setSort] = useAlbumSort();
 	const [query, setQuery] = useState('');
 	const [isTyping, setIsTyping] = useState(false);
@@ -31,15 +30,15 @@ const AlbumsPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 	const sections = useAlbumSections(visibleAlbums, sort, albums);
 	const {showFromStart} = sections;
 
-	const handleSelectAlbum = useCallback((albumId: string) => {
-		setSelectedAlbumId(albumId);
-	}, []);
+	const handleSelectAlbum = useCallback((albumId: string) => onOpenDetail({kind: 'album', albumId}), [onOpenDetail]);
+	useFocusOnReturn(openedDetail?.kind === 'album' ? openedDetail.albumId : null, albumCardSpotlightId);
 
-	const handleBack = useCallback(() => {
-		setSelectedAlbumId(null);
-		void refetch();
-	}, [refetch]);
-	useFocusOnReturn(selectedAlbumId, albumCardSpotlightId);
+	// The list comes back without a mount, which is all useAlbums sees.
+	const wasCoveredRef = useRef(isCovered);
+	useEffect(() => {
+		if (wasCoveredRef.current && !isCovered) void refetch();
+		wasCoveredRef.current = isCovered;
+	}, [isCovered, refetch]);
 
 	// A new filter or order is a new list: show it from its start.
 	const changeQuery = useCallback(
@@ -63,11 +62,9 @@ const AlbumsPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 		forceFocus(ALBUM_FILTER_SPOTLIGHT_ID);
 	}, [changeQuery]);
 	// Back undoes the filter before it leaves the app. Not while typing: the popup closes itself.
-	useWebOSKeys({onBack: query && !isTyping && !selectedAlbumId ? clearQuery : undefined});
+	useWebOSKeys({onBack: query && !isTyping && !isCovered ? clearQuery : undefined});
 
-	if (selectedAlbumId) {
-		return <AlbumView albumId={selectedAlbumId} onBack={handleBack} contentWidth={contentWidth} />;
-	}
+	if (isCovered) return null;
 
 	const total = albums.length;
 

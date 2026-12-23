@@ -1,10 +1,11 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {platformBack} from '@enact/webos/application';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import type {Album} from '../domain/types';
+import type {DetailView} from '../types/navigation';
 import {forceFocus} from '../utils/spotlight';
 import AlbumsPanel from './AlbumsPanel';
 
@@ -38,10 +39,6 @@ jest.mock('../components/AlbumCard', () => ({
 		</button>
 	),
 }));
-jest.mock('./AlbumView', () => ({
-	__esModule: true,
-	default: ({onBack}: {onBack: () => void}) => <button onClick={onBack}>close album</button>,
-}));
 jest.mock('@enact/sandstone/Input', () => {
 	const {useRef} = jest.requireActual('react');
 	const InputPopup = ({open, value, onComplete, onClose}: any) => {
@@ -63,6 +60,17 @@ jest.mock('@enact/sandstone/Input', () => {
 	};
 	return {InputPopup};
 });
+
+// The panel and, in place of the page AppLayout puts over it, a way to close that page.
+const CoverablePanel = () => {
+	const [detail, setDetail] = useState<DetailView | null>(null);
+	return (
+		<>
+			<AlbumsPanel contentWidth={1600} openedDetail={detail} onOpenDetail={setDetail} />
+			{detail && <button onClick={() => setDetail(null)}>close album</button>}
+		</>
+	);
+};
 
 const MINUTE = 60 * 1000;
 const album = (albumName: string, dates: Partial<Pick<Album, 'createdAt' | 'endDate'>> = {}): Album => ({
@@ -87,7 +95,7 @@ function setup() {
 		render(
 			<QueryClientProvider client={queryClient}>
 				<RepositoryProvider repository={{getAlbums} as unknown as PhotoRepository}>
-					<AlbumsPanel contentWidth={1600} />
+					<CoverablePanel />
 				</RepositoryProvider>
 			</QueryClientProvider>
 		);

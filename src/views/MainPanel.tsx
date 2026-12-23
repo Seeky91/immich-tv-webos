@@ -16,4 +16,5 @@ const MainPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 	);
 };
 
-export default MainPanel;
+// It stays mounted behind the other views: what opens or closes there must not render it again.
+export default React.memo(MainPanel);

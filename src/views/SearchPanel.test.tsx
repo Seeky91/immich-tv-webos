@@ -51,7 +51,7 @@ async function openSearch(overrides: Partial<PhotoRepository> = {}) {
 	render(
 		<QueryClientProvider client={new QueryClient()}>
 			<RepositoryProvider repository={repository}>
-				<SearchPanel contentWidth={1600} />
+				<SearchPanel contentWidth={1600} openedDetail={null} onOpenDetail={jest.fn()} />
 			</RepositoryProvider>
 		</QueryClientProvider>
 	);
@@ -126,7 +126,7 @@ describe('SearchPanel people list', () => {
 		render(
 			<QueryClientProvider client={new QueryClient()}>
 				<RepositoryProvider repository={{getPeople} as unknown as PhotoRepository}>
-					<SearchPanel contentWidth={1600} />
+					<SearchPanel contentWidth={1600} openedDetail={null} onOpenDetail={jest.fn()} />
 				</RepositoryProvider>
 			</QueryClientProvider>
 		);
