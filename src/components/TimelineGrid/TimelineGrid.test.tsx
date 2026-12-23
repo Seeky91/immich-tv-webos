@@ -1,7 +1,10 @@
 import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import ri from '@enact/ui/resolution';
+import Spotlight from '@enact/spotlight';
+import {spottableClass} from '@enact/spotlight/Spottable';
 import {TimelineGrid} from './TimelineGrid';
+import {focusTimelineViewport} from '../../hooks/useTimelineViewportFocus';
 import type {DayGroup, TimelineAsset, TimelineBucket} from '../../domain/types';
 
 let scrubberProps: {activeIndex: number; onJump: (timeBucket: string) => void} | undefined;
@@ -58,12 +61,12 @@ const buckets: TimelineBucket[] = [
 	{timeBucket: '2026-04-01', count: 5},
 ];
 
-function makeTimeline(loadedMonths = new Map<string, DayGroup[]>()) {
+function makeTimeline(loadedMonths = new Map<string, DayGroup[]>(), failedMonths: string[] = []) {
 	return {
 		scope: {},
 		allBuckets: buckets,
 		loadedMonths,
-		failedMonths: new Set<string>(),
+		failedMonths: new Set(failedMonths),
 		requestMonths: jest.fn(),
 		fetchMonth: jest.fn(),
 	};
@@ -218,5 +221,61 @@ describe('TimelineGrid month skeleton', () => {
 		scrollTo(node, 3200);
 		expect(renderedIds()).toContain('r10');
 		expect(mockCardStyles.get('r6')).toBe(style);
+	});
+});
+
+describe('TimelineGrid months that failed to load', () => {
+	beforeAll(() => Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'}));
+	afterAll(() => Spotlight.terminate());
+
+	const retryButton = () => screen.queryByRole('button', {name: 'Try again'});
+
+	test('say so on screen, and load again from a Try again button that has the focus', () => {
+		const {rerender} = render(<TimelineGrid contentWidth={1920} timeline={makeTimeline()} />);
+		expect(retryButton()).toBeNull();
+
+		// The whole first screen failed: one message, whatever the number of months.
+		const failed = makeTimeline(new Map(), ['2026-07-01', '2026-06-01']);
+		rerender(<TimelineGrid contentWidth={1920} timeline={failed} />);
+		expect(screen.getAllByText('Couldn’t load these photos.')).toHaveLength(1);
+		expect(document.activeElement).toBe(retryButton());
+
+		fireEvent.click(retryButton()!);
+		expect(failed.requestMonths).toHaveBeenLastCalledWith(['2026-07-01'], {retryFailed: true});
+
+		rerender(<TimelineGrid contentWidth={1920} timeline={makeTimeline()} />);
+		expect(retryButton()).toBeNull();
+		expect(screen.getByText('Loading…')).toBeTruthy();
+
+		(focusTimelineViewport as jest.Mock).mockClear();
+		const loaded = new Map([['2026-07-01', [dayGroup('2026-07-04', ['j1'])]]]);
+		mockLayout = layoutFor(loaded, 3000);
+		rerender(<TimelineGrid contentWidth={1920} timeline={makeTimeline(loaded)} />);
+		expect(screen.queryByText('Loading…')).toBeNull();
+		expect(focusTimelineViewport).toHaveBeenCalledTimes(1);
+	});
+
+	test('failing again brings the focus back to Try again', () => {
+		const failed = () => makeTimeline(new Map(), ['2026-07-01']);
+		const {rerender} = render(<TimelineGrid contentWidth={1920} timeline={failed()} />);
+		fireEvent.click(retryButton()!);
+		rerender(<TimelineGrid contentWidth={1920} timeline={makeTimeline()} />);
+		expect(document.activeElement).toBe(document.body);
+		rerender(<TimelineGrid contentWidth={1920} timeline={failed()} />);
+		expect(document.activeElement).toBe(retryButton());
+	});
+
+	test('below loaded photos, are within reach of the D-pad without taking the focus', () => {
+		const loaded = new Map([['2026-07-01', [dayGroup('2026-07-04', ['j1'])]]]);
+		mockLayout = layoutFor(loaded, 1200);
+		render(<TimelineGrid contentWidth={1920} timeline={makeTimeline(loaded, ['2026-06-01'])} />);
+		// June starts 200 px under the screen: Down must find something there.
+		expect(retryButton()).toBeTruthy();
+		expect(document.activeElement).toBe(document.body);
+	});
+
+	test('far from the screen, show nothing', () => {
+		render(<TimelineGrid contentWidth={1920} timeline={makeTimeline(new Map(), ['2026-04-01'])} />);
+		expect(retryButton()).toBeNull();
 	});
 });

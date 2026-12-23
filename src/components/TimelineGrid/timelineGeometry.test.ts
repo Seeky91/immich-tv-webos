@@ -1,4 +1,4 @@
-import {anchoredScrollTop, buildGeometry, itemsInRange} from './timelineGeometry';
+import {anchoredScrollTop, buildGeometry, failedStretches, itemsInRange, noticeTop} from './timelineGeometry';
 import type {DayGroup, TimelineBucket} from '../../domain/types';
 
 const day = (timeBucket: string, count = 1): DayGroup => ({
@@ -111,5 +111,39 @@ describe('anchoredScrollTop', () => {
 		expect(anchoredScrollTop(before, after, 1250, 400)).toBe(1250);
 		const shorter = months({'2026-06-01': [day('2026-06-20')]});
 		expect(anchoredScrollTop(before, shorter, 1250, 400)).toBe(1100);
+	});
+});
+
+describe('failedStretches', () => {
+	const geometry = months({});
+	const stretches = (failed: string[], top: number, bottom: number) =>
+		failedStretches(buckets, new Set(failed), geometry, top, bottom).map((stretch) => [stretch.timeBucket, stretch.top, stretch.bottom]);
+
+	test('joins consecutive failed months, whole even when only a part is in range', () => {
+		expect(stretches(['2026-07-01', '2026-06-01'], 1200, 1500)).toEqual([['2026-07-01', 0, 2000]]);
+		expect(stretches(['2026-07-01', '2026-05-01'], 500, 2500)).toEqual([
+			['2026-07-01', 0, 1000],
+			['2026-05-01', 2000, 3000],
+		]);
+	});
+
+	test('leaves out what is out of range, and everything when nothing failed', () => {
+		expect(stretches(['2026-05-01'], 0, 1500)).toEqual([]);
+		expect(stretches([], 0, 3000)).toEqual([]);
+	});
+});
+
+describe('noticeTop', () => {
+	const stretch = {timeBucket: '2026-06-01', top: 1000, bottom: 5000};
+
+	test('follows the part of the stretch on screen', () => {
+		expect(noticeTop(stretch, 100, 2000, 3000)).toBe(2350);
+		expect(noticeTop(stretch, 100, 500, 1500)).toBe(1150);
+	});
+
+	test('waits at the nearest edge while the stretch is off screen or barely on it', () => {
+		expect(noticeTop(stretch, 100, 0, 900)).toBe(1000);
+		expect(noticeTop(stretch, 100, 50, 1050)).toBe(1000);
+		expect(noticeTop(stretch, 100, 6000, 7000)).toBe(4900);
 	});
 });

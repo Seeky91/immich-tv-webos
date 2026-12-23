@@ -81,6 +81,47 @@ export function bucketIndexAtOffset(bucketOffsets: number[], bucketHeights: numb
 	return Math.max(0, Math.min(bucketOffsets.length - 1, low));
 }
 
+export interface FailedStretch {
+	// Its first month.
+	timeBucket: string;
+	top: number;
+	bottom: number;
+}
+
+/** Runs of consecutive months that failed to load, for those that reach into the range. */
+export function failedStretches(
+	buckets: TimelineBucket[],
+	failedMonths: ReadonlySet<string>,
+	{bucketOffsets, bucketHeights}: Pick<TimelineGeometry, 'bucketOffsets' | 'bucketHeights'>,
+	top: number,
+	bottom: number
+): FailedStretch[] {
+	const stretches: FailedStretch[] = [];
+	if (!failedMonths.size) return stretches;
+	const hasFailed = (index: number) => !!buckets[index] && failedMonths.has(buckets[index]!.timeBucket);
+	let index = bucketIndexAtOffset(bucketOffsets, bucketHeights, Math.max(0, top));
+	while (hasFailed(index) && hasFailed(index - 1)) index--;
+	for (; index < buckets.length && bucketOffsets[index]! < bottom; index++) {
+		if (!hasFailed(index)) continue;
+		let last = index;
+		while (hasFailed(last + 1)) last++;
+		stretches.push({timeBucket: buckets[index]!.timeBucket, top: bucketOffsets[index]!, bottom: bucketOffsets[last]! + bucketHeights[last]!});
+		index = last;
+	}
+	return stretches;
+}
+
+/**
+ * Where a stretch shows its message: in the part on screen, or at the edge nearest to it. A little
+ * above the middle, so that the first month's still counts as the first row (Up leaves the grid).
+ */
+export function noticeTop(stretch: FailedStretch, noticeHeight: number, screenTop: number, screenBottom: number): number {
+	const visibleTop = Math.max(stretch.top, screenTop);
+	const visibleBottom = Math.min(stretch.bottom, screenBottom);
+	const top = visibleTop + (visibleBottom - visibleTop) * 0.4 - noticeHeight / 2;
+	return Math.round(Math.max(stretch.top, Math.min(stretch.bottom - noticeHeight, top)));
+}
+
 /**
  * Scroll position in `next` that keeps on-screen content where it was in `previous`.
  *

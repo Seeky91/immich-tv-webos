@@ -6,6 +6,8 @@ export const GRID_HORIZONTAL_PADDING_PX = GRID_INSET_LEFT_PX + GRID_INSET_RIGHT_
 // Must match .dateHeader height in DateHeader.module.less.
 export const BUCKET_HEADER_HEIGHT_PX = 128;
 export const BUCKET_HEADER_MARGIN_PX = 40;
+// Message and Try again button over months that failed to load. Under the shortest month estimate.
+export const FAILED_NOTICE_HEIGHT_PX = 320;
 // Runtime CSS px at FHD. Must match .rail width in NavigationRail.module.less,
 // which is authored in 4K-space px (360px there = 180 CSS px at FHD).
 export const SIDEBAR_WIDTH = 180;
