@@ -143,7 +143,6 @@ export class ImmichRepository implements PhotoRepository {
 		const response = await this.client.fetch<PeopleResponse>('/people');
 		return response.people
 			.filter((p) => !p.isHidden)
-			.sort((a, b) => (b.assetCount ?? 0) - (a.assetCount ?? 0))
 			.slice(0, PEOPLE_LIMIT)
 			.map((p) => this.mapPerson(p));
 	}

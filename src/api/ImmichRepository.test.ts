@@ -17,6 +17,15 @@ const userCredentialsConfig: UserCredentialsConfig = {
 
 const repoWithFetch = (fetch: jest.Mock) => new ImmichRepository({fetch} as unknown as APIClient);
 
+describe('ImmichRepository people', () => {
+	test('keeps the order of the server (named first, then by number of photos)', async () => {
+		const people = Array.from({length: 60}, (_, i) => ({id: `p${i}`, name: i < 3 ? `Name ${i}` : ''}));
+		const fetch = jest.fn().mockResolvedValue({people});
+		const result = await repoWithFetch(fetch).getPeople();
+		expect(result.map((person) => person.id)).toEqual(people.slice(0, 50).map((person) => person.id));
+	});
+});
+
 describe('ImmichRepository timeline endpoints', () => {
 	test('getBuckets requests the main timeline with explicit visibility filters', async () => {
 		const fetch = jest.fn().mockResolvedValue([{timeBucket: '2026-03-01', count: 2}]);
