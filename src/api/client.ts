@@ -10,18 +10,18 @@ export class APIError extends Error {
 	}
 }
 
+// Root of the API for an address as the user typed it.
+export function apiBaseUrl(address: string): string {
+	const normalized = address.trim().replace(/\/+$/, '');
+	return normalized.endsWith('/api') ? normalized : `${normalized}/api`;
+}
+
 export class APIClient {
 	private baseUrl: string;
 	private authConfig: AuthConfig;
 
 	constructor(config: AuthConfig) {
-		let normalized = config.baseUrl.trim();
-		normalized = normalized.replace(/\/+$/, '');
-		if (!normalized.endsWith('/api')) {
-			normalized = `${normalized}/api`;
-		}
-
-		this.baseUrl = normalized;
+		this.baseUrl = apiBaseUrl(config.baseUrl);
 		this.authConfig = config;
 	}
 

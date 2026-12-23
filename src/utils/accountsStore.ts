@@ -1,3 +1,4 @@
+import {apiBaseUrl} from '../api/client';
 import {AuthMethod} from '../api/types';
 import {randomId} from './uuid';
 
@@ -103,10 +104,45 @@ export function writeAccountsStore(store: AccountsStore): void {
 	localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(store));
 }
 
-export function addAccountToStore(store: AccountsStore, account: Account): AccountsStore {
+const isSameServer = (a: Account, b: Account): boolean => {
+	const [serverA, serverB] = [a, b].map(({baseUrl}) => apiBaseUrl(baseUrl).replace(/^https?:\/\/[^/]+/i, (host) => host.toLowerCase()));
+	return serverA === serverB;
+};
+
+const isSameLogin = (a: Account, b: Account): boolean => {
+	if (a.method !== b.method || !isSameServer(a, b)) return false;
+	if (a.method === AuthMethod.API_KEY) return a.apiKey === b.apiKey;
+	// Immich lowercases emails itself.
+	return !!a.email && a.email.trim().toLowerCase() === b.email?.trim().toLowerCase();
+};
+
+/**
+ * Stores the account that just signed in; the one to open is the store's last active account.
+ * An account already listed is renewed under its own id: a second entry would leave the default, and so
+ * every launch, on the dead session. Versions before 1.7.3 did add one, so all the copies are renewed.
+ * `refusedId`: the account its server has just refused, if any.
+ */
+export function storeSignIn(store: AccountsStore, account: Account, refusedId: string | null): AccountsStore {
+	const known = store.accounts.filter(a => isSameLogin(a, account));
+	const opened = known.find(a => a.id === refusedId) ?? known[0];
+	if (opened) {
+		return {
+			...store,
+			accounts: store.accounts.map(a => (known.includes(a) ? {...a, accessToken: account.accessToken} : a)),
+			lastActiveAccountId: opened.id,
+		};
+	}
+	// Nothing says whose an API key is: the new one is taken for the replacement of the default account
+	// that no longer opens. The old entry stays listed.
+	const refusedDefault = store.accounts.find(a => a.id === refusedId && a.id === store.defaultAccountId);
+	const isReplacement =
+		!!refusedDefault &&
+		isSameServer(refusedDefault, account) &&
+		[refusedDefault, account].some(a => a.method === AuthMethod.API_KEY);
 	return {
 		...store,
 		accounts: [...store.accounts, account],
+		defaultAccountId: isReplacement ? account.id : store.defaultAccountId,
 		lastActiveAccountId: account.id,
 	};
 }

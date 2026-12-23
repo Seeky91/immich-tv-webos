@@ -2,7 +2,7 @@ import {AuthMethod} from '../api/types';
 import {
 	readAccountsStore,
 	writeAccountsStore,
-	addAccountToStore,
+	storeSignIn,
 	removeAccountFromStore,
 	setDefaultInStore,
 	setLastActiveInStore,
@@ -119,18 +119,71 @@ describe('mutators', () => {
 	const a: Account = {id: 'a', baseUrl: 'http://a', method: AuthMethod.API_KEY, apiKey: 'ka', addedAt: 1};
 	const b: Account = {id: 'b', baseUrl: 'http://b', method: AuthMethod.API_KEY, apiKey: 'kb', addedAt: 2};
 
-	test('addAccountToStore appends and sets lastActive', () => {
-		const next = addAccountToStore(base, a);
+	test('storeSignIn appends a new account and sets lastActive', () => {
+		const next = storeSignIn(base, a, null);
 		expect(next.accounts).toEqual([a]);
 		expect(next.lastActiveAccountId).toBe('a');
 		expect(next.defaultAccountId).toBeNull();
 	});
 
-	test('addAccountToStore preserves existing default', () => {
+	test('storeSignIn preserves existing default', () => {
 		const initial = {...base, accounts: [a], defaultAccountId: 'a', lastActiveAccountId: 'a'};
-		const next = addAccountToStore(initial, b);
+		const next = storeSignIn(initial, b, null);
 		expect(next.defaultAccountId).toBe('a');
 		expect(next.lastActiveAccountId).toBe('b');
+	});
+
+	describe('storeSignIn on a server already in the list', () => {
+		const login = (id: string, email: string, accessToken: string, baseUrl = 'http://immich.local:2283'): Account => ({
+			id,
+			baseUrl,
+			method: AuthMethod.USER_CREDENTIALS,
+			email,
+			accessToken,
+			addedAt: 1,
+		});
+		const key = (id: string, apiKey: string): Account => ({id, baseUrl: 'http://immich.local:2283', method: AuthMethod.API_KEY, apiKey, addedAt: 1});
+		const of = (accounts: Account[], defaultAccountId: string | null = null): AccountsStore => ({...base, accounts, defaultAccountId, lastActiveAccountId: accounts[0]!.id});
+
+		test('same email: renews the entry in place, however the address was typed', () => {
+			const next = storeSignIn(of([login('old', 'me@x', 'dead'), a], 'old'), login('new', 'Me@X', 'fresh', 'HTTP://Immich.local:2283/api/'), 'old');
+			expect(next.accounts).toEqual([login('old', 'me@x', 'fresh'), a]);
+			expect(next.lastActiveAccountId).toBe('old');
+			expect(next.defaultAccountId).toBe('old');
+		});
+
+		test('copies left by older versions are all renewed and none is removed', () => {
+			const next = storeSignIn(of([login('copy1', 'me@x', 'dead'), login('copy2', 'me@x', 'valid')], 'copy2'), login('new', 'me@x', 'fresh'), 'copy2');
+			expect(next.accounts).toEqual([login('copy1', 'me@x', 'fresh'), login('copy2', 'me@x', 'fresh')]);
+			expect(next.lastActiveAccountId).toBe('copy2');
+		});
+
+		test.each([
+			['another email', login('new', 'you@x', 't')],
+			['another server', login('new', 'me@x', 't', 'http://other.local')],
+			['another port', login('new', 'me@x', 't', 'http://immich.local')],
+		])('%s is another account, and the refused default stays', (_, account) => {
+			const next = storeSignIn(of([login('old', 'me@x', 'dead')], 'old'), account, 'old');
+			expect(next.accounts).toEqual([login('old', 'me@x', 'dead'), account]);
+			expect(next.defaultAccountId).toBe('old');
+		});
+
+		test('same API key: no second entry', () => {
+			const next = storeSignIn(of([key('old', 'k')]), key('new', 'k'), null);
+			expect(next.accounts).toEqual([key('old', 'k')]);
+			expect(next.lastActiveAccountId).toBe('old');
+		});
+
+		test('a new key takes over the default from a refused one, which stays listed', () => {
+			const next = storeSignIn(of([key('old', 'dead')], 'old'), key('new', 'k'), 'old');
+			expect(next.accounts).toHaveLength(2);
+			expect(next.defaultAccountId).toBe('new');
+		});
+
+		test('a new key leaves a default that still works, or that was refused by another server', () => {
+			expect(storeSignIn(of([key('old', 'k1')], 'old'), key('new', 'k2'), null).defaultAccountId).toBe('old');
+			expect(storeSignIn(of([b], 'b'), key('new', 'k2'), 'b').defaultAccountId).toBe('b');
+		});
 	});
 
 	test('removeAccountFromStore drops the account and clears defaults pointing at it', () => {

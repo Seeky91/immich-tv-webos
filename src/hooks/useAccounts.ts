@@ -6,7 +6,7 @@ import type {PhotoRepository} from '../domain/PhotoRepository';
 import {
 	readAccountsStore,
 	writeAccountsStore,
-	addAccountToStore,
+	storeSignIn,
 	removeAccountFromStore,
 	setDefaultInStore,
 	setLastActiveInStore,
@@ -41,6 +41,9 @@ export const useAccounts = () => {
 	const [store, setStore] = useState<AccountsStore>(getInitial);
 	const [activeAccountId, setActiveAccountId] = useState<string | null>(() => resolveActiveId(getInitial()));
 	const [repository, setRepository] = useState<PhotoRepository | null>(null);
+	// Changes each time an account is opened, the same one included: what was loaded before is out of date.
+	const [sessionId, setSessionId] = useState(0);
+	const [refusedAccountId, setRefusedAccountId] = useState<string | null>(null);
 	const [isValidating, setIsValidating] = useState<boolean>(() => resolveActiveId(getInitial()) !== null);
 	const [validationError, setValidationError] = useState('');
 	// Numbers the openings: the answer of a server that is slow, or down, must not undo a later choice.
@@ -49,6 +52,14 @@ export const useAccounts = () => {
 	const persist = useCallback((next: AccountsStore) => {
 		writeAccountsStore(next);
 		setStore(next);
+	}, []);
+
+	const open = useCallback((account: Account, opening: number) => {
+		setRepository(new ImmichRepository(new APIClient(accountToConfig(account))));
+		setActiveAccountId(account.id);
+		setSessionId(opening);
+		setRefusedAccountId(null);
+		setIsValidating(false);
 	}, []);
 
 	const activate = useCallback(async (id: string | null) => {
@@ -70,11 +81,12 @@ export const useAccounts = () => {
 		const isStillWanted = () => opening === openingRef.current && readAccountsStore().accounts.some(a => a.id === id);
 		setIsValidating(true);
 		setValidationError('');
+		setRefusedAccountId(null);
 		try {
-			const client = new APIClient(accountToConfig(account));
-			const ok = await validateAuth(client);
+			const ok = await validateAuth(new APIClient(accountToConfig(account)));
 			if (!isStillWanted()) return;
 			if (!ok) {
+				setRefusedAccountId(id);
 				setValidationError(
 					account.method === AuthMethod.API_KEY
 						? 'The server no longer accepts this API key. Add the account again with a new key.'
@@ -84,8 +96,7 @@ export const useAccounts = () => {
 				setActiveAccountId(id);
 				return;
 			}
-			setRepository(new ImmichRepository(client));
-			setActiveAccountId(id);
+			open(account, opening);
 		} catch (error) {
 			console.error('[useAccounts] validation failed', error);
 			if (!isStillWanted()) return;
@@ -95,25 +106,22 @@ export const useAccounts = () => {
 		} finally {
 			if (opening === openingRef.current) setIsValidating(false);
 		}
-	}, []);
+	}, [open]);
 
 	// Stores a new sign-in, then opens it unless another account was opened while its server was answering.
 	const openSignIn = useCallback(
 		(account: Account, startedAt: number) => {
 			// Read again: the list may have changed since the form was submitted.
 			const stored = readAccountsStore();
-			const next = addAccountToStore(stored, account);
+			const next = storeSignIn(stored, account, refusedAccountId);
 			if (openingRef.current !== startedAt && stored.accounts.length > 0) {
 				persist({...next, lastActiveAccountId: stored.lastActiveAccountId});
 				return;
 			}
 			persist(next);
-			openingRef.current++;
-			setIsValidating(false);
-			setRepository(new ImmichRepository(new APIClient(accountToConfig(account))));
-			setActiveAccountId(account.id);
+			open(next.accounts.find(a => a.id === next.lastActiveAccountId) ?? account, ++openingRef.current);
 		},
-		[persist],
+		[open, persist, refusedAccountId],
 	);
 
 	useEffect(() => {
@@ -244,6 +252,7 @@ export const useAccounts = () => {
 			activeAccountId,
 			defaultAccountId: store.defaultAccountId,
 			repository,
+			sessionId,
 			isValidating,
 			validationError,
 			addAccount,
@@ -256,6 +265,7 @@ export const useAccounts = () => {
 			store,
 			activeAccountId,
 			repository,
+			sessionId,
 			isValidating,
 			validationError,
 			addAccount,

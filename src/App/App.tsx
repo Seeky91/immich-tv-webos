@@ -25,6 +25,7 @@ const AppBase: React.FC = () => {
 		activeAccountId,
 		defaultAccountId,
 		repository,
+		sessionId,
 		isValidating,
 		validationError,
 		addAccount,
@@ -84,9 +85,9 @@ const AppBase: React.FC = () => {
 					},
 				}),
 			}),
-		// Re-create only when activeAccountId changes (cache reset on account switch).
+		// Re-create only when an account is opened, be it the same one after signing in again.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[activeAccountId],
+		[sessionId],
 	);
 
 	// Branch 1: no accounts at all → first-launch flow
@@ -146,7 +147,7 @@ const AppBase: React.FC = () => {
 	// Branch 3: repository ready
 	return (
 		<QueryClientProvider client={queryClient}>
-			<RepositoryProvider key={activeAccountId ?? undefined} repository={repository}>
+			<RepositoryProvider key={sessionId} repository={repository}>
 				<div className={css.app}>
 					{validationError && (
 						<div className={css.toast}>{validationError}</div>

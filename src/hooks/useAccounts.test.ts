@@ -132,7 +132,7 @@ describe('answers arriving out of order', () => {
 		})) as unknown as typeof fetch;
 		return {answer: () => answer()};
 	};
-	const renderOpened = async (accounts: Account[]) => {
+	const openOn = async (accounts: Account[]) => {
 		seed(accounts);
 		const {result} = renderHook(() => useAccounts());
 		await waitFor(() => expect(result.current.repository).not.toBeNull());
@@ -140,7 +140,7 @@ describe('answers arriving out of order', () => {
 	};
 
 	test('a slow failure does not undo a later switch', async () => {
-		const result = await renderOpened([a, b, c]);
+		const result = await openOn([a, b, c]);
 		const slow = pendingValidation();
 		act(() => result.current.switchTo('b'));
 		await act(async () => result.current.switchTo('c'));
@@ -152,7 +152,7 @@ describe('answers arriving out of order', () => {
 	});
 
 	test('a slow success does not undo a later switch either', async () => {
-		const result = await renderOpened([a, b, c]);
+		const result = await openOn([a, b, c]);
 		const slow = pendingValidation();
 		act(() => result.current.switchTo('b'));
 		await act(async () => result.current.switchTo('c'));
@@ -162,7 +162,7 @@ describe('answers arriving out of order', () => {
 	});
 
 	test('an account removed while its server is being asked is not opened', async () => {
-		const result = await renderOpened([a, b]);
+		const result = await openOn([a, b]);
 		const slow = pendingValidation();
 		act(() => result.current.switchTo('b'));
 		act(() => result.current.removeAccount('b'));
@@ -172,7 +172,7 @@ describe('answers arriving out of order', () => {
 	});
 
 	test('an account removed while another one signs in stays removed', async () => {
-		const result = await renderOpened([a, b]);
+		const result = await openOn([a, b]);
 		const server = pendingSignIn();
 		let submission: Promise<unknown> = Promise.resolve();
 		act(() => { submission = result.current.addAccount(signIn); });
@@ -183,7 +183,7 @@ describe('answers arriving out of order', () => {
 	});
 
 	test('a sign-in answered after a switch is stored without leaving the account picked meanwhile', async () => {
-		const result = await renderOpened([a, b]);
+		const result = await openOn([a, b]);
 		const server = pendingSignIn();
 		let submission: Promise<unknown> = Promise.resolve();
 		act(() => { submission = result.current.addAccount(signIn); });
@@ -195,7 +195,7 @@ describe('answers arriving out of order', () => {
 	});
 
 	test('a sign-in answered once every account is gone opens', async () => {
-		const result = await renderOpened([a]);
+		const result = await openOn([a]);
 		const server = pendingSignIn();
 		let submission: Promise<unknown> = Promise.resolve();
 		act(() => { submission = result.current.addAccount(signIn); });
@@ -276,6 +276,49 @@ describe('addPairedAccount', () => {
 		});
 		expect(login).toMatchObject({success: false});
 		expect(result.current.accounts).toHaveLength(0);
+	});
+});
+
+describe('signing in again', () => {
+	const expired: Account = {id: 'old', baseUrl: 'http://immich.local', method: AuthMethod.USER_CREDENTIALS, email: 'q@e.fr', accessToken: 'dead', addedAt: 1};
+	const paired = {baseUrl: 'http://immich.local/', email: 'Q@e.fr', accessToken: 'fresh'};
+	const signInAgain = async (accounts: Account[], defaultAccountId?: string) => {
+		mockValidate.mockResolvedValueOnce(false);
+		seed(accounts, {defaultAccountId});
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.isValidating).toBe(false));
+		await act(async () => { await result.current.addPairedAccount(paired); });
+		return result;
+	};
+
+	test('renews the stored account and opens a new session on it', async () => {
+		const result = await signInAgain([expired], 'old');
+		expect(result.current.accounts).toEqual([{...expired, accessToken: 'fresh'}]);
+		expect(result.current.activeAccountId).toBe('old');
+		expect(result.current.repository).not.toBeNull();
+		const {sessionId} = result.current;
+		await act(async () => { await result.current.addPairedAccount({...paired, accessToken: 'fresher'}); });
+		expect(result.current.activeAccountId).toBe('old');
+		expect(result.current.sessionId).not.toBe(sessionId);
+	});
+
+	test('the next launch opens the default account again', async () => {
+		await signInAgain([expired], 'old');
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.repository).not.toBeNull());
+		expect(result.current.activeAccountId).toBe('old');
+	});
+
+	test('a refused default API key leaves its place to the new key', async () => {
+		const deadKey: Account = {id: 'key', baseUrl: 'http://immich.local', method: AuthMethod.API_KEY, apiKey: 'dead', addedAt: 1};
+		mockValidate.mockResolvedValueOnce(false);
+		seed([deadKey], {defaultAccountId: 'key'});
+		global.fetch = jest.fn(async () => ({ok: true, status: 200, text: async () => '{}'})) as unknown as typeof fetch;
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.isValidating).toBe(false));
+		await act(async () => { await result.current.addAccount({method: AuthMethod.API_KEY, baseUrl: 'http://immich.local', apiKey: 'new'}); });
+		expect(result.current.accounts.map(x => x.apiKey)).toEqual(['dead', 'new']);
+		expect(result.current.defaultAccountId).toBe(result.current.accounts[1]?.id);
 	});
 });
 
