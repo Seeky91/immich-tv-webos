@@ -1,0 +1,498 @@
+import React from 'react';
+import {QueryClient, QueryClientProvider, focusManager} from '@tanstack/react-query';
+import {act, fireEvent, render, screen} from '@testing-library/react';
+import Spotlight from '@enact/spotlight';
+import {spottableClass} from '@enact/spotlight/Spottable';
+import {FloatingLayerDecorator} from '@enact/ui/FloatingLayer';
+import {APIError} from '../api/client';
+import {RepositoryProvider} from '../domain/RepositoryContext';
+import type {PhotoRepository} from '../domain/PhotoRepository';
+import type {TimelineAsset, TimelineScope} from '../domain/types';
+import {useWebOSKeys} from '../hooks/useWebOSKeys';
+import {SCREEN, simulateScreen} from '../testing/simulatedScreen';
+import AppLayout from './AppLayout';
+
+// The library changes on the server while the app is open. Everything is real but the server and the page geometry.
+// A row of five photos a day, two days a month: a month is about as high as the screen.
+const MONTHS = ['2026-07', '2026-06', '2026-05', '2026-04', '2026-03', '2026-02'];
+const TWO_MINUTES = 2 * 60 * 1000;
+const takePhoto = (id: string, day: string, hour = 12): TimelineAsset => ({id, type: 'IMAGE', ratio: 0.65, localDateTime: `${day}T${hour < 10 ? '0' : ''}${hour}:00:00.000Z`, durationSeconds: null});
+const takePhotos = (month: string) => [20, 10].flatMap((date) => [0, 1, 2, 3, 4].map((i) => takePhoto(`${month}-${date}#${i}`, `${month}-${date}`, 20 - i)));
+
+let server: {
+	photos: TimelineAsset[];
+	albums: Record<string, string[]>;
+	names: Record<string, string>;
+	people: Record<string, string[]>;
+	isDown: boolean;
+	/** The months asked for, or "index". */
+	asked: string[];
+};
+const addPhoto = (id: string, day: string, hour?: number) => {
+	server.photos = [...server.photos, takePhoto(id, day, hour)].sort((a, b) => b.localDateTime.localeCompare(a.localDateTime));
+};
+const deletePhotos = (...ids: string[]) => {
+	server.photos = server.photos.filter(({id}) => !ids.includes(id));
+};
+const photosOf = (scope: TimelineScope = {kind: 'main'}) => {
+	if (scope.kind === 'main') return server.photos;
+	const ids = scope.kind === 'album' ? server.albums[scope.albumId]! : server.people[scope.personId]!;
+	return server.photos.filter(({id}) => ids.includes(id));
+};
+const ask = async (what?: string) => {
+	if (what) server.asked.push(what);
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	if (server.isDown) throw new APIError('Bad gateway', 502);
+};
+const repository = {
+	getBuckets: async (scope: TimelineScope) => {
+		await ask('index');
+		const months = photosOf(scope).map(({localDateTime}) => `${localDateTime.slice(0, 7)}-01`);
+		return Array.from(new Set(months)).map((timeBucket) => ({timeBucket, count: months.filter((month) => month === timeBucket).length}));
+	},
+	getBucketAssets: async (timeBucket: string, scope: TimelineScope) => {
+		await ask(timeBucket.slice(0, 7));
+		return photosOf(scope).filter(({localDateTime}) => localDateTime.startsWith(timeBucket.slice(0, 7))).map((photo) => ({...photo}));
+	},
+	getAlbums: async () => {
+		await ask();
+		return Object.keys(server.albums).map((id) => ({id, albumName: id, description: '', albumThumbnailAssetId: null, assetCount: server.albums[id]!.length, createdAt: ''}));
+	},
+	getAlbum: async (id: string) => {
+		await ask();
+		return {id, albumName: server.names[id] ?? id, description: '', albumThumbnailAssetId: null, assetCount: server.albums[id]!.length, createdAt: '', order: 'desc', isShared: false};
+	},
+	getPeople: async () => Object.keys(server.people).map((name) => ({id: name, name, assetCount: 0})),
+	thumbnailUrl: (id: string) => `/thumbnail/${id}`,
+	previewUrl: (id: string) => `/preview/${id}`,
+	faceUrl: (id: string) => `/face/${id}`,
+} as unknown as PhotoRepository;
+
+// Whole journeys, on a machine that may be busy.
+jest.setTimeout(30 * 1000);
+
+const Layer = FloatingLayerDecorator('div') as React.ComponentType<{children: React.ReactNode}>;
+const onCommit = jest.fn();
+let queryClient: QueryClient;
+const App: React.FC = () => {
+	useWebOSKeys();
+	return (
+		<QueryClientProvider client={queryClient}>
+			<RepositoryProvider repository={repository}>
+				<Layer>
+					<React.Profiler id="app" onRender={onCommit}>
+						<AppLayout onOpenAccount={() => {}} accountLetter="Q" accountGradient="#123456" />
+					</React.Profiler>
+				</Layer>
+			</RepositoryProvider>
+		</QueryClientProvider>
+	);
+};
+
+/** Time goes by, in steps: React only renders between two of them. */
+const settle = async (ms = 1500) => {
+	for (let i = 0; i < 10; i++) await act(() => jest.advanceTimersByTimeAsync(ms / 10));
+};
+const KEYS = {ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, GoBack: 461};
+const press = async (key: keyof typeof KEYS, times = 1) => {
+	for (let i = 0; i < times; i++) {
+		const target = document.activeElement ?? document.body;
+		fireEvent.keyDown(target, {key, keyCode: KEYS[key]});
+		fireEvent.keyUp(target, {key, keyCode: KEYS[key]});
+		await act(() => jest.advanceTimersByTimeAsync(50));
+	}
+};
+const choose = async (text: string) => {
+	const control = Array.from(document.querySelectorAll<HTMLElement>(`.${spottableClass}`)).find((element) => !element.closest('.panelHidden') && element.textContent!.includes(text))!;
+	act(() => void Spotlight.focus(control as never));
+	fireEvent.click(control);
+	await settle();
+};
+const card = (id: string) => Array.from(document.querySelectorAll<HTMLElement>(`[data-asset-id="${id}"]`)).find((element) => !element.closest('.panelHidden'));
+const focusPhoto = async (id: string) => {
+	act(() => void Spotlight.focus(card(id) as never));
+	await settle(50);
+};
+// To the pixel: that is all a browser scrolls by.
+const topOf = (id: string) => Math.round(card(id)!.getBoundingClientRect().top);
+const isInView = (id: string) => !!card(id) && topOf(id) >= 0 && topOf(id) < SCREEN.height;
+const focusedPhoto = () => {
+	const id = document.activeElement!.getAttribute('data-asset-id');
+	return id && isInView(id) ? id : `not a photo on screen: ${id}`;
+};
+const picture = () => document.querySelector('[data-spotlight-id="media-viewer"] img')?.getAttribute('src');
+const setForeground = async (isForeground: boolean) => {
+	jest.spyOn(document, 'visibilityState', 'get').mockReturnValue(isForeground ? 'visible' : 'hidden');
+	act(() => void document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
+	await settle();
+};
+const comeBack = async () => {
+	await setForeground(false);
+	await setForeground(true);
+};
+
+const openPhotos = async () => {
+	render(<App />);
+	await settle();
+	await focusPhoto('2026-07-20#0');
+	server.asked = [];
+};
+/** Goes down to a day of the library, whose photos are all on screen. */
+const goTo = async (day: string) => {
+	while (!focusedPhoto().startsWith(day)) await press('ArrowDown');
+	await settle();
+	server.asked = [];
+};
+const goToMay = () => goTo('2026-05-20');
+
+beforeEach(() => {
+	jest.useFakeTimers();
+	localStorage.clear();
+	queryClient = new QueryClient();
+	server = {photos: MONTHS.flatMap(takePhotos), albums: {Italy: []}, names: {}, people: {Zoe: []}, isDown: false, asked: []};
+	server.albums.Italy = server.people.Zoe = server.photos.map(({id}) => id);
+	simulateScreen();
+	Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'});
+	Spotlight.setPointerMode(false);
+});
+afterEach(() => {
+	// The clock starts again with each test: no arrow is pressed any more.
+	fireEvent.blur(window);
+	Spotlight.terminate();
+	jest.restoreAllMocks();
+	jest.useRealTimers();
+	focusManager.setFocused(undefined);
+});
+
+describe('photos added and deleted on the server', () => {
+	test('show in Photos on the way back from another view', async () => {
+		await openPhotos();
+		await choose('Albums');
+		addPhoto('new', '2026-07-21');
+		deletePhotos('2026-07-20#1');
+		await choose('Photos');
+		expect(isInView('new')).toBe(true);
+		expect(card('2026-07-20#1')).toBeUndefined();
+	});
+
+	test('show in Photos when the app comes back to the foreground', async () => {
+		await openPhotos();
+		addPhoto('new', '2026-07-21');
+		await comeBack();
+		expect(isInView('new')).toBe(true);
+	});
+
+	test('show in Photos within two minutes while it is on screen, not behind another view', async () => {
+		await openPhotos();
+		addPhoto('new', '2026-07-21');
+		await settle(TWO_MINUTES);
+		expect(isInView('new')).toBe(true);
+
+		await choose('Search');
+		server.asked = [];
+		await settle(3 * TWO_MINUTES);
+		expect(server.asked).toEqual([]);
+	});
+
+	test('show in an album opened again, count included, and in one that stays open', async () => {
+		await openPhotos();
+		await choose('Albums');
+		await choose('Italy');
+		expect(focusedPhoto()).toBe('2026-07-20#0');
+		expect(screen.getByText('60 items')).toBeTruthy();
+		await press('GoBack');
+		await settle();
+
+		addPhoto('new', '2026-07-21');
+		server.albums.Italy!.push('new');
+		server.names.Italy = 'Rome';
+		await choose('Italy');
+		expect(screen.getByText('Rome')).toBeTruthy();
+		expect(focusedPhoto()).toBe('new');
+		expect(screen.getByText('61 items')).toBeTruthy();
+
+		deletePhotos('new', '2026-07-20#0');
+		await settle(TWO_MINUTES);
+		expect(focusedPhoto()).toBe('2026-07-20#1');
+		expect(screen.getByText('59 items')).toBeTruthy();
+	});
+
+	test('show among the photos of a person', async () => {
+		await openPhotos();
+		await choose('Search');
+		await choose('Zoe');
+		expect(isInView('2026-07-20#0')).toBe(true);
+		addPhoto('new', '2026-07-21');
+		server.people.Zoe!.push('new');
+		await comeBack();
+		expect(isInView('new')).toBe(true);
+	});
+
+	test('an album that loses its last photo says it is empty, and Back still has the focus', async () => {
+		server.albums.Italy = ['2026-07-20#0'];
+		await openPhotos();
+		await choose('Albums');
+		await choose('Italy');
+		server.albums.Italy = [];
+		await comeBack();
+		expect(screen.getByText('This album is empty.')).toBeTruthy();
+		expect(document.activeElement!.getAttribute('data-spotlight-id')).toMatch(/^grid-back/);
+
+		// And goes on saying it, whatever happens next.
+		server.isDown = true;
+		await comeBack();
+		await settle(20000);
+		expect(screen.getByText('This album is empty.')).toBeTruthy();
+		server.isDown = false;
+		server.albums.Italy = ['2026-07-20#0'];
+		await comeBack();
+		expect(isInView('2026-07-20#0')).toBe(true);
+	});
+});
+
+describe('what it takes', () => {
+	test('nothing has changed: the index and the months on screen, and nothing renders', async () => {
+		await openPhotos();
+		await goToMay();
+		onCommit.mockClear();
+		await settle(TWO_MINUTES);
+		expect(server.asked[0]).toBe('index');
+		expect(server.asked.slice(1).every((month) => ['2026-06', '2026-05', '2026-04'].includes(month))).toBe(true);
+		expect(onCommit).not.toHaveBeenCalled();
+	});
+
+	test('a photo added and another deleted in the month on screen, whose count stays the same', async () => {
+		await openPhotos();
+		await goToMay();
+		addPhoto('new', '2026-05-20', 1);
+		deletePhotos('2026-05-20#4');
+		await comeBack();
+		expect(isInView('new')).toBe(true);
+		expect(card('2026-05-20#4')).toBeUndefined();
+	});
+
+	test('a month that has changed away from the screen waits for the user to go there', async () => {
+		await openPhotos();
+		await goTo('2026-04-10');
+		addPhoto('new', '2026-07-21');
+		await comeBack();
+		expect(server.asked).not.toContain('2026-07');
+		await press('ArrowUp', 20);
+		await settle();
+		expect(server.asked).toContain('2026-07');
+		await press('ArrowUp', 5);
+		expect(focusedPhoto()).toBe('new');
+	});
+
+	test('nothing is done while an arrow is held', async () => {
+		await openPhotos();
+		addPhoto('new', '2026-07-21');
+		deletePhotos('2026-06-10#0');
+		for (let i = 0; i < 30; i++) {
+			if (i === 5) act(() => void document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
+			fireEvent.keyDown(document.activeElement!, {key: 'ArrowRight', keyCode: 39});
+			await act(() => jest.advanceTimersByTimeAsync(300));
+			expect(card('new')).toBeUndefined();
+		}
+		expect(server.asked).toEqual(['index']);
+		fireEvent.keyUp(document.activeElement!, {key: 'ArrowRight', keyCode: 39});
+		await settle();
+		expect(isInView('new')).toBe(true);
+	});
+});
+
+describe('nothing moves under the eyes of the user', () => {
+	const snapshot = () => Array.from(document.querySelectorAll<HTMLElement>('.panelActive [data-asset-id]')).map((element) => element.getAttribute('data-asset-id')!).filter(isInView).map((id) => [id, topOf(id)]);
+
+	test('photos that come and go above the screen, in new months and old ones', async () => {
+		await openPhotos();
+		await goToMay();
+		const focused = focusedPhoto();
+		const before = snapshot();
+		addPhoto('august', '2026-08-01');
+		addPhoto('july', '2026-07-21');
+		deletePhotos(...takePhotos('2026-06').map(({id}) => id));
+		await comeBack();
+		expect(focusedPhoto()).toBe(focused);
+		const inMay = ([id]: (string | number)[]) => String(id).startsWith('2026-05');
+		expect(snapshot().filter(inMay)).toEqual(before.filter(inMay));
+	});
+
+	test('photos added to the day in focus leave its row in place', async () => {
+		await openPhotos();
+		await goToMay();
+		const focused = '2026-05-20#4';
+		await focusPhoto(focused);
+		const top = topOf(focused);
+		for (let i = 0; i < 12; i++) addPhoto(`new${i}`, '2026-05-20', 23);
+		await comeBack();
+		expect(focusedPhoto()).toBe(focused);
+		expect(topOf(focused)).toBe(top);
+	});
+
+	test('the photo in focus deleted: the next one takes the focus, or the previous after the last of the day', async () => {
+		await openPhotos();
+		await goToMay();
+		await focusPhoto('2026-05-20#1');
+		const top = topOf('2026-05-20#1');
+		deletePhotos('2026-05-20#1');
+		await comeBack();
+		expect(focusedPhoto()).toBe('2026-05-20#2');
+		expect(topOf('2026-05-20#2')).toBe(top);
+
+		await focusPhoto('2026-05-20#4');
+		deletePhotos('2026-05-20#4');
+		await comeBack();
+		expect(focusedPhoto()).toBe('2026-05-20#3');
+	});
+
+	test('the day in focus deleted, then the whole month', async () => {
+		await openPhotos();
+		await goToMay();
+		deletePhotos(...[0, 1, 2, 3, 4].map((i) => `2026-05-20#${i}`));
+		await comeBack();
+		expect(focusedPhoto()).toBe('2026-05-10#0');
+		deletePhotos(...[0, 1, 2, 3, 4].map((i) => `2026-05-10#${i}`));
+		await comeBack();
+		expect(focusedPhoto()).toBe('2026-04-20#0');
+	});
+
+	test('the focus stays where the user has put it, out of the photos', async () => {
+		await openPhotos();
+		const menu = screen.getByText('Search').closest<HTMLElement>(`.${spottableClass}`)!;
+		act(() => void Spotlight.focus(menu as never));
+		addPhoto('new', '2026-07-21');
+		deletePhotos('2026-07-20#0');
+		await comeBack();
+		expect(isInView('new')).toBe(true);
+		expect(document.activeElement).toBe(menu);
+	});
+
+	test('a photo that has the focus and is scrolled out of sight, with the wheel, does not bring it back', async () => {
+		await openPhotos();
+		act(() => { document.querySelector('.panelActive .scroller')!.scrollTop = 4000; });
+		await settle();
+		expect(document.activeElement).toBe(document.body);
+		addPhoto('new', '2026-07-21');
+		await comeBack();
+		expect(document.activeElement).toBe(document.body);
+	});
+
+	test('the date rail keeps its month selected when another comes in above', async () => {
+		await openPhotos();
+		await goToMay();
+		const rail = document.querySelector<HTMLElement>('.panelActive [role="scrollbar"]')!;
+		act(() => void Spotlight.focus(rail as never));
+		await press('ArrowDown');
+		const month = rail.getAttribute('aria-valuetext');
+		addPhoto('august', '2026-08-01');
+		await comeBack();
+		expect(rail.getAttribute('aria-valuetext')).toBe(month);
+		expect(rail.getAttribute('aria-valuemax')).toBe('7');
+	});
+});
+
+describe('at the very top, new photos come in on screen', () => {
+	test('the first photo has the focus: the new first one takes it', async () => {
+		await openPhotos();
+		addPhoto('july', '2026-07-21');
+		await comeBack();
+		expect(focusedPhoto()).toBe('july');
+		addPhoto('august', '2026-08-01');
+		addPhoto('september', '2026-09-01');
+		await comeBack();
+		expect(focusedPhoto()).toBe('september');
+	});
+
+	test('another photo keeps the focus, unless they push it off the screen', async () => {
+		await openPhotos();
+		await focusPhoto('2026-07-20#2');
+		addPhoto('new', '2026-07-21');
+		await comeBack();
+		expect(isInView('new')).toBe(true);
+		expect(focusedPhoto()).toBe('2026-07-20#2');
+		// Just under the screen, then far below.
+		for (let i = 0; i < 15; i++) addPhoto(`more${i}`, '2026-07-22', 23);
+		await comeBack();
+		expect(focusedPhoto()).toBe('more0');
+		await focusPhoto('more1');
+		for (let i = 0; i < 40; i++) addPhoto(`others${i}`, '2026-07-23', 23);
+		await comeBack();
+		expect(focusedPhoto()).toBe('others0');
+	});
+
+	test('also after a scroll down and back up, which leaves the date half out of view', async () => {
+		await openPhotos();
+		await goToMay();
+		for (let i = 0; i < 40 && focusedPhoto() !== '2026-07-20#0'; i++) await press('ArrowUp');
+		await press('ArrowLeft');
+		await focusPhoto('2026-07-20#0');
+		addPhoto('new', '2026-07-21');
+		await settle();
+		await comeBack();
+		expect(focusedPhoto()).toBe('new');
+	});
+});
+
+describe('behind a photo on the whole screen', () => {
+	test('nothing is asked for and nothing changes; it is all there once closed', async () => {
+		await openPhotos();
+		await focusPhoto('2026-07-20#1');
+		fireEvent.click(card('2026-07-20#1')!);
+		await settle();
+		addPhoto('new', '2026-07-21');
+		deletePhotos('2026-07-20#1');
+		server.asked = [];
+		await settle(2 * TWO_MINUTES);
+		await comeBack();
+		expect(server.asked).toEqual([]);
+		expect(picture()).toBe('/preview/2026-07-20#1');
+		expect(screen.getByText('2 / 60')).toBeTruthy();
+
+		await press('GoBack');
+		await settle();
+		expect(picture()).toBeUndefined();
+		expect(isInView('new')).toBe(true);
+		expect(focusedPhoto()).toBe('2026-07-20#2');
+	});
+
+	test('one opened during a check is not disturbed by its answer', async () => {
+		await openPhotos();
+		deletePhotos('2026-07-20#1');
+		act(() => void document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
+		fireEvent.click(card('2026-07-20#1')!);
+		await settle();
+		expect(picture()).toBe('/preview/2026-07-20#1');
+		expect(screen.getByText('2 / 60')).toBeTruthy();
+		await press('GoBack');
+		await settle();
+		expect(focusedPhoto()).toBe('2026-07-20#2');
+	});
+
+	test('one closed before a check fell due asks for nothing', async () => {
+		await openPhotos();
+		fireEvent.click(card('2026-07-20#1')!);
+		await settle();
+		await press('GoBack');
+		await settle();
+		expect(server.asked).toEqual([]);
+	});
+});
+
+test('a server that is down or slow leaves what is on screen, without a word, until the next check', async () => {
+	await openPhotos();
+	await goToMay();
+	const focused = focusedPhoto();
+	server.isDown = true;
+	addPhoto('new', '2026-05-20', 1);
+	onCommit.mockClear();
+	await settle(TWO_MINUTES + 20000);
+	expect(server.asked.length).toBeGreaterThan(1);
+	expect(focusedPhoto()).toBe(focused);
+	expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+	expect(card('new')).toBeUndefined();
+	server.isDown = false;
+	await settle(TWO_MINUTES);
+	expect(isInView('new')).toBe(true);
+	expect(focusedPhoto()).toBe(focused);
+});

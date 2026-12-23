@@ -83,6 +83,13 @@ export const DateScrubber: React.FC<DateScrubberProps> = React.memo(
 		const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 		const [isFocused, setIsFocused] = useState(false);
 		const [isDragging, setIsDragging] = useState(false);
+		// Months come in and go: the one selected stays selected.
+		const [knownBuckets, setKnownBuckets] = useState(buckets);
+		if (buckets !== knownBuckets) {
+			setKnownBuckets(buckets);
+			const index = buckets.findIndex(({timeBucket}) => timeBucket === knownBuckets[selectedIndex]?.timeBucket);
+			setSelectedIndex(index < 0 ? clampIndex(selectedIndex, buckets.length) : index);
+		}
 		const markers = useMemo(() => buildScrubberMarkers(buckets, bucketHeights), [buckets, bucketHeights]);
 
 		const indexFromClientY = useCallback(

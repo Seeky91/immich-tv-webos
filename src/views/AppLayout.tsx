@@ -4,6 +4,7 @@ import {createSpotlightContainer, forceFocus} from '../utils/spotlight';
 import {NavigationRail} from '../components/NavigationRail/NavigationRail';
 import {DetailPage} from './DetailPage';
 import {VIEWS} from './viewTable';
+import {OnScreenContext} from '../hooks/useIsOnScreen';
 import {useNavigation} from '../hooks/useNavigation';
 import css from './AppLayout.module.less';
 
@@ -55,13 +56,17 @@ const AppLayout: React.FC<AppLayoutProps> = ({onOpenAccount, accountLetter, acco
 					const openedDetail = isActive ? details[0] ?? null : null;
 					return (isActive || staysMounted) && (
 						<div key={id} className={isActive && !openedDetail ? css.panelActive : css.panelHidden}>
-							<Panel contentWidth={contentWidth} openedDetail={openedDetail} onOpenDetail={openDetail} />
+							<OnScreenContext.Provider value={isActive && !openedDetail}>
+								<Panel contentWidth={contentWidth} openedDetail={openedDetail} onOpenDetail={openDetail} />
+							</OnScreenContext.Provider>
 						</div>
 					);
 				})}
 				{details.map((detail, level) => (
 					<PageContainer key={level} spotlightId={pageSpotlightId(level)} className={level === lastLevel ? css.panelActive : css.panelHidden}>
-						<DetailPage detail={detail} onBack={closeDetail} contentWidth={contentWidth} />
+						<OnScreenContext.Provider value={level === lastLevel}>
+							<DetailPage detail={detail} onBack={closeDetail} contentWidth={contentWidth} />
+						</OnScreenContext.Provider>
 					</PageContainer>
 				))}
 			</ViewContainer>

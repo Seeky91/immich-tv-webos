@@ -69,6 +69,7 @@ function makeTimeline(loadedMonths = new Map<string, DayGroup[]>(), failedMonths
 		failedMonths: new Set(failedMonths),
 		requestMonths: jest.fn(),
 		fetchMonth: jest.fn(),
+		setMonthsOnScreen: jest.fn(),
 	};
 }
 

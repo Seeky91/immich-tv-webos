@@ -23,6 +23,14 @@ export const ASSETS_QUERY_CONFIG = {
 	},
 };
 
+// The library changes outside the app, which gets no push updates: a view asks again each time it comes back on
+// screen, and at this pace while it stays there.
+export const REFRESH_INTERVAL_MS = 2 * 60 * 1000;
+export const REFRESH_ON_RETURN = {
+	refetchOnMount: 'always' as const,
+	refetchOnWindowFocus: 'always' as const,
+};
+
 export function useRepositoryQuery<T>(
 	queryKey: QueryKey,
 	fetcher: (r: PhotoRepository) => Promise<T>,

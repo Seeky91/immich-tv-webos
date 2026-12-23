@@ -1,10 +1,13 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {onlineManager, useQueryClient} from '@tanstack/react-query';
-import {ASSETS_QUERY_CONFIG, useRepositoryQuery} from './queryConfig';
+import {onlineManager, useQuery, useQueryClient} from '@tanstack/react-query';
+import {ASSETS_QUERY_CONFIG, REFRESH_INTERVAL_MS, REFRESH_ON_RETURN} from './queryConfig';
+import {useIsOnScreen} from './useIsOnScreen';
 import {useRepository} from '../domain/RepositoryContext';
+import {monthsToRead, withFreshIndex, type LoadedMonth, type TimelineData} from '../domain/timelineData';
 import {groupAssetsByDay} from '../domain/transforms';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import {MAIN_TIMELINE, type DayGroup, type TimelineBucket, type TimelineScope} from '../domain/types';
+import {arrowsAtRest} from '../utils/heldKey';
 
 function scopeKey(scope: TimelineScope): string {
 	switch (scope.kind) {
@@ -31,108 +34,168 @@ export interface Timeline {
 	failedMonths: ReadonlySet<string>;
 	requestMonths: (timeBuckets: string[], options?: RequestMonthsOptions) => void;
 	fetchMonth: (timeBucket: string) => Promise<DayGroup[]>;
+	/** Those on screen are kept up to date closely. Null: something covers them, and nothing changes behind it. */
+	setMonthsOnScreen: (timeBuckets: string[] | null) => void;
 }
 
-// Mutable request-tracking mirrors, replaced wholesale on account or scope switch so completions
+// Months asked for and not loaded, replaced wholesale on account or scope switch so completions
 // belonging to a previous one can be discarded by identity.
-interface MonthMirrors {
+interface MonthRequests {
 	repository: PhotoRepository;
 	scope: string;
-	loaded: Map<string, DayGroup[]>;
 	failed: Set<string>;
 	pending: Set<string>;
 }
 
-type OwnedMonths<T> = {repository: PhotoRepository; scope: string; months: T};
-
-const NO_LOADED_MONTHS: ReadonlyMap<string, DayGroup[]> = new Map();
+const NO_BUCKETS: TimelineBucket[] = [];
+const NO_LOADED_MONTHS: ReadonlyMap<string, LoadedMonth> = new Map();
 const NO_FAILED_MONTHS: ReadonlySet<string> = new Set();
 
 /**
  * Timeline data mirroring the Immich web client's TimelineManager: the bucket index gives a
  * full-month skeleton up front, then each month loads independently — on demand, in parallel,
- * cached for the session — instead of paginating a contiguous window. Jumping anywhere is then
- * just a scroll; already-visited months never refetch.
+ * kept for the session — instead of paginating a contiguous window. Jumping anywhere is then
+ * just a scroll; already-visited months only load again once the library has changed.
  * `null` scope keeps it idle until the caller knows it (e.g. an album's order).
  */
 export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) => {
 	const repository = useRepository();
 	const queryClient = useQueryClient();
+	const isOnScreen = useIsOnScreen();
 	const key = scopeInput ? scopeKey(scopeInput) : '';
-	// Callers may pass a fresh-but-equal object each render; identity follows the key.
+	const isShared = scopeInput?.kind === 'album' && scopeInput.isShared;
+	// Callers may pass a fresh-but-equal object each render; identity follows the content.
 	// eslint-disable-next-line react-hooks/exhaustive-deps
-	const scope = useMemo(() => scopeInput, [key]);
-	const {data: allBuckets, isLoading, isError, error, refetch} = useRepositoryQuery(['timeline-buckets', key], (r) => r.getBuckets(scope!), {
-		staleTime: 10 * 60 * 1000,
-		gcTime: 30 * 60 * 1000,
-		enabled: !!scope,
-	});
-	const buckets = useMemo(() => allBuckets ?? [], [allBuckets]);
+	const scope = useMemo(() => scopeInput, [key, isShared]);
 	const order = scope && 'order' in scope ? scope.order : undefined;
+	const queryKey = useMemo(() => ['timeline', key], [key]);
 
-	// Month state is tagged with its owning repository + scope and derives as empty after a
-	// switch — no reset effect (react-hooks/set-state-in-effect, Enact CI strict), and a late
-	// completion from the previous owner tags itself with it, so it can never surface here.
-	const [loadedState, setLoadedState] = useState<OwnedMonths<ReadonlyMap<string, DayGroup[]>> | null>(null);
-	const [failedState, setFailedState] = useState<OwnedMonths<ReadonlySet<string>> | null>(null);
-	const owns = (state: OwnedMonths<unknown> | null) => !!state && state.repository === repository && state.scope === key;
-	const loadedMonths = owns(loadedState) ? loadedState!.months : NO_LOADED_MONTHS;
-	const failedMonths = owns(failedState) ? failedState!.months : NO_FAILED_MONTHS;
-	const mirrorsRef = useRef<MonthMirrors | null>(null);
+	const readMonth = useCallback(
+		(timeBucket: string, signal?: AbortSignal) => repository.getBucketAssets(timeBucket, scope ?? MAIN_TIMELINE, signal).then((assets) => groupAssetsByDay(assets, order)),
+		[repository, scope, order]
+	);
+
+	const onScreenRef = useRef<string[] | null>([]);
+	const isRefreshDueRef = useRef(false);
+
+	/**
+	 * Reads the index and, from the second time on, what has changed since, to show it all at once. An error leaves what
+	 * is on screen as it is, until the next time.
+	 */
+	const readTimeline = async (): Promise<TimelineData> => {
+		const known = queryClient.getQueryData<TimelineData>(queryKey);
+		if (known && !onScreenRef.current) {
+			isRefreshDueRef.current = true;
+			return known;
+		}
+		const buckets = await repository.getBuckets(scope ?? MAIN_TIMELINE);
+		// The months read for a slideshow are not kept up to date below: the next one reads them again.
+		queryClient.removeQueries({queryKey: ['timeline-month', key], predicate: ({state}) => state.fetchStatus === 'idle'});
+		if (!known) return {buckets, loaded: NO_LOADED_MONTHS};
+		const read = new Map<string, DayGroup[]>();
+		for (;;) {
+			await arrowsAtRest();
+			// Months may have loaded, and the user may have moved, since the last turn.
+			const current = queryClient.getQueryData<TimelineData>(queryKey) ?? known;
+			const onScreen = onScreenRef.current;
+			if (!onScreen) {
+				isRefreshDueRef.current = true;
+				return current;
+			}
+			const missing = monthsToRead(current, buckets, onScreen).filter((timeBucket) => !read.has(timeBucket));
+			if (!missing.length) return withFreshIndex(current, buckets, read);
+			await Promise.all(missing.map(async (timeBucket) => read.set(timeBucket, await readMonth(timeBucket))));
+		}
+	};
+
+	const query = useQuery({
+		...ASSETS_QUERY_CONFIG,
+		...REFRESH_ON_RETURN,
+		queryKey,
+		queryFn: readTimeline,
+		staleTime: 0,
+		gcTime: 30 * 60 * 1000,
+		enabled: !!scope && isOnScreen,
+		refetchInterval: REFRESH_INTERVAL_MS,
+	});
+	// A failure only matters while there is nothing to show.
+	const {data, isLoading, isLoadingError: isError, refetch} = query;
+	const error = isError ? query.error : null;
+	const buckets = data?.buckets ?? NO_BUCKETS;
+	const loaded = data?.loaded ?? NO_LOADED_MONTHS;
+	const loadedMonths = useMemo<ReadonlyMap<string, DayGroup[]>>(() => new Map(Array.from(loaded, ([timeBucket, {days}]) => [timeBucket, days])), [loaded]);
+
+	const setMonthsOnScreen = useCallback(
+		(timeBuckets: string[] | null) => {
+			onScreenRef.current = timeBuckets;
+			if (!timeBuckets || !isRefreshDueRef.current) return;
+			isRefreshDueRef.current = false;
+			void refetch({cancelRefetch: false});
+		},
+		[refetch]
+	);
+
+	// Tagged with its owning repository + scope and derived as empty after a switch — no reset
+	// effect (react-hooks/set-state-in-effect, Enact CI strict).
+	const [failedState, setFailedState] = useState<{repository: PhotoRepository; scope: string; months: ReadonlySet<string>} | null>(null);
+	const failedMonths = failedState?.repository === repository && failedState.scope === key ? failedState.months : NO_FAILED_MONTHS;
+	const requestsRef = useRef<MonthRequests | null>(null);
 
 	const fetchMonth = useCallback(
-		(timeBucket: string): Promise<DayGroup[]> =>
-			queryClient.fetchQuery({
-				queryKey: ['timeline-bucket', key, timeBucket],
-				queryFn: ({signal}) =>
-					repository.getBucketAssets(timeBucket, scope ?? MAIN_TIMELINE, signal).then((assets) => groupAssetsByDay(assets, order)),
+		(timeBucket: string): Promise<DayGroup[]> => {
+			const month = queryClient.getQueryData<TimelineData>(queryKey)?.loaded.get(timeBucket);
+			if (month) return Promise.resolve(month.days);
+			return queryClient.fetchQuery({
+				queryKey: ['timeline-month', key, timeBucket],
+				queryFn: ({signal}) => readMonth(timeBucket, signal),
 				staleTime: Infinity,
 				gcTime: Infinity,
 				networkMode: ASSETS_QUERY_CONFIG.networkMode,
 				retry: ASSETS_QUERY_CONFIG.retry,
-			}),
-		[queryClient, repository, key, scope, order]
+			});
+		},
+		[queryClient, queryKey, key, readMonth]
 	);
 
 	const requestMonths = useCallback(
 		(timeBuckets: string[], {retryFailed = false}: RequestMonthsOptions = {}) => {
 			if (!scope) return;
-			if (!mirrorsRef.current || mirrorsRef.current.repository !== repository || mirrorsRef.current.scope !== key) {
-				mirrorsRef.current = {repository, scope: key, loaded: new Map(), failed: new Set(), pending: new Set()};
+			if (!requestsRef.current || requestsRef.current.repository !== repository || requestsRef.current.scope !== key) {
+				requestsRef.current = {repository, scope: key, failed: new Set(), pending: new Set()};
 			}
-			const mirrors = mirrorsRef.current;
-			if (retryFailed && mirrors.failed.size > 0) {
-				mirrors.failed = new Set();
+			const requests = requestsRef.current;
+			if (retryFailed && requests.failed.size > 0) {
+				requests.failed = new Set();
 				setFailedState({repository, scope: key, months: new Set()});
 			}
+			const known = queryClient.getQueryData<TimelineData>(queryKey);
 			for (const timeBucket of timeBuckets) {
-				if (mirrors.loaded.has(timeBucket) || mirrors.pending.has(timeBucket) || mirrors.failed.has(timeBucket)) {
+				if (known?.loaded.has(timeBucket) || requests.pending.has(timeBucket) || requests.failed.has(timeBucket)) {
 					continue;
 				}
-				mirrors.pending.add(timeBucket);
+				requests.pending.add(timeBucket);
+				const indexCount = known?.buckets.find((bucket) => bucket.timeBucket === timeBucket)?.count ?? 0;
 				fetchMonth(timeBucket)
-					.then((dayGroups) => {
-						if (mirrorsRef.current !== mirrors) return;
-						mirrors.loaded.set(timeBucket, dayGroups);
-						setLoadedState({repository, scope: key, months: new Map(mirrors.loaded)});
+					.then((days) => {
+						queryClient.setQueryData<TimelineData>(queryKey, (current) => current && {...current, loaded: new Map(current.loaded).set(timeBucket, {days, indexCount})});
 					})
 					.catch(() => {
-						if (mirrorsRef.current !== mirrors) return;
-						mirrors.failed.add(timeBucket);
-						setFailedState({repository, scope: key, months: new Set(mirrors.failed)});
+						if (requestsRef.current !== requests) return;
+						requests.failed.add(timeBucket);
+						setFailedState({repository, scope: key, months: new Set(requests.failed)});
 					})
-					.then(() => mirrors.pending.delete(timeBucket));
+					.then(() => requests.pending.delete(timeBucket));
 			}
 		},
-		[repository, key, scope, fetchMonth]
+		[repository, queryClient, queryKey, key, scope, fetchMonth]
 	);
 
 	// Back online, failed months are free again: the grid asks for those around the screen.
 	useEffect(() => onlineManager.subscribe((online) => { if (online) requestMonths([], {retryFailed: true}); }), [requestMonths]);
 
 	const timeline = useMemo<Timeline>(
-		() => ({scope: scope ?? MAIN_TIMELINE, allBuckets: buckets, loadedMonths, failedMonths, requestMonths, fetchMonth}),
-		[scope, buckets, loadedMonths, failedMonths, requestMonths, fetchMonth]
+		() => ({scope: scope ?? MAIN_TIMELINE, allBuckets: buckets, loadedMonths, failedMonths, requestMonths, fetchMonth, setMonthsOnScreen}),
+		[scope, buckets, loadedMonths, failedMonths, requestMonths, fetchMonth, setMonthsOnScreen]
 	);
 
 	return {

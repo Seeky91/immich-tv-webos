@@ -1,4 +1,4 @@
-import {APIError, type APIClient} from './client';
+import {APIError, unexpectedAnswer, type APIClient} from './client';
 import type {AuthenticatedUser, ColumnarAssetResponse, ImmichAlbum, ImmichAlbumDetails, ImmichAsset, ImmichPerson, PeopleResponse} from './types';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import {MAIN_TIMELINE, type Album, type AlbumDetails, type Person, type Place, type TimelineAsset, type TimelineBucket, type TimelineScope} from '../domain/types';
@@ -125,7 +125,9 @@ export class ImmichRepository implements PhotoRepository {
 	}
 
 	public async getBuckets(scope: TimelineScope = MAIN_TIMELINE): Promise<TimelineBucket[]> {
-		return this.client.fetch<TimelineBucket[]>(`/timeline/buckets?${timelineScopeParams(scope)}`);
+		const buckets = await this.client.fetch<TimelineBucket[]>(`/timeline/buckets?${timelineScopeParams(scope)}`);
+		if (!Array.isArray(buckets)) throw unexpectedAnswer('No timeline index in the answer');
+		return buckets;
 	}
 
 	public async getBucketAssets(timeBucket: string, scope: TimelineScope = MAIN_TIMELINE, signal?: AbortSignal): Promise<TimelineAsset[]> {
@@ -133,6 +135,7 @@ export class ImmichRepository implements PhotoRepository {
 			`/timeline/bucket?timeBucket=${timeBucket}&${timelineScopeParams(scope)}`,
 			{signal}
 		);
+		if (!Array.isArray(columnar.id)) throw unexpectedAnswer('No photos in the answer');
 		return transformColumnarResponse(columnar);
 	}
 

@@ -22,6 +22,7 @@ function Album({loaded = [], failed = [], error = null}: {loaded?: string[]; fai
 		failedMonths: new Set(failed),
 		requestMonths: () => {},
 		fetchMonth: () => Promise.resolve([]),
+		setMonthsOnScreen: () => {},
 	};
 	return (
 		<>

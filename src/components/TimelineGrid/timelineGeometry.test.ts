@@ -1,5 +1,6 @@
-import {anchoredScrollTop, buildGeometry, failedStretches, itemsInRange, noticeTop} from './timelineGeometry';
+import {anchoredScrollTop, buildGeometry, closestPhotoLeft, failedStretches, isNewStart, itemsInRange, noticeTop} from './timelineGeometry';
 import type {DayGroup, TimelineBucket} from '../../domain/types';
+import type {JustifiedLayoutResult} from '../../utils/justifiedLayout';
 
 const day = (timeBucket: string, count = 1): DayGroup => ({
 	timeBucket,
@@ -15,13 +16,14 @@ const buckets: TimelineBucket[] = [
 
 const heights: Record<string, number> = {'2026-07-02': 300, '2026-07-01': 200, '2026-06-20': 400, '2026-06-10': 600, '2026-05-05': 700};
 const groupHeight = (group: DayGroup) => heights[group.timeBucket] ?? 0;
+const measure = (group: DayGroup) => ({height: groupHeight(group), layout: undefined});
 
 // Month heights are either the frozen estimate (unloaded) or the sum of their days.
 function months(loaded: Record<string, DayGroup[]>, estimate = 1000) {
 	const loadedMonths = new Map(Object.entries(loaded));
 	const bucketHeights = buckets.map((bucket) => loadedMonths.get(bucket.timeBucket)?.reduce((sum, group) => sum + groupHeight(group), 0) ?? estimate);
 	const bucketOffsets = bucketHeights.map((_, index) => bucketHeights.slice(0, index).reduce((sum, height) => sum + height, 0));
-	return buildGeometry(groupHeight, {allBuckets: buckets, loadedMonths, bucketOffsets, bucketHeights});
+	return buildGeometry(measure, {allBuckets: buckets, loadedMonths, bucketOffsets, bucketHeights});
 }
 
 const july = [day('2026-07-02'), day('2026-07-01')];
@@ -39,7 +41,7 @@ describe('buildGeometry', () => {
 	});
 
 	test('stacks a plain list of days', () => {
-		const geometry = buildGeometry(groupHeight, july);
+		const geometry = buildGeometry(measure, july);
 		expect(geometry.days.map((item) => item.top)).toEqual([0, 300]);
 		expect(geometry.totalHeight).toBe(500);
 		expect(geometry.bucketOffsets).toEqual([]);
@@ -131,6 +133,59 @@ describe('anchoredScrollTop', () => {
 		expect(anchoredScrollTop(before, after, 1250, 400)).toBe(1250);
 		const shorter = months({'2026-06-01': [day('2026-06-20')]});
 		expect(anchoredScrollTop(before, shorter, 1250, 400)).toBe(1100);
+	});
+});
+
+describe('photos that come in and go', () => {
+	// One photo a row, 100 high, under a date 50 high.
+	const place = (group: DayGroup) => {
+		const assetLayouts = group.assets.map((_, index) => ({left: 0, top: index * 100, width: 150, height: 100}));
+		return {height: 50 + 100 * assetLayouts.length, layout: {assetLayouts, totalHeight: 100 * assetLayouts.length} as unknown as JustifiedLayoutResult};
+	};
+	const photos = (timeBucket: string, ...ids: string[]): DayGroup => ({...day(timeBucket, ids.length), assets: ids.map((id) => ({...day(timeBucket).assets[0]!, id}))});
+	const geometryOf = (...groups: DayGroup[]) => buildGeometry(place, groups);
+	const [THIRD, SECOND, FIRST] = ['2026-07-03', '2026-07-02', '2026-07-01'] as const;
+
+	test('a day whose photos have changed is pinned on the row in focus, or on the first one left in view', () => {
+		const before = geometryOf(photos(THIRD, 'a', 'b'), photos(SECOND, 'c', 'd', 'e', 'f'));
+		const after = geometryOf(photos(THIRD, 'new', 'a', 'b'), photos(SECOND, 'c', 'new2', 'e', 'f'));
+		// "d" is gone and "new2" is in: "e" and "f" have only moved by the photo added the day before.
+		expect(anchoredScrollTop(before, after, 350, 300, `day:${SECOND}`, 'e')).toBe(450);
+		expect(anchoredScrollTop(before, after, 350, 300)).toBe(450);
+		// The day in focus has lost it, and the two rows above it.
+		const shorter = geometryOf(photos(THIRD, 'a', 'b'), photos(SECOND, 'f'));
+		expect(anchoredScrollTop(before, shorter, 550, 300, `day:${SECOND}`, 'e')).toBe(250);
+	});
+
+	test('the months are found again whatever came in or went away above them', () => {
+		const at = (allBuckets: TimelineBucket[]) => buildGeometry(place, {
+			allBuckets, loadedMonths: new Map(), bucketHeights: allBuckets.map(() => 1000), bucketOffsets: allBuckets.map((_, index) => index * 1000),
+		});
+		const august = {timeBucket: '2026-08-01', count: 1};
+		expect(anchoredScrollTop(at(buckets), at([august, ...buckets]), 1000, 400)).toBe(2000);
+		expect(anchoredScrollTop(at(buckets), at([august, ...buckets]), 1250, 400)).toBe(2250);
+		expect(anchoredScrollTop(at(buckets), at(buckets.slice(1)), 1250, 400)).toBe(250);
+		// June, on screen, is gone: May takes its place. Nothing after May: the position is left to the browser.
+		expect(anchoredScrollTop(at(buckets), at([buckets[0]!, buckets[2]!]), 1250, 400)).toBe(1000);
+		expect(anchoredScrollTop(at(buckets), at(buckets.slice(0, 2)), 2250, 400)).toBe(2250);
+	});
+
+	test('a new start is a first photo that is another one, with the first row in view', () => {
+		const before = geometryOf(photos(SECOND, 'a', 'b'));
+		expect(isNewStart(before, geometryOf(photos(THIRD, 'new'), photos(SECOND, 'a', 'b')), 0, 50)).toBe(true);
+		expect(isNewStart(before, geometryOf(photos(THIRD, 'new'), photos(SECOND, 'a', 'b')), 51, 50)).toBe(false);
+		expect(isNewStart(before, geometryOf(photos(SECOND, 'a', 'new', 'b')), 0, 50)).toBe(false);
+	});
+
+	test('the closest photo left: the next of the day, the previous, the days after, then before', () => {
+		const before = geometryOf(photos(THIRD, 'a', 'b'), photos(SECOND, 'c', 'd', 'e'), photos(FIRST, 'f', 'g'));
+		const closest = (id: string, ...after: DayGroup[]) => closestPhotoLeft(before, geometryOf(...after), {day: `day:${SECOND}`, id})?.id;
+		expect(closest('d', photos(SECOND, 'c', 'd', 'e'))).toBe('d');
+		expect(closest('d', photos(SECOND, 'c', 'e'))).toBe('e');
+		expect(closest('e', photos(SECOND, 'c', 'd'))).toBe('d');
+		expect(closest('d', photos(THIRD, 'a', 'b'), photos(FIRST, 'g'))).toBe('g');
+		expect(closest('d', photos(THIRD, 'a', 'b'))).toBe('b');
+		expect(closest('d', photos(THIRD, 'new'))).toBeUndefined();
 	});
 });
 

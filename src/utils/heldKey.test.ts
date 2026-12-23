@@ -1,5 +1,5 @@
 import {fireEvent} from '@testing-library/react';
-import './heldKey';
+import {arrowsAtRest} from './heldKey';
 
 const isHeld = () => document.documentElement.hasAttribute('data-arrow-held');
 const down = (key: string) => fireEvent.keyDown(document.body, {key});
@@ -63,4 +63,47 @@ test('a key swallowed by a handler still counts', () => {
 	down('ArrowDown');
 	window.removeEventListener('keydown', swallow, {capture: true});
 	expect(isHeld()).toBe(true);
+});
+
+describe('arrowsAtRest', () => {
+	beforeEach(() => {
+		fireEvent.blur(window);
+		jest.useFakeTimers();
+	});
+	afterEach(() => {
+		fireEvent.blur(window);
+		jest.useRealTimers();
+	});
+	const isAtRest = async () => {
+		let isDone = false;
+		void arrowsAtRest().then(() => { isDone = true; });
+		await jest.advanceTimersByTimeAsync(0);
+		return isDone;
+	};
+
+	test('is there at once when no arrow was pressed, whatever the other keys', async () => {
+		down('Enter');
+		expect(await isAtRest()).toBe(true);
+	});
+
+	test('waits for a held or repeated arrow, and a second more', async () => {
+		const onRest = jest.fn();
+		down('ArrowDown');
+		void arrowsAtRest().then(onRest);
+		for (let i = 0; i < 10; i++) {
+			await jest.advanceTimersByTimeAsync(600);
+			down('ArrowDown');
+		}
+		up('ArrowDown');
+		await jest.advanceTimersByTimeAsync(900);
+		expect(onRest).not.toHaveBeenCalled();
+		await jest.advanceTimersByTimeAsync(200);
+		expect(onRest).toHaveBeenCalled();
+	});
+
+	test('does not wait for a key left behind with the app', async () => {
+		down('ArrowDown');
+		fireEvent.blur(window);
+		expect(await isAtRest()).toBe(true);
+	});
 });

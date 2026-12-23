@@ -73,6 +73,13 @@ describe('ImmichRepository timeline endpoints', () => {
 		expect(assets.map((a) => a.isThumbnailPending)).toEqual([true, false]);
 	});
 
+	// A proxy or a captive portal answers 200 with a page of its own: photos must not vanish for that.
+	test.each([undefined, '<html>', {}])('an answer that is not a timeline is a failure, not an empty library: %p', async (answer) => {
+		const repo = repoWithFetch(jest.fn().mockResolvedValue(answer));
+		await expect(repo.getBuckets()).rejects.toThrow();
+		await expect(repo.getBucketAssets('2026-03-01')).rejects.toThrow();
+	});
+
 	// Same filters as the web client on each page. Albums stay unfiltered (archived assets show inside
 	// albums) and honor the album order. The random draw follows the same visibility rules.
 	test.each<[string, TimelineScope, string, object]>([
