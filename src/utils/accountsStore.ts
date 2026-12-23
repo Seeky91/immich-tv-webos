@@ -131,7 +131,8 @@ export const isSameLogin = (a: Account, b: Account): boolean => {
  * every launch, on the dead session. Versions before 1.7.3 did add one, so all the copies are renewed.
  * `renewedId` is the account the user was asked to sign in to again, if any. It takes another kind of
  * sign-in, or a new key, only when its server says it is the same person (`email`: the one it gave for
- * the key): otherwise, or in doubt, that is one more account.
+ * the key): otherwise, or in doubt, that is one more account. The default then leaves a refused account
+ * whose user was never known: it would be refused again at every launch.
  */
 export function storeSignIn(store: AccountsStore, account: Account, renewedId: string | null = null, email = account.email): AccountsStore {
 	let openedId: string | null = null;
@@ -145,10 +146,14 @@ export function storeSignIn(store: AccountsStore, account: Account, renewedId: s
 			? {...stored, accessToken: account.accessToken, userId: account.userId ?? stored.userId}
 			: {...account, id: stored.id, baseUrl: stored.baseUrl, email: account.email ?? stored.email, addedAt: stored.addedAt};
 	});
+	const openId = openedId ?? account.id;
+	const renewed = store.accounts.find(a => a.id === renewedId && a.id !== openId && isSameServer(a, account));
+	const isDeadDefault = !!renewed && !renewed.userId && !renewed.email && renewedId === store.defaultAccountId;
 	return {
 		...store,
 		accounts: openedId ? accounts : [...accounts, account],
-		lastActiveAccountId: openedId ?? account.id,
+		defaultAccountId: isDeadDefault ? openId : store.defaultAccountId,
+		lastActiveAccountId: openId,
 	};
 }
 

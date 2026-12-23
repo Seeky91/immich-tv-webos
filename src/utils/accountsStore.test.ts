@@ -181,15 +181,24 @@ describe('mutators', () => {
 		});
 
 		test.each([
-			['somebody else', 'mum', 'dad'],
-			['a card whose user is unknown', undefined, 'me'],
-			['a key whose user is unknown', 'me', undefined],
-			['both unknown', undefined, undefined],
-		])('a new key of %s is one more account', (_, cardUser, keyUser) => {
+			['somebody else', 'mum', 'dad', 'card'],
+			['a card whose user is unknown', undefined, 'me', 'new'],
+			['a key whose user is unknown', 'me', undefined, 'card'],
+			['both unknown', undefined, undefined, 'new'],
+		])('a new key of %s is one more account', (_, cardUser, keyUser, defaultId) => {
 			const card = {...key('card', 'dead'), userId: cardUser};
 			const added = {...key('new', 'k'), userId: keyUser};
 			const next = storeSignIn(of([card], 'card'), added, 'card');
-			expect(next).toEqual({...of([card, added], 'card'), lastActiveAccountId: 'new'});
+			expect(next).toEqual({...of([card, added], defaultId), lastActiveAccountId: 'new'});
+		});
+
+		test.each([
+			['it is not the default one', key('new', 'k'), 'card', 'other'],
+			['the key is for another server', key('new', 'k', 'http://other.local'), 'card', 'card'],
+			['the key is entered as another account', key('new', 'k'), null, 'card'],
+		])('a refused card of unknown user leaves the default alone when %s', (_, added, renewedId, defaultId) => {
+			const cards = [key('card', 'dead'), key('other', 'k2')];
+			expect(storeSignIn(of(cards, defaultId), added, renewedId).defaultAccountId).toBe(defaultId);
 		});
 
 		test('a new key added as another account leaves the listed ones alone', () => {

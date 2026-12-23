@@ -573,12 +573,14 @@ describe('signing in again', () => {
 		});
 
 		test.each([
-			['key of somebody else', key('card', 'dead', 'dad-id'), mum],
-			['password account of somebody else', {...expired, id: 'card', email: 'dad@x'}, mum],
-			['key whose user was never known', key('card', 'dead'), mum],
-			['user the server does not tell', key('card', 'dead', 'mum-id'), {}],
-		])('%s: one more account, the card is left as it was', async (_, account, owner) => {
-			const {accounts, activeAccountId} = await enterKeyFor(account, owner);
+			['key of somebody else', key('card', 'dead', 'dad-id'), mum, true],
+			['password account of somebody else', {...expired, id: 'card', email: 'dad@x'}, mum, true],
+			// The next launch would be refused again.
+			['key whose user was never known', key('card', 'dead'), mum, false],
+			['user the server does not tell', key('card', 'dead', 'mum-id'), {}, true],
+		])('%s: one more account, the card is left as it was', async (_, account, owner, isStillDefault) => {
+			const {accounts, activeAccountId, defaultAccountId} = await enterKeyFor(account, owner);
+			expect(defaultAccountId).toBe(isStillDefault ? 'card' : accounts[1]!.id);
 			expect(accounts).toHaveLength(2);
 			expect(JSON.stringify(accounts[0])).toBe(JSON.stringify(account));
 			expect(accounts[1]).toMatchObject({apiKey: 'new'});
