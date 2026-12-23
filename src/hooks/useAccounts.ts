@@ -1,4 +1,4 @@
-import {useState, useEffect, useCallback, useMemo} from 'react';
+import {useState, useEffect, useCallback, useMemo, useRef} from 'react';
 import {APIClient} from '../api/client';
 import {ImmichRepository, validateAuth} from '../api/ImmichRepository';
 import {AuthMethod, type ApiKeyConfig, type UserCredentialsConfig, type AuthSubmitResult, type AuthFormPayload} from '../api/types';
@@ -43,6 +43,8 @@ export const useAccounts = () => {
 	const [repository, setRepository] = useState<PhotoRepository | null>(null);
 	const [isValidating, setIsValidating] = useState<boolean>(() => resolveActiveId(getInitial()) !== null);
 	const [validationError, setValidationError] = useState('');
+	// Numbers the openings: the answer of a server that is slow, or down, must not undo a later choice.
+	const openingRef = useRef(0);
 
 	const persist = useCallback((next: AccountsStore) => {
 		writeAccountsStore(next);
@@ -50,6 +52,7 @@ export const useAccounts = () => {
 	}, []);
 
 	const activate = useCallback(async (id: string | null) => {
+		const opening = ++openingRef.current;
 		if (!id) {
 			setRepository(null);
 			setActiveAccountId(null);
@@ -63,11 +66,14 @@ export const useAccounts = () => {
 			setIsValidating(false);
 			return;
 		}
+		// The account may also be removed while its server is being asked.
+		const isStillWanted = () => opening === openingRef.current && readAccountsStore().accounts.some(a => a.id === id);
 		setIsValidating(true);
 		setValidationError('');
 		try {
 			const client = new APIClient(accountToConfig(account));
 			const ok = await validateAuth(client);
+			if (!isStillWanted()) return;
 			if (!ok) {
 				setValidationError(
 					account.method === AuthMethod.API_KEY
@@ -82,13 +88,33 @@ export const useAccounts = () => {
 			setActiveAccountId(id);
 		} catch (error) {
 			console.error('[useAccounts] validation failed', error);
+			if (!isStillWanted()) return;
 			setValidationError(makeAuthErrorMessage(error, account.method));
 			setRepository(null);
 			setActiveAccountId(id);
 		} finally {
-			setIsValidating(false);
+			if (opening === openingRef.current) setIsValidating(false);
 		}
 	}, []);
+
+	// Stores a new sign-in, then opens it unless another account was opened while its server was answering.
+	const openSignIn = useCallback(
+		(account: Account, startedAt: number) => {
+			// Read again: the list may have changed since the form was submitted.
+			const stored = readAccountsStore();
+			const next = addAccountToStore(stored, account);
+			if (openingRef.current !== startedAt && stored.accounts.length > 0) {
+				persist({...next, lastActiveAccountId: stored.lastActiveAccountId});
+				return;
+			}
+			persist(next);
+			openingRef.current++;
+			setIsValidating(false);
+			setRepository(new ImmichRepository(new APIClient(accountToConfig(account))));
+			setActiveAccountId(account.id);
+		},
+		[persist],
+	);
 
 	useEffect(() => {
 		// Changes nothing before the server answers.
@@ -103,6 +129,7 @@ export const useAccounts = () => {
 	const addAccount = useCallback(
 		async (input: AuthFormPayload): Promise<AuthSubmitResult> => {
 			setValidationError('');
+			const startedAt = openingRef.current;
 			try {
 				let account: Account;
 				if (input.method === AuthMethod.USER_CREDENTIALS) {
@@ -139,18 +166,14 @@ export const useAccounts = () => {
 					};
 				}
 
-				const next = addAccountToStore(store, account);
-				persist(next);
-				const client = new APIClient(accountToConfig(account));
-				setRepository(new ImmichRepository(client));
-				setActiveAccountId(account.id);
+				openSignIn(account, startedAt);
 				return {success: true};
 			} catch (error) {
 				console.error('[useAccounts] addAccount failed', error);
 				return {success: false, errorMessage: makeAuthErrorMessage(error, input.method)};
 			}
 		},
-		[persist, store],
+		[openSignIn],
 	);
 
 	// Phone-pairing login: the token was already minted by the service, so this
@@ -158,6 +181,7 @@ export const useAccounts = () => {
 	const addPairedAccount = useCallback(
 		async (input: PairedAccountResult): Promise<AuthSubmitResult> => {
 			setValidationError('');
+			const startedAt = openingRef.current;
 			try {
 				const client = new APIClient({
 					baseUrl: input.baseUrl,
@@ -177,17 +201,14 @@ export const useAccounts = () => {
 					accessToken: input.accessToken,
 					addedAt: Date.now(),
 				};
-				const next = addAccountToStore(store, account);
-				persist(next);
-				setRepository(new ImmichRepository(client));
-				setActiveAccountId(account.id);
+				openSignIn(account, startedAt);
 				return {success: true};
 			} catch (error) {
 				console.error('[useAccounts] addPairedAccount failed', error);
 				return {success: false, errorMessage: makeAuthErrorMessage(error, AuthMethod.USER_CREDENTIALS)};
 			}
 		},
-		[persist, store],
+		[openSignIn],
 	);
 
 	const removeAccount = useCallback(

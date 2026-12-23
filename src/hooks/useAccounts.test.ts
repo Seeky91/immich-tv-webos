@@ -117,6 +117,95 @@ describe('switchTo', () => {
 	});
 });
 
+describe('answers arriving out of order', () => {
+	const [a, b, c] = ['a', 'b', 'c'].map((id, i): Account => ({id, baseUrl: `http://${id}`, method: AuthMethod.API_KEY, apiKey: `k${id}`, addedAt: i})) as [Account, Account, Account];
+	const signIn = {method: AuthMethod.API_KEY as const, baseUrl: 'http://new', apiKey: 'knew'};
+	const pendingValidation = () => {
+		let settle: {resolve: (ok: boolean) => void; reject: (error: Error) => void} = {resolve: () => {}, reject: () => {}};
+		mockValidate.mockImplementationOnce(() => new Promise((resolve, reject) => { settle = {resolve, reject}; }));
+		return {resolve: (ok: boolean) => settle.resolve(ok), reject: (error: Error) => settle.reject(error)};
+	};
+	const pendingSignIn = () => {
+		let answer: () => void = () => {};
+		global.fetch = jest.fn(() => new Promise((resolve) => {
+			answer = () => resolve({ok: true, status: 200, statusText: '', text: async () => '{}'} as Response);
+		})) as unknown as typeof fetch;
+		return {answer: () => answer()};
+	};
+	const renderOpened = async (accounts: Account[]) => {
+		seed(accounts);
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.repository).not.toBeNull());
+		return result;
+	};
+
+	test('a slow failure does not undo a later switch', async () => {
+		const result = await renderOpened([a, b, c]);
+		const slow = pendingValidation();
+		act(() => result.current.switchTo('b'));
+		await act(async () => result.current.switchTo('c'));
+		expect(result.current.activeAccountId).toBe('c');
+		await act(async () => slow.reject(new Error('timeout')));
+		expect(result.current.activeAccountId).toBe('c');
+		expect(result.current.repository).not.toBeNull();
+		expect(result.current.validationError).toBe('');
+	});
+
+	test('a slow success does not undo a later switch either', async () => {
+		const result = await renderOpened([a, b, c]);
+		const slow = pendingValidation();
+		act(() => result.current.switchTo('b'));
+		await act(async () => result.current.switchTo('c'));
+		await act(async () => slow.resolve(true));
+		expect(result.current.activeAccountId).toBe('c');
+		expect(result.current.isValidating).toBe(false);
+	});
+
+	test('an account removed while its server is being asked is not opened', async () => {
+		const result = await renderOpened([a, b]);
+		const slow = pendingValidation();
+		act(() => result.current.switchTo('b'));
+		act(() => result.current.removeAccount('b'));
+		await act(async () => slow.resolve(true));
+		expect(result.current.activeAccountId).toBe('a');
+		expect(result.current.isValidating).toBe(false);
+	});
+
+	test('an account removed while another one signs in stays removed', async () => {
+		const result = await renderOpened([a, b]);
+		const server = pendingSignIn();
+		let submission: Promise<unknown> = Promise.resolve();
+		act(() => { submission = result.current.addAccount(signIn); });
+		act(() => result.current.removeAccount('b'));
+		await act(async () => { server.answer(); await submission; });
+		expect(result.current.accounts.map(x => x.baseUrl)).toEqual(['http://a', 'http://new']);
+		expect(result.current.activeAccountId).toBe(result.current.accounts[1]?.id);
+	});
+
+	test('a sign-in answered after a switch is stored without leaving the account picked meanwhile', async () => {
+		const result = await renderOpened([a, b]);
+		const server = pendingSignIn();
+		let submission: Promise<unknown> = Promise.resolve();
+		act(() => { submission = result.current.addAccount(signIn); });
+		await act(async () => result.current.switchTo('b'));
+		await act(async () => { server.answer(); await submission; });
+		expect(result.current.accounts).toHaveLength(3);
+		expect(result.current.activeAccountId).toBe('b');
+		expect(JSON.parse(localStorage.getItem('immich_accounts')!).lastActiveAccountId).toBe('b');
+	});
+
+	test('a sign-in answered once every account is gone opens', async () => {
+		const result = await renderOpened([a]);
+		const server = pendingSignIn();
+		let submission: Promise<unknown> = Promise.resolve();
+		act(() => { submission = result.current.addAccount(signIn); });
+		act(() => result.current.removeAccount('a'));
+		await act(async () => { server.answer(); await submission; });
+		expect(result.current.repository).not.toBeNull();
+		expect(result.current.activeAccountId).toBe(result.current.accounts[0]?.id);
+	});
+});
+
 describe('a stored account the server no longer accepts', () => {
 	test('explains why the account list is back', async () => {
 		mockValidate.mockResolvedValue(false);
