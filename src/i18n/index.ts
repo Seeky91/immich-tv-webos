@@ -1,0 +1,40 @@
+import {currentPack, LANGUAGES, useLanguage, type Language} from './language';
+import type {LanguagePack, MessageKey, Translate} from './types';
+
+export {LANGUAGES, getLanguage, setLanguagePreference, useLanguage, useLanguagePreference} from './language';
+export type {Language, LanguagePreference} from './language';
+export type {MessageKey, Translate} from './types';
+
+const groupThousands = (value: number, {thousandsSeparator}: LanguagePack): string =>
+	String(value).replace(/\B(?=(\d{3})+$)/g, thousandsSeparator);
+
+function write(pack: LanguagePack, key: MessageKey, params?: Record<string, string | number>): string {
+	const message: string | {one: string; other: string} = pack.messages[key];
+	const text = typeof message === 'string' ? message : pack.isSingular(Number(params?.count)) ? message.one : message.other;
+	if (!params) return text;
+	return text.replace(/\{(\w+)\}/g, (_match, name: string) => {
+		const value = params[name];
+		return typeof value === 'number' ? groupThousands(value, pack) : String(value);
+	});
+}
+
+// One function per language, always the same: it can be a dependency of a hook.
+const translators: Record<Language, Translate> = {
+	en: (key, ...[params]) => write(LANGUAGES.en, key, params),
+	fr: (key, ...[params]) => write(LANGUAGES.fr, key, params),
+};
+
+/**
+ * The texts of the app in its current language: `const t = useT(); t('albumCount', {count: 3})`.
+ * A number gets its thousands separators: pass a year or a code as a string.
+ */
+export const useT = (): Translate => translators[useLanguage()];
+
+/** Same, outside components. The text doesn't follow a later change of language. */
+export const translate: Translate = (key, ...[params]) => write(currentPack(), key, params);
+
+/** A whole number: "1,248", "1 248". */
+export const formatNumber = (value: number): string => groupThousands(value, currentPack());
+
+/** The name to show for a country as Immich writes it, in English. Requests keep Immich's name. */
+export const countryName = (country: string): string => currentPack().countries[country] ?? country;
