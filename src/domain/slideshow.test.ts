@@ -13,18 +13,69 @@ async function drain(playlist: SlideshowPlaylist, count: number): Promise<(strin
 	return ids;
 }
 
-async function waitForCall(mock: jest.Mock): Promise<void> {
-	for (let i = 0; i < 100 && !mock.mock.calls.length; i++) await Promise.resolve();
+async function waitForCall(mock: jest.Mock, count = 1): Promise<void> {
+	for (let i = 0; i < 100 && mock.mock.calls.length < count; i++) await Promise.resolve();
 }
 
 describe('SlideshowPlaylist', () => {
 	test('skips videos, then walks back and forth through its history', async () => {
 		const playlist = new SlideshowPlaylist(jest.fn().mockResolvedValueOnce([image('a'), video('v'), image('b')]).mockResolvedValue(null));
 		expect(await drain(playlist, 2)).toEqual(['a', 'b']);
-		expect(playlist.previous()?.id).toBe('a');
-		expect(playlist.previous()).toBeNull();
+		expect((await playlist.previous())?.id).toBe('a');
+		expect(await playlist.previous()).toBeNull();
 		expect((await playlist.next())?.id).toBe('b');
 		expect(await playlist.next()).toBeNull();
+	});
+
+	describe('keys pressed while a photo is on its way', () => {
+		const slowPlaylist = async () => {
+			let answer: (batch: TimelineAsset[]) => void = () => {};
+			const pull = jest.fn().mockResolvedValueOnce([image('a'), image('b')]).mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+			const playlist = new SlideshowPlaylist(pull);
+			await drain(playlist, 2);
+			const receive = async (...ids: string[]) => {
+				await waitForCall(pull, 2);
+				answer(ids.map((id) => image(id)));
+			};
+			return {playlist, receive};
+		};
+
+		test('two steps forward go two photos further, and back through both', async () => {
+			const {playlist, receive} = await slowPlaylist();
+			const steps = [playlist.next(), playlist.next()];
+			await receive('c', 'd', 'e');
+			expect((await Promise.all(steps)).map((asset) => asset?.id)).toEqual(['c', 'd']);
+			expect((await playlist.previous())?.id).toBe('c');
+			expect(await drain(playlist, 2)).toEqual(['d', 'e']);
+		});
+
+		test('one step forward and one back stay on the same photo', async () => {
+			const {playlist, receive} = await slowPlaylist();
+			const [forward, back] = [playlist.next(), playlist.previous()];
+			expect((await back)?.id).toBe('b');
+			await receive('c', 'd');
+			await forward;
+			expect((await playlist.next())?.id).toBe('c');
+		});
+	});
+
+	test('skips no photo after an answer that failed', async () => {
+		const playlist = new SlideshowPlaylist(jest.fn().mockResolvedValueOnce([image('a')]).mockRejectedValueOnce(new Error('503')).mockResolvedValue([image('b'), image('c')]));
+		await playlist.next();
+		const results = await Promise.allSettled([playlist.next(), playlist.next()]);
+		expect(results.map(({status}) => status)).toEqual(['rejected', 'rejected']);
+		expect((await playlist.next())?.id).toBe('b');
+		expect((await playlist.previous())?.id).toBe('a');
+	});
+
+	test('keeps the last 500 photos to go back to', async () => {
+		const playlist = new SlideshowPlaylist(jest.fn().mockResolvedValue(Array.from({length: 700}, (_, i) => image(`p${i}`))));
+		await drain(playlist, 700);
+		const back = [];
+		for (let asset = await playlist.previous(); asset; asset = await playlist.previous()) back.push(asset.id);
+		expect(back).toHaveLength(499);
+		expect(back[498]).toBe('p200');
+		expect((await playlist.next())?.id).toBe('p201');
 	});
 
 	test('peek resolves the upcoming asset once without advancing', async () => {
@@ -33,7 +84,6 @@ describe('SlideshowPlaylist', () => {
 		const [first, second] = await Promise.all([playlist.peek(), playlist.peek()]);
 		expect(first?.id).toBe('a');
 		expect(second?.id).toBe('a');
-		expect(playlist.current()).toBeNull();
 		expect((await playlist.next())?.id).toBe('a');
 		expect(pull).toHaveBeenCalledTimes(1);
 	});

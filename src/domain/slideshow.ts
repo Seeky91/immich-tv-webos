@@ -16,7 +16,9 @@ const isImage = (asset: TimelineAsset) => asset.type === 'IMAGE';
 /** Endless image sequence with a bounded back-history, fed batch by batch from a source. */
 export class SlideshowPlaylist {
 	private history: TimelineAsset[] = [];
-	private cursor = -1;
+	// Positions count from the very first photo, the oldest ones being dropped from the history.
+	private dropped = 0;
+	private position = -1;
 	private queue: TimelineAsset[] = [];
 	private filling: Promise<TimelineAsset | null> | null = null;
 	private isStopped = false;
@@ -28,18 +30,48 @@ export class SlideshowPlaylist {
 		this.isStopped = true;
 	}
 
-	current(): TimelineAsset | null {
-		return this.history[this.cursor] ?? null;
+	// Resolves the upcoming asset without moving, so it can be preloaded during the dwell.
+	peek(): Promise<TimelineAsset | null> {
+		return this.at(this.position + 1);
 	}
 
-	// Resolves the upcoming asset without moving the cursor, so it can be preloaded during the dwell.
-	peek(): Promise<TimelineAsset | null> {
-		const known = this.history[this.cursor + 1];
-		if (known) return Promise.resolve(known);
+	next(): Promise<TimelineAsset | null> {
+		return this.moveTo(this.position + 1);
+	}
+
+	previous(): Promise<TimelineAsset | null> {
+		return this.position > this.dropped ? this.moveTo(this.position - 1) : Promise.resolve(null);
+	}
+
+	// Moves at once, even if the photo is still on its way: the next key counts from there.
+	private async moveTo(position: number): Promise<TimelineAsset | null> {
+		this.position = position;
+		let asset: TimelineAsset | null = null;
+		try {
+			asset = await this.at(position);
+			return asset;
+		} finally {
+			// No photo came: back to the last one there is.
+			if (!asset) this.position = Math.min(this.position, this.dropped + this.history.length - 1);
+		}
+	}
+
+	private async at(position: number): Promise<TimelineAsset | null> {
+		while (position >= this.dropped + this.history.length) {
+			if (!(await this.fill())) return null;
+		}
+		return this.history[position - this.dropped] ?? null;
+	}
+
+	private fill(): Promise<TimelineAsset | null> {
 		if (!this.filling) {
 			this.filling = this.take()
 				.then((asset) => {
 					if (asset) this.history.push(asset);
+					if (this.history.length > HISTORY_LIMIT) {
+						this.history.shift();
+						this.dropped++;
+					}
 					return asset;
 				})
 				.finally(() => {
@@ -47,24 +79,6 @@ export class SlideshowPlaylist {
 				});
 		}
 		return this.filling;
-	}
-
-	async next(): Promise<TimelineAsset | null> {
-		const asset = await this.peek();
-		if (!asset) return null;
-		this.cursor++;
-		const overflow = Math.min(this.history.length - HISTORY_LIMIT, this.cursor);
-		if (overflow > 0) {
-			this.history.splice(0, overflow);
-			this.cursor -= overflow;
-		}
-		return asset;
-	}
-
-	previous(): TimelineAsset | null {
-		if (this.cursor <= 0) return null;
-		this.cursor--;
-		return this.history[this.cursor] ?? null;
 	}
 
 	private async take(): Promise<TimelineAsset | null> {

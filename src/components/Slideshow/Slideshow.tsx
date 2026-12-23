@@ -98,7 +98,7 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 
 	// Latest request wins: a slow load can't overwrite a newer one (e.g. rapid Right presses).
 	const advance = useCallback(
-		(pick: () => Promise<TimelineAsset | null> | TimelineAsset | null, maxSkips = MAX_BROKEN_SKIPS) => {
+		(pick: () => Promise<TimelineAsset | null>, maxSkips = MAX_BROKEN_SKIPS) => {
 			const generation = ++generationRef.current;
 			const loadNext = async () => {
 				for (let skips = 0; skips <= maxSkips; skips++) {
