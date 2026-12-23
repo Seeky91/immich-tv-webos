@@ -1,9 +1,10 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
 import {useAutoHideControls} from '../../hooks/useAutoHideControls';
 import {useAssetRotation} from '../../hooks/useAssetRotation';
 import {useRepository} from '../../domain/RepositoryContext';
 import {createSpotlightContainer, forceFocus, SpottableDiv} from '../../utils/spotlight';
+import type {Rotation} from '../../utils/rotationStore';
 import type {TimelineAsset} from '../../domain/types';
 import {MediaControls, ACTION_BAR_SPOTLIGHT_ID} from './MediaControls';
 import {VideoPlayer, type VideoPlayerApi} from './VideoPlayer';
@@ -30,6 +31,54 @@ const ViewerContainer = createSpotlightContainer({enterTo: 'last-focused'});
 const swallowKey = () => {};
 const focusStage = () => forceFocus(STAGE_SPOTLIGHT_ID);
 const focusActionBar = () => forceFocus(ACTION_BAR_SPOTLIGHT_ID);
+
+// Immich's default: the shortest side of a preview.
+const PREVIEW_SIDE = 1440;
+
+interface PhotoProps {
+	src: string;
+	ratio: number;
+	rotation: Rotation;
+	onError: () => void;
+}
+
+// Chromium shrinks a picture at least twice as large as its place on screen on the CPU: a 9:16
+// portrait stalled the page turn for 0.7 s. On a layer of its own, the GPU does it. Not for every
+// photo: a layer costs the others about one frame. Nor beyond three times, where the GPU skips
+// too many pixels to keep fine detail clean. (1.99: servers round the ratio.)
+const needsOwnLayer = (reduction: number) => reduction >= 1.99 && reduction <= 3;
+
+const Photo: React.FC<PhotoProps> = ({src, ratio, rotation, onError}) => {
+	const imgRef = useRef<HTMLImageElement>(null);
+	const isSideways = rotation % 180 !== 0;
+
+	const chooseLayer = useCallback(() => {
+		const img = imgRef.current;
+		if (!img) return;
+		// A preloaded preview gives its size before it is painted. The others are painted while they
+		// load: until then, the ratio tells.
+		const isLoaded = img.complete && img.naturalWidth > 0;
+		const width = isLoaded ? img.naturalWidth : PREVIEW_SIDE * Math.max(ratio, 1);
+		const height = isLoaded ? img.naturalHeight : PREVIEW_SIDE / Math.min(ratio, 1);
+		const [boxWidth, boxHeight] = isSideways ? [window.innerHeight, window.innerWidth] : [window.innerWidth, window.innerHeight];
+		const reduction = Math.max(width / boxWidth, height / boxHeight) / window.devicePixelRatio;
+		img.style.willChange = needsOwnLayer(reduction) ? 'transform' : '';
+	}, [ratio, isSideways]);
+
+	useLayoutEffect(chooseLayer, [chooseLayer, src]);
+
+	return (
+		<img
+			ref={imgRef}
+			src={src}
+			alt=""
+			className={isSideways ? `${css.photo} ${css.quarterTurn}` : css.photo}
+			style={rotation ? {transform: `rotate(${rotation}deg)`} : undefined}
+			onLoad={chooseLayer}
+			onError={onError}
+		/>
+	);
+};
 
 export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, totalCount, currentIndex, position, onClose, onNavigate, onStartSlideshow}) => {
 	const repository = useRepository();
@@ -145,13 +194,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 				) : isVideo ? (
 					<VideoPlayer src={mediaUrl} onControlsAvailable={handleVideoControlsAvailable} onError={handleMediaError} apiRef={playerApiRef} />
 				) : (
-					<img
-						src={mediaUrl}
-						alt=""
-						className={rotation % 180 ? `${css.photo} ${css.quarterTurn}` : css.photo}
-						style={rotation ? {transform: `rotate(${rotation}deg)`} : undefined}
-						onError={handleMediaError}
-					/>
+					<Photo src={mediaUrl} ratio={asset.ratio} rotation={rotation} onError={handleMediaError} />
 				)}
 			</div>
 			{!hasPlayer && <SpottableDiv spotlightId={STAGE_SPOTLIGHT_ID} className={css.stage} onClick={handleStageClick} />}

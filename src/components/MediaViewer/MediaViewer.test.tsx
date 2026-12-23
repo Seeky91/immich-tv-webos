@@ -1,10 +1,11 @@
 import React from 'react';
-import {fireEvent, render, screen} from '@testing-library/react';
+import {cleanup, fireEvent, render, screen} from '@testing-library/react';
 import Spotlight from '@enact/spotlight';
 import {spottableClass} from '@enact/spotlight/Spottable';
 import {RepositoryProvider} from '../../domain/RepositoryContext';
 import type {PhotoRepository} from '../../domain/PhotoRepository';
 import type {TimelineAsset} from '../../domain/types';
+import {rotateClockwise} from '../../utils/rotationStore';
 import {MediaViewer} from './MediaViewer';
 
 const asset = (id: string, type: TimelineAsset['type']): TimelineAsset => ({id, type, ratio: 1.5, localDateTime: '2026-09-19T10:00:00.000Z', durationSeconds: null});
@@ -122,4 +123,73 @@ test('closing the viewer unloads the video on screen, be it the second in a row'
 	unmount();
 	expect(load.mock.contexts).toEqual([shown]);
 	expect(shown.querySelector('source')).toBeNull();
+});
+
+describe('layer of its own for the photos Chromium would shrink on the CPU', () => {
+	// What the browser knows of the preview; null while it loads.
+	let preview: [number, number] | null = null;
+	const hasLayer = () => photo()!.style.willChange === 'transform';
+	const openWithRatio = (ratio: number) => {
+		assets[0] = {...asset('a', 'IMAGE'), ratio};
+		return render(viewer(0));
+	};
+
+	beforeEach(() => {
+		preview = null;
+		Object.assign(window, {innerWidth: 1920, innerHeight: 1080});
+		jest.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockImplementation(() => !!preview);
+		jest.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockImplementation(() => preview?.[0] ?? 0);
+		jest.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockImplementation(() => preview?.[1] ?? 0);
+	});
+	afterAll(() => {
+		assets[0] = asset('a', 'IMAGE');
+	});
+
+	test.each([
+		['9:16 portrait', 0.5625, true],
+		['2:3 portrait, ratio rounded', 0.667, true],
+		['3:4 portrait', 0.75, false],
+		['16:9 landscape', 1.778, false],
+		['panorama', 3, true],
+		['very long panorama', 5, false],
+	])('while the preview loads, its ratio tells: %s', (_, ratio, expected) => {
+		openWithRatio(ratio);
+		expect(hasLayer()).toBe(expected);
+	});
+
+	test.each<[string, number, [number, number], boolean]>([
+		['3:4 portrait from a server set to larger previews', 0.75, [2160, 2880], true],
+		['9:16 portrait from a server set to smaller previews', 0.5625, [720, 1280], false],
+		['portrait whose ratio comes before its orientation', 1.778, [1440, 2560], true],
+	])('once it is loaded, its size decides: %s', (_, ratio, size, expected) => {
+		openWithRatio(ratio);
+		expect(hasLayer()).toBe(!expected);
+		preview = size;
+		fireEvent.load(photo()!);
+		expect(hasLayer()).toBe(expected);
+	});
+
+	test('a preloaded preview is right from the start, and the next photo starts over', () => {
+		preview = [1440, 2560];
+		const {rerender} = openWithRatio(1);
+		expect(hasLayer()).toBe(true);
+		preview = [2160, 1440];
+		rerender(viewer(1));
+		expect(hasLayer()).toBe(false);
+	});
+
+	test('a photo turned by the user counts as it stands on screen', () => {
+		preview = [2560, 1440];
+		openWithRatio(1.778);
+		expect(hasLayer()).toBe(false);
+		cleanup();
+		rotateClockwise('a');
+		render(viewer(0));
+		expect(photo()!.style.transform).toBe('rotate(90deg)');
+		expect(hasLayer()).toBe(true);
+		cleanup();
+		preview = [1440, 2560];
+		render(viewer(0));
+		expect(hasLayer()).toBe(false);
+	});
 });
