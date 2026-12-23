@@ -3,7 +3,7 @@ import {onlineManager, useQuery, useQueryClient} from '@tanstack/react-query';
 import {ASSETS_QUERY_CONFIG, REFRESH_INTERVAL_MS, REFRESH_ON_RETURN, useLastFailure} from './queryConfig';
 import {useIsOnScreen} from './useIsOnScreen';
 import {useRepository} from '../domain/RepositoryContext';
-import {monthsToRead, withFreshIndex, type LoadedMonth, type TimelineData} from '../domain/timelineData';
+import {isOutOfDate, monthsToRead, withFreshIndex, type LoadedMonth, type TimelineData} from '../domain/timelineData';
 import {groupAssetsByDay} from '../domain/transforms';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import {MAIN_TIMELINE, type DayGroup, type TimelineBucket, type TimelineScope} from '../domain/types';
@@ -127,12 +127,16 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 
 	const setMonthsOnScreen = useCallback(
 		(timeBuckets: string[] | null) => {
+			const before = onScreenRef.current;
 			onScreenRef.current = timeBuckets;
-			if (!timeBuckets || !isRefreshDueRef.current) return;
+			if (!timeBuckets) return;
+			const known = queryClient.getQueryData<TimelineData>(queryKey);
+			const comesOutOfDate = !!known && timeBuckets.some((timeBucket) => !before?.includes(timeBucket) && isOutOfDate(known, timeBucket));
+			if (!isRefreshDueRef.current && !comesOutOfDate) return;
 			isRefreshDueRef.current = false;
 			void check({cancelRefetch: false});
 		},
-		[check]
+		[queryClient, queryKey, check]
 	);
 
 	// Tagged with its owning repository + scope and derived as empty after a switch — no reset
@@ -143,9 +147,10 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 
 	const fetchMonth = useCallback(
 		(timeBucket: string): Promise<DayGroup[]> => {
-			const month = queryClient.getQueryData<TimelineData>(queryKey)?.loaded.get(timeBucket);
-			if (month) return Promise.resolve(month.days);
-			return queryClient.fetchQuery({
+			const known = queryClient.getQueryData<TimelineData>(queryKey);
+			const month = known?.loaded.get(timeBucket);
+			if (month && !isOutOfDate(known!, timeBucket)) return Promise.resolve(month.days);
+			const answer = queryClient.fetchQuery({
 				queryKey: ['timeline-month', key, timeBucket],
 				queryFn: ({signal}) => readMonth(timeBucket, signal),
 				staleTime: Infinity,
@@ -153,6 +158,7 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 				networkMode: ASSETS_QUERY_CONFIG.networkMode,
 				retry: ASSETS_QUERY_CONFIG.retry,
 			});
+			return month ? answer.catch(() => month.days) : answer;
 		},
 		[queryClient, queryKey, key, readMonth]
 	);

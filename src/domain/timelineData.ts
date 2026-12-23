@@ -2,7 +2,7 @@ import type {DayGroup, TimelineAsset, TimelineBucket} from './types';
 
 export interface LoadedMonth {
 	days: DayGroup[];
-	/** How many photos the index gave this month when it was read: it is out of date once the index says otherwise. */
+	/** How many photos the index gave this month when it was read. */
 	indexCount: number;
 }
 
@@ -10,6 +10,12 @@ export interface LoadedMonth {
 export interface TimelineData {
 	buckets: TimelineBucket[];
 	loaded: ReadonlyMap<string, LoadedMonth>;
+}
+
+/** Loaded, but the index has said otherwise since: its photos stay until they are read again. */
+export function isOutOfDate({buckets, loaded}: TimelineData, timeBucket: string): boolean {
+	const month = loaded.get(timeBucket);
+	return !!month && buckets.some((bucket) => bucket.timeBucket === timeBucket && bucket.count !== month.indexCount);
 }
 
 /**
@@ -24,19 +30,16 @@ export function monthsToRead({buckets, loaded}: TimelineData, freshBuckets: Time
 		.filter((timeBucket, index) => (loaded.has(timeBucket) && onScreen.includes(timeBucket)) || (isAtStart && index < onScreen.length && !isKnown(timeBucket)));
 }
 
-/**
- * The timeline under a fresh index, with the months read since. The other loaded months stay if their count is the same;
- * otherwise they are let go, to load again when the user goes there.
- */
+/** The timeline under a fresh index, with the months read since. The other loaded months stay as they are. */
 export function withFreshIndex(current: TimelineData, buckets: TimelineBucket[], read: ReadonlyMap<string, DayGroup[]>): TimelineData {
 	const loaded = new Map<string, LoadedMonth>();
 	for (const {timeBucket, count} of buckets) {
 		const before = current.loaded.get(timeBucket);
 		const fresh = read.get(timeBucket);
-		const isCurrent = before?.indexCount === count;
-		if (!fresh && !isCurrent) continue;
-		const days = fresh ? keepUnchangedDays(before?.days ?? [], fresh) : before!.days;
-		loaded.set(timeBucket, isCurrent && before.days === days ? before : {days, indexCount: count});
+		if (fresh) {
+			const days = keepUnchangedDays(before?.days ?? [], fresh);
+			loaded.set(timeBucket, before?.indexCount === count && before.days === days ? before : {days, indexCount: count});
+		} else if (before) loaded.set(timeBucket, before);
 	}
 	const isUnchanged = loaded.size === current.loaded.size && Array.from(loaded).every(([timeBucket, month]) => current.loaded.get(timeBucket) === month);
 	return {buckets, loaded: isUnchanged ? current.loaded : loaded};

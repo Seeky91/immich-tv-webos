@@ -26,6 +26,8 @@ let server: {
 	order: 'asc' | 'desc';
 	people: Record<string, string[]>;
 	isDown: boolean;
+	/** The month that fails. */
+	broken?: string;
 	/** The months asked for, or "index". */
 	asked: string[];
 };
@@ -44,7 +46,7 @@ const photosOf = (scope: TimelineScope = {kind: 'main'}) => {
 const ask = async (what?: string) => {
 	if (what) server.asked.push(what);
 	await new Promise((resolve) => setTimeout(resolve, 20));
-	if (server.isDown) throw new APIError('Bad gateway', 502);
+	if (server.isDown || (what && what === server.broken)) throw new APIError('Bad gateway', 502);
 };
 const repository = {
 	getBuckets: async (scope: TimelineScope) => {
@@ -318,10 +320,11 @@ describe('what it takes', () => {
 		addPhoto('new', '2026-07-21');
 		await comeBack();
 		expect(server.asked).not.toContain('2026-07');
-		await press('ArrowUp', 20);
+		// Its photos are still there on the way.
+		for (let i = 0; i < 40 && focusedPhoto() !== '2026-07-20#0'; i++) await press('ArrowUp');
+		expect(focusedPhoto()).toBe('2026-07-20#0');
 		await settle();
 		expect(server.asked).toContain('2026-07');
-		await press('ArrowUp', 5);
 		expect(focusedPhoto()).toBe('new');
 	});
 
@@ -545,6 +548,24 @@ describe('a server that does not answer', () => {
 		await settle(TWO_MINUTES);
 		expect(isInView('new')).toBe(true);
 		expect(focusedPhoto()).toBe(focused);
+	});
+
+	test('the photos of a month that has changed stay on screen for as long as the new ones fail', async () => {
+		await openPhotos();
+		await goToMay();
+		addPhoto('new', '2026-03-20', 1);
+		server.broken = '2026-03';
+		await comeBack();
+		await settle(20000);
+		expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+		await goTo('2026-03-20');
+		await settle(20000);
+		expect(server.asked).toContain('2026-03');
+		expect(focusedPhoto()).toMatch(/^2026-03-20#/);
+		expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+		server.broken = undefined;
+		await settle(TWO_MINUTES);
+		expect(isInView('new')).toBe(true);
 	});
 
 	test.each([['Photos', '2026-07-20#0'], ['Albums', 'Italy']])('down since the start: Try again stays still, with the focus, until %s are there', async (view, first) => {

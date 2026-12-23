@@ -25,11 +25,16 @@ export const useViewerPosition = (timeline: PositionTimeline | undefined, assets
 		for (const bucket of timeline.allBuckets) {
 			const month = monthKey(bucket.timeBucket);
 			before.set(month, total);
-			total += bucket.count;
 			const monthGroups = timeline.loadedMonths.get(bucket.timeBucket);
-			if (!monthGroups) continue;
+			if (!monthGroups) {
+				total += bucket.count;
+				continue;
+			}
 			loadedStart.set(month, loaded);
-			for (const group of monthGroups) loaded += group.assets.length;
+			// Its count may be ahead of the photos it shows.
+			const count = monthGroups.reduce((sum, group) => sum + group.assets.length, 0);
+			loaded += count;
+			total += count;
 		}
 		return {before, loadedStart, total};
 	}, [timeline]);

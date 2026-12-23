@@ -217,7 +217,7 @@ describe('useTimeline, when the library changes', () => {
 		};
 	};
 
-	test('reads again the months on screen, lets go of the others whose count has changed, and keeps the rest as they were', async () => {
+	test('reads again the months on screen, and the others that have changed as they come there, keeping what has not changed as it was', async () => {
 		const counts = {[JULY]: 3, [JUNE]: 3, [MAY]: 3};
 		const {result, getBucketAssets, check} = await open(counts);
 		act(() => result.current.timeline.setMonthsOnScreen([JUNE]));
@@ -225,13 +225,20 @@ describe('useTimeline, when the library changes', () => {
 		Object.assign(counts, {[JULY]: 4, [JUNE]: 4});
 		await check();
 		expect(getBucketAssets.mock.calls.map(([timeBucket]) => timeBucket)).toEqual([JUNE]);
-		expect(Array.from(result.current.loadedMonths.keys())).toEqual([JUNE, MAY]);
+		expect(result.current.loadedMonths.get(JULY)).toBe(before.get(JULY));
 		expect(result.current.loadedMonths.get(MAY)).toBe(before.get(MAY));
 		expect(result.current.allBuckets.map(({count}) => count)).toEqual([4, 4, 3]);
 		// Only the new day is new.
 		const days = result.current.loadedMonths.get(JUNE)!;
 		expect(days).toHaveLength(4);
 		before.get(JUNE)!.forEach((day, i) => expect(days[i]).toBe(day));
+
+		getBucketAssets.mockClear();
+		act(() => result.current.timeline.setMonthsOnScreen([JUNE, MAY]));
+		expect(queryClient.isFetching()).toBe(0);
+		act(() => result.current.timeline.setMonthsOnScreen([JULY]));
+		await waitFor(() => expect(result.current.loadedMonths.get(JULY)).toHaveLength(4));
+		expect(getBucketAssets.mock.calls.map(([timeBucket]) => timeBucket)).toEqual([JULY]);
 	});
 
 	test('a month that fails leaves everything as it was, the index too, until it can all be shown', async () => {
@@ -260,8 +267,7 @@ describe('useTimeline, when the library changes', () => {
 		await waitFor(() => expect(result.current.loadedMonths.size).toBe(3));
 		expect(result.current.loadedMonths.get(MAY)).toHaveLength(3);
 		await check();
-		expect(Array.from(result.current.loadedMonths.keys())).toEqual([JULY, JUNE]);
-		act(() => result.current.requestMonths([MAY]));
+		act(() => result.current.timeline.setMonthsOnScreen([MAY]));
 		await waitFor(() => expect(result.current.loadedMonths.get(MAY)).toHaveLength(5));
 	});
 
@@ -275,5 +281,16 @@ describe('useTimeline, when the library changes', () => {
 		await check();
 		await fetchMonth(JUNE);
 		expect(getBucketAssets).toHaveBeenCalledTimes(2);
+	});
+
+	test('a slideshow gets the new photos of a month that has changed away from the screen, or the known ones if it fails', async () => {
+		const counts = {[JULY]: 3, [JUNE]: 3};
+		const {result, getBucketAssets, check} = await open(counts);
+		act(() => result.current.timeline.setMonthsOnScreen([JULY]));
+		counts[JUNE] = 4;
+		await check();
+		getBucketAssets.mockRejectedValueOnce(new APIError('Unauthorized', 401));
+		expect(await result.current.timeline.fetchMonth(JUNE)).toHaveLength(3);
+		expect(await result.current.timeline.fetchMonth(JUNE)).toHaveLength(4);
 	});
 });
