@@ -1,5 +1,6 @@
 import React, {useCallback} from 'react';
-import {SpottableDiv} from '../../utils/spotlight';
+import {spotlightDefaultClass} from '@enact/spotlight/SpotlightContainerDecorator';
+import {createSpotlightContainer, SpottableDiv} from '../../utils/spotlight';
 import css from './OptionPills.module.less';
 
 interface PillOption<T extends string> {
@@ -12,21 +13,28 @@ interface OptionPillsProps<T extends string> {
 	options: PillOption<T>[];
 	value: T;
 	onChange: (value: T) => void;
+	/** Among the rows of Settings: the focus comes in on the choice made, and each pill says what it is about. */
+	isInRow?: boolean;
 }
 
 interface PillProps<T extends string> {
 	option: PillOption<T>;
 	isSelected: boolean;
+	isEntryPoint: boolean;
+	ariaLabel?: string;
 	onSelect: (value: T) => void;
 }
 
-function Pill<T extends string>({option, isSelected, onSelect}: PillProps<T>) {
+const RowGroup = createSpotlightContainer({enterTo: 'default-element'});
+
+function Pill<T extends string>({option, isSelected, isEntryPoint, ariaLabel, onSelect}: PillProps<T>) {
 	const handleClick = useCallback(() => onSelect(option.value), [onSelect, option.value]);
 	return (
 		<SpottableDiv
-			className={isSelected ? `${css.option} ${css.selected}` : css.option}
+			className={[css.option, isSelected && css.selected, isEntryPoint && spotlightDefaultClass].filter(Boolean).join(' ')}
 			role="radio"
 			aria-checked={isSelected}
+			aria-label={ariaLabel}
 			onClick={handleClick}
 		>
 			{option.label}
@@ -35,12 +43,20 @@ function Pill<T extends string>({option, isSelected, onSelect}: PillProps<T>) {
 }
 
 /** One choice among a few, all visible: a single press picks one, with no menu to open. */
-export function OptionPills<T extends string>({ariaLabel, options, value, onChange}: OptionPillsProps<T>) {
+export function OptionPills<T extends string>({ariaLabel, options, value, onChange, isInRow = false}: OptionPillsProps<T>) {
+	const Group = isInRow ? RowGroup : 'div';
 	return (
-		<div className={css.group} role="radiogroup" aria-label={ariaLabel}>
+		<Group className={isInRow ? `${css.group} ${css.inRow}` : css.group} role="radiogroup" aria-label={ariaLabel}>
 			{options.map((option) => (
-				<Pill key={option.value} option={option} isSelected={option.value === value} onSelect={onChange} />
+				<Pill
+					key={option.value}
+					option={option}
+					isSelected={option.value === value}
+					isEntryPoint={isInRow && option.value === value}
+					ariaLabel={isInRow ? `${ariaLabel} ${option.label}` : undefined}
+					onSelect={onChange}
+				/>
 			))}
-		</div>
+		</Group>
 	);
 }

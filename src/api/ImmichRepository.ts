@@ -287,6 +287,13 @@ export class ImmichRepository implements PhotoRepository {
 			.map((a) => ({...this.assetFromImmichAsset(a), ...(isOrderedByDateAdded && {addedAt: a.createdAt})}));
 	}
 
+	// Open to everyone: an API key needs no permission for it.
+	public async getServerVersion(): Promise<string> {
+		const {major, minor, patch} = await this.client.fetch<{major?: number; minor?: number; patch?: number}>('/server/version');
+		if (typeof major !== 'number') throw unexpectedAnswer('No version in the answer');
+		return `${major}.${minor}.${patch}`;
+	}
+
 	public thumbnailUrl(assetId: string): string {
 		return this.client.getThumbnailUrl(assetId, 'thumbnail');
 	}

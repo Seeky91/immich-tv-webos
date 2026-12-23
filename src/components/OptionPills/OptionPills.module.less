@@ -26,3 +26,18 @@
 	background: @surface-raised;
 	color: @text;
 }
+
+// On the background of a row, which is that of the group elsewhere.
+.inRow {
+	background: @bg-bottom;
+
+	.option {
+		height: 96px;
+		padding: 0 44px;
+		line-height: 96px;
+	}
+
+	.selected:not(:focus) {
+		background: #3a3f48;
+	}
+}

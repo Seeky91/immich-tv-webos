@@ -34,7 +34,8 @@
 - ▶️ **Videos** — playback with TV-friendly controls.
 - 📱 **Sign in with your phone** — scan a QR code and type your credentials on your phone instead of with the remote. Pairing stays on your home network, and your password is used for one login and never stored.
 - 👥 **Several accounts** — add servers or family members and switch between them.
-- 🌐 **English and French** — the app speaks your TV's language, or English if it doesn't know it.
+- 🌐 **English and French** — the app speaks your TV's language, or English if it doesn't know it, unless you choose one.
+- ⚙️ **Settings** — thumbnail size, photos from partners, date and place, video playback, reduced motion, slideshow, time format. They stay on the TV.
 - 🎮 **Made for the remote** — every screen works with the arrow keys; the Magic Remote pointer and scroll wheel work too.
 
 ## 📸 Screenshots
@@ -169,7 +170,7 @@ Immich TV is a layered, dependency-injected React app built with [Enact](https:/
 - **`src/views/` & `src/components/`** — the TV UI, navigated entirely through the webOS Spotlight (D-pad) focus system.
 - **`service/`** — a small webOS JS service (Node, zero dependencies, plain ES5 so it runs on webOS 4's Node 0.12) bundled in the `.ipk` that powers phone sign-in: it serves the pairing page over the local network and performs the Immich login from the TV. The app talks to it over the Luna bus; run `node service/dev.js` to develop against it in a desktop browser, and `npm run test-service` for its test suite.
 
-The production bundle is post-processed by `tools/transpile-legacy.mjs`, which re-targets it to Chromium 53 (webOS 4) with esbuild and checks that the result parses. Enact's Babel pass skips `node_modules`, so dependencies shipping modern syntax (e.g. `??=`) would otherwise reach the bundle untransformed and fail to parse on older webOS engines, leaving a black screen. The same step lowers the stylesheet with `tools/legacy-css.mjs` (newer color syntax, logical properties and selectors) and fails the build if anything Chromium 53 cannot parse is left; `src/polyfills.ts` covers the missing runtime APIs.
+The production bundle is post-processed by `tools/transpile-legacy.mjs`, which re-targets it to Chromium 53 (webOS 4) with esbuild and checks that the result parses. Enact's Babel pass skips `node_modules`, so dependencies shipping modern syntax (e.g. `??=`) would otherwise reach the bundle untransformed and fail to parse on older webOS engines, leaving a black screen. The same step lowers the stylesheet with `tools/legacy-css.mjs` (newer color syntax, logical properties and selectors) and fails the build if anything Chromium 53 cannot parse is left; `src/polyfills.ts` covers the missing runtime APIs. `tools/write-licenses.mjs` then puts the licenses of everything bundled in `licenses.txt`, or fails the build if one is missing.
 
 ## ⚖️ Disclaimer
 

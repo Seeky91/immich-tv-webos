@@ -17,6 +17,8 @@ interface SpotlightContainerOptions {
 	// Content scrolls inside the container: Spotlight focuses without native scroll-into-view
 	// and only enters on elements visible within the container's bounds.
 	overflow?: boolean;
+	// Where an arrow that finds nothing more inside goes: a selector, or '' for nowhere. By default, what is nearest on the page.
+	leaveFor?: {left?: string; right?: string; up?: string; down?: string};
 }
 
 interface SpotlightContainerProps extends DivProps {

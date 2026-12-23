@@ -83,6 +83,14 @@ describe('ImmichRepository timeline endpoints', () => {
 		expect(assets.map((a) => a.isThumbnailPending)).toEqual([true, false]);
 	});
 
+	test('the version of the server, and an answer that is not one', async () => {
+		const fetch = jest.fn().mockResolvedValueOnce({major: 3, minor: 4, patch: 3}).mockResolvedValue({});
+		const repo = repoWithFetch(fetch);
+		expect(await repo.getServerVersion()).toBe('3.4.3');
+		expect(fetch).toHaveBeenCalledWith('/server/version');
+		await expect(repo.getServerVersion()).rejects.toMatchObject({isUnexpectedAnswer: true});
+	});
+
 	// A proxy or a captive portal answers 200 with a page of its own: photos must not vanish for that.
 	test.each([undefined, '<html>', {}])('an answer that is not a timeline is a failure, not an empty library: %p', async (answer) => {
 		const repo = repoWithFetch(jest.fn().mockResolvedValue(answer));

@@ -22,6 +22,9 @@ export interface PhotoRepository {
 	getVideos(): Promise<TimelineAsset[]>;
 	searchRandomImages(scope: RandomScope, size: number): Promise<TimelineAsset[]>;
 
+	/** "3.4.3" */
+	getServerVersion(): Promise<string>;
+
 	thumbnailUrl(assetId: string): string;
 	previewUrl(assetId: string): string;
 	videoPlaybackUrl(assetId: string): string;

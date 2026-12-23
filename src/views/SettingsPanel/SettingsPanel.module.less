@@ -1,0 +1,171 @@
+@import '../../styles/_mixins.less';
+
+.page {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	padding: @page-inset-top @page-inset-x;
+	box-sizing: border-box;
+}
+
+.title {
+	flex-shrink: 0;
+	margin-bottom: 96px;
+	color: @text;
+	font-size: var(--font-display);
+	font-weight: 600;
+}
+
+.columns {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
+.categories {
+	flex-shrink: 0;
+	width: 704px;
+	padding-right: 64px;
+	border-right: 2px solid @hairline;
+}
+
+.category {
+	display: flex;
+	align-items: center;
+	height: 152px;
+	margin-bottom: 16px;
+	padding: 0 40px;
+	border-radius: @radius-card;
+	color: @text-muted;
+	font-size: var(--font-body);
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.active {
+	background: rgba(255, 255, 255, 0.1);
+	color: @text;
+	font-weight: 600;
+}
+
+.category {
+	.spottable-fill-focus();
+}
+
+.categoryIcon {
+	flex-shrink: 0;
+	margin: 0 32px 0 0;
+	color: inherit;
+}
+
+.options {
+	flex: 1;
+	min-width: 0;
+	padding-left: 80px;
+}
+
+.group {
+	margin-bottom: 56px;
+}
+
+.groupTitle {
+	margin-bottom: 24px;
+	color: @text-muted;
+	font-size: var(--font-caption);
+	font-weight: 600;
+}
+
+.row,
+.info {
+	display: flex;
+	align-items: center;
+	margin-bottom: 24px;
+	padding: 0 56px;
+	border-radius: @radius-card;
+}
+
+.row {
+	height: 192px;
+	background: @surface;
+}
+
+.info {
+	min-height: 128px;
+}
+
+.rowText {
+	flex: 1;
+	min-width: 0;
+	margin-right: 48px;
+}
+
+.rowTitle {
+	color: @text;
+	font-size: var(--font-body);
+	font-weight: 600;
+}
+
+.hint {
+	margin-top: 4px;
+	color: @text-muted;
+	font-size: var(--font-caption);
+}
+
+.value {
+	flex-shrink: 0;
+	color: @text;
+	font-size: var(--font-body);
+}
+
+.switch {
+	flex-shrink: 0;
+	width: 152px;
+	height: 84px;
+	padding: 8px;
+	border-radius: @radius-pill;
+	background: #4a4f58;
+	box-sizing: border-box;
+}
+
+.knob {
+	width: 68px;
+	height: 68px;
+	border-radius: 50%;
+	background: @focus-bg;
+}
+
+.on {
+	background: #7fb0f5;
+
+	.knob {
+		margin-left: 68px;
+		background: #ffffff;
+	}
+}
+
+.pressable {
+	cursor: pointer;
+
+	&:focus {
+		outline: none;
+		background: @focus-bg;
+		.focus-growth(1.015);
+
+		.rowTitle {
+			color: @focus-text;
+		}
+
+		.hint {
+			color: #4a4e57;
+		}
+
+		.on {
+			background: #2f6fd0;
+		}
+	}
+}
+
+.note {
+	color: @text-muted;
+	font-size: var(--font-caption);
+}
