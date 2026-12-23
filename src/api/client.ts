@@ -2,11 +2,31 @@ import {AuthMethod, type AuthConfig} from './types';
 
 export class APIError extends Error {
 	public status?: number;
+	// The reason Immich gives in the body of an error.
+	public detail?: string;
+	// The server accepted the request but its answer is not Immich's: another site, a sign-in page in front of it…
+	public isUnexpectedAnswer = false;
 
-	constructor(message: string, status?: number) {
+	constructor(message: string, status?: number, detail?: string) {
 		super(message);
 		this.name = 'APIError';
 		this.status = status;
+		this.detail = detail;
+	}
+}
+
+export function unexpectedAnswer(message: string): APIError {
+	const error = new APIError(message);
+	error.isUnexpectedAnswer = true;
+	return error;
+}
+
+async function readDetail(response: Response): Promise<string | undefined> {
+	try {
+		const {message} = JSON.parse(await response.text());
+		return typeof message === 'string' ? message : undefined;
+	} catch {
+		return undefined;
 	}
 }
 
@@ -66,11 +86,16 @@ export class APIClient {
 			if (!response.ok) {
 				console.error(`[API] ${method} ${url} failed with ${response.status}: ${response.statusText}`);
 				if (response.status === 401) this.onUnauthorized?.();
-				throw new APIError(`API request failed: ${response.statusText}`, response.status);
+				throw new APIError(`API request failed: ${response.statusText}`, response.status, await readDetail(response));
 			}
 
 			const text = await response.text();
-			return text ? JSON.parse(text) : ({} as T);
+			if (!text) return {} as T;
+			try {
+				return JSON.parse(text);
+			} catch {
+				throw unexpectedAnswer(`Not a JSON answer: ${text.slice(0, 80)}`);
+			}
 		} catch (error) {
 			if (error instanceof APIError) {
 				throw error;

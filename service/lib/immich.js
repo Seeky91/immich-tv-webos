@@ -85,7 +85,12 @@ function login(serverUrl, email, password) {
 				if (token) return {ok: true, accessToken: token};
 				return {ok: false, error: 'Unexpected response from the Immich server'};
 			}
-			if (res.status === 401) return {ok: false, error: 'Invalid email or password'};
+			if (res.status === 401) {
+				if (/password login/i.test(res.json && res.json.message)) {
+					return {ok: false, error: "This server doesn't accept passwords. Create an API key in Immich, then use the API Key tab on the TV."};
+				}
+				return {ok: false, error: 'Invalid email or password'};
+			}
 			return {ok: false, error: 'Immich server returned ' + res.status};
 		},
 		function (err) {

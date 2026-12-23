@@ -1,5 +1,5 @@
 import {useState, useEffect, useCallback, useMemo, useRef} from 'react';
-import {APIClient} from '../api/client';
+import {APIClient, unexpectedAnswer} from '../api/client';
 import {ImmichRepository, validateAuth} from '../api/ImmichRepository';
 import {AuthMethod, type ApiKeyConfig, type UserCredentialsConfig, type AuthSubmitResult, type AuthFormPayload} from '../api/types';
 import type {PhotoRepository} from '../domain/PhotoRepository';
@@ -113,7 +113,7 @@ export const useAccounts = () => {
 		} catch (error) {
 			console.error('[useAccounts] validation failed', error);
 			if (!isStillWanted()) return;
-			setValidationError(makeAuthErrorMessage(error, account.method));
+			setValidationError(makeAuthErrorMessage(error, {...account, isStored: true}));
 			setRepository(null);
 			setActiveAccountId(id);
 		} finally {
@@ -158,10 +158,11 @@ export const useAccounts = () => {
 						method: AuthMethod.USER_CREDENTIALS,
 						email: input.email,
 					});
-					const loginResponse = await tempClient.fetch<{accessToken: string}>('/auth/login', {
+					const loginResponse = await tempClient.fetch<{accessToken?: string}>('/auth/login', {
 						method: 'POST',
 						body: JSON.stringify({email: input.email, password: input.password}),
 					});
+					if (!loginResponse.accessToken) throw unexpectedAnswer('Sign-in answered without a token');
 					account = {
 						id: randomId(),
 						baseUrl: input.baseUrl,
@@ -190,7 +191,7 @@ export const useAccounts = () => {
 				return {success: true};
 			} catch (error) {
 				console.error('[useAccounts] addAccount failed', error);
-				return {success: false, errorMessage: makeAuthErrorMessage(error, input.method)};
+				return {success: false, errorMessage: makeAuthErrorMessage(error, input)};
 			}
 		},
 		[openSignIn],
@@ -224,7 +225,7 @@ export const useAccounts = () => {
 				return {success: true};
 			} catch (error) {
 				console.error('[useAccounts] addPairedAccount failed', error);
-				return {success: false, errorMessage: makeAuthErrorMessage(error, AuthMethod.USER_CREDENTIALS)};
+				return {success: false, errorMessage: makeAuthErrorMessage(error, {...input, method: AuthMethod.USER_CREDENTIALS})};
 			}
 		},
 		[openSignIn],

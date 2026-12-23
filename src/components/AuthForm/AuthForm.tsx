@@ -42,6 +42,10 @@ export const AuthForm: React.FC<AuthFormProps> = ({initialUrl, initialEmail = ''
 
 	const submit = useCallback(
 		async (payload: AuthFormPayload) => {
+			if (!/^\s*https?:\/\//i.test(payload.baseUrl)) {
+				setError('Server URL must start with http:// or https://');
+				return;
+			}
 			setError('');
 			setSubmitting(true);
 			try {

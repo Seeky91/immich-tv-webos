@@ -1,5 +1,6 @@
 import {act, renderHook, waitFor} from '@testing-library/react';
-import {AuthMethod} from '../api/types';
+import {APIError} from '../api/client';
+import {AuthMethod, type AuthFormPayload, type AuthSubmitResult} from '../api/types';
 import type {Account} from '../utils/accountsStore';
 import {useAccounts} from './useAccounts';
 
@@ -358,6 +359,46 @@ describe('signing in again', () => {
 		await act(async () => { await result.current.addAccount({method: AuthMethod.API_KEY, baseUrl: 'http://immich.local', apiKey: 'new'}); });
 		expect(result.current.accounts.map(x => x.apiKey)).toEqual(['dead', 'new']);
 		expect(result.current.defaultAccountId).toBe(result.current.accounts[1]?.id);
+	});
+});
+
+describe('what a failed sign-in tells', () => {
+	const byPassword = {method: AuthMethod.USER_CREDENTIALS as const, baseUrl: 'http://immich.local', email: 'q@e.fr', password: 'p'};
+	const byKey = {method: AuthMethod.API_KEY as const, baseUrl: 'http://immich.local', apiKey: 'k'};
+	const answers = (status: number, body: string) => async () => ({ok: status < 400, status, statusText: '', text: async () => body});
+	const noAnswer = async () => { throw new TypeError('Failed to fetch'); };
+	const message = async (input: AuthFormPayload, server: () => Promise<unknown>) => {
+		global.fetch = jest.fn(server) as unknown as typeof fetch;
+		const {result} = renderHook(() => useAccounts());
+		let outcome: AuthSubmitResult | undefined;
+		await act(async () => { outcome = await result.current.addAccount(input); });
+		expect(result.current.accounts).toHaveLength(0);
+		return (outcome as {errorMessage?: string}).errorMessage;
+	};
+
+	// The bodies are the ones Immich 2.7.5 and 4.0.1 send.
+	test.each<[string, AuthFormPayload, () => Promise<unknown>, RegExp]>([
+		['wrong password', byPassword, answers(401, '{"message":"Incorrect email or password"}'), /^Invalid email or password$/],
+		['password sign-in turned off', byPassword, answers(401, '{"message":"Password login has been disabled"}'), /doesn't accept passwords.*API key/],
+		['malformed email', byPassword, answers(400, '{"message":["email must be an email"]}'), /^Server returned 400\. Check the email address/],
+		['wrong key', byKey, answers(401, '{"message":"Invalid API key"}'), /^Invalid API key$/],
+		['key without a permission', byKey, answers(403, '{"message":"Missing required permission: user.read"}'), /^Server returned 403: Missing required permission: user\.read$/],
+		['error page of a proxy', byKey, answers(502, '<html>Bad gateway</html>'), /^Server returned 502$/],
+		['web page instead of Immich', byKey, answers(200, '<!doctype html><title>Sign in</title>'), /answered, but not like Immich/],
+		['web page instead of Immich, by password', byPassword, answers(200, '<!doctype html>'), /answered, but not like Immich/],
+		['sign-in without a token', byPassword, answers(200, '{}'), /answered, but not like Immich/],
+		['no answer', byKey, noAnswer, /^Couldn't reach the server.*\(CORS\)\.$/],
+		['no answer over https', {...byKey, baseUrl: 'https://immich.local'}, noAnswer, /certificate \(not self-signed\).*\(CORS\)\.$/],
+	])('%s', async (_, input, server, expected) => {
+		expect(await message(input, server)).toMatch(expected);
+	});
+
+	test('a stored account whose server is down does not blame CORS', async () => {
+		mockValidate.mockRejectedValue(new APIError('Network error'));
+		seed([{id: 'a', baseUrl: 'http://a', method: AuthMethod.API_KEY, apiKey: 'k', addedAt: 1}]);
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.validationError).toMatch(/^Couldn't reach the server\. Check that it is running/));
+		expect(result.current.validationError).not.toMatch(/CORS/);
 	});
 });
 

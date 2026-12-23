@@ -104,6 +104,16 @@ describe('AuthForm', () => {
 		expect(screen.queryByRole('button', {name: /Back/i})).toBeNull();
 	});
 
+	test('an address without http:// or https:// is not sent', () => {
+		const onSubmit = jest.fn(async () => ({success: true as const}));
+		render(<AuthForm initialUrl="immich.local:2283" onSubmit={onSubmit} onBack={() => {}} />);
+		fireEvent.change(screen.getByPlaceholderText('Email'), {target: {value: 'a@b.c'}});
+		fireEvent.change(screen.getByPlaceholderText('Password'), {target: {value: 'pw'}});
+		fireEvent.click(screen.getByRole('button', {name: /Connect/i}));
+		expect(screen.getByText(/must start with http/)).toBeTruthy();
+		expect(onSubmit).not.toHaveBeenCalled();
+	});
+
 	test('shows error returned by onSubmit', async () => {
 		const onSubmit = jest.fn().mockResolvedValue({success: false, errorMessage: 'nope'});
 		render(<AuthForm initialUrl="http://x" onSubmit={onSubmit} onBack={() => {}} />);

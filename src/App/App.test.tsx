@@ -1,5 +1,5 @@
 import React from 'react';
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {fireEvent, render, screen} from '@testing-library/react';
 import {platformBack} from '@enact/webos/application';
 import App from './App';
 
@@ -38,8 +38,8 @@ test('a session that ends during the visit brings the accounts back in place of 
 	expect(screen.queryByText('accounts')).toBeNull();
 
 	status = 401;
-	await act(async () => { fireEvent.click(app); });
-	expect(screen.getByText('accounts')).toBeTruthy();
+	fireEvent.click(app);
+	expect(await screen.findByText('accounts')).toBeTruthy();
 	// The viewer and the slideshow live in the app: they would cover the accounts and keep the keys.
 	expect(screen.queryByText('app')).toBeNull();
 });

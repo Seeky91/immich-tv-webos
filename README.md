@@ -103,6 +103,8 @@ if ($request_method = OPTIONS) {
 
 The same directives work with Caddy, Traefik or any other proxy. The app authenticates with `Authorization` / `x-api-key` headers and uses no cookies, so a wildcard origin is safe here. If your proxy also sends `Cross-Origin-Resource-Policy` or `Cross-Origin-Opener-Policy` headers, remove them for Immich.
 
+An `https://` address also needs a certificate the TV trusts: a self-signed or expired one fails with the same error.
+
 `appinfo.json` ships `vendorExtension.allowCrossDomain: true` as a hint to LG's web runtime. The stronger `trustLevel: "netcast"` flag that some webOS apps use to skip CORS is deliberately **not** shipped: it disables `window.PalmServiceBridge` and breaks the on-screen keyboard on webOS 10.
 
 ### Photos look soft on a 4K TV
