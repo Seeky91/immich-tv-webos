@@ -113,7 +113,21 @@ export class ImmichRepository implements PhotoRepository {
 
 	public async getAlbums(): Promise<Album[]> {
 		const albums = await this.client.fetch<ImmichAlbum[]>('/albums');
-		return albums.map((a) => this.mapAlbum(a));
+		return [...albums, ...(await this.sharedAlbumsMissingFrom(albums))].map((a) => this.mapAlbum(a));
+	}
+
+	// Before Immich v3, /albums only lists the albums the user owns, each with an ownerId. From v3 on
+	// it lists them all, without that field. An empty list says nothing of the version: ask anyway
+	// (newer servers ignore the parameter).
+	private async sharedAlbumsMissingFrom(albums: ImmichAlbum[]): Promise<ImmichAlbum[]> {
+		if (albums[0] && albums[0].ownerId === undefined) return [];
+		try {
+			const shared = await this.client.fetch<ImmichAlbum[]>('/albums?shared=true');
+			const listed = new Set(albums.map((a) => a.id));
+			return shared.filter((a) => !listed.has(a.id));
+		} catch {
+			return [];
+		}
 	}
 
 	// Assets load through the album-scoped timeline; withoutAssets stops pre-v3 servers embedding them.

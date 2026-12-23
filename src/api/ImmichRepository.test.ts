@@ -143,6 +143,36 @@ describe('ImmichRepository timeline endpoints', () => {
 	});
 });
 
+describe('ImmichRepository.getAlbums', () => {
+	const album = (id: string, extra = {}) => ({id, albumName: id, description: '', albumThumbnailAssetId: null, assetCount: 1, createdAt: '2026-03-01T00:00:00.000Z', ...extra});
+	const byUrl = (own: unknown[], shared: () => Promise<unknown>) =>
+		jest.fn((url: string) => (url === '/albums' ? Promise.resolve(own) : shared()));
+	const v2 = (id: string) => album(id, {ownerId: 'u1'});
+
+	test('adds the albums shared with the user, which Immich v1 and v2 list apart', async () => {
+		const fetch = byUrl([v2('mine'), v2('mine-shared-out')], async () => [v2('mine-shared-out'), v2('from-bob')]);
+		const albums = await repoWithFetch(fetch as jest.Mock).getAlbums();
+		expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/albums', '/albums?shared=true']);
+		expect(albums.map((a) => a.id)).toEqual(['mine', 'mine-shared-out', 'from-bob']);
+	});
+
+	test('keeps the first list when the shared albums cannot be read', async () => {
+		const fetch = byUrl([v2('mine')], () => Promise.reject(new Error('HTTP 500')));
+		expect((await repoWithFetch(fetch as jest.Mock).getAlbums()).map((a) => a.id)).toEqual(['mine']);
+	});
+
+	test('asks once from Immich v3 on, where the first list has every album', async () => {
+		const fetch = byUrl([album('mine'), album('from-bob')], async () => []);
+		expect((await repoWithFetch(fetch as jest.Mock).getAlbums()).map((a) => a.id)).toEqual(['mine', 'from-bob']);
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
+	test('a user who owns no album still gets the shared ones', async () => {
+		const fetch = byUrl([], async () => [v2('from-bob')]);
+		expect((await repoWithFetch(fetch as jest.Mock).getAlbums()).map((a) => a.id)).toEqual(['from-bob']);
+	});
+});
+
 describe('ImmichRepository.getPlaces', () => {
 	test('maps /search/cities assets to places sorted by city name', async () => {
 		const fetch = jest.fn().mockResolvedValue([

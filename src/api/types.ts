@@ -96,6 +96,8 @@ export interface ImmichAlbum {
 	// Absent on an empty album
 	startDate?: string;
 	endDate?: string;
+	// Removed in Immich v3
+	ownerId?: string;
 }
 
 export interface ImmichAlbumDetails extends ImmichAlbum {
