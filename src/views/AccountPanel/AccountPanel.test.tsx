@@ -466,7 +466,9 @@ describe('AccountPanel', () => {
 			expect(next.textContent).toContain('you@example.com');
 			now.mockReturnValue(5300);
 			fireEvent.click(next);
+			fireEvent.click(screen.getByText('Add account').closest('[role="button"]')!);
 			expect(props.onSwitch).not.toHaveBeenCalled();
+			expect(screen.queryByRole('button', {name: 'Connect'})).toBeNull();
 			now.mockReturnValue(6000);
 			fireEvent.click(next);
 			expect(props.onSwitch).toHaveBeenCalledWith('b');

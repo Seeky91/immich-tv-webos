@@ -175,8 +175,8 @@ describe('answers arriving out of order', () => {
 		expect(result.current.isValidating).toBe(false);
 	});
 
-	test('an account removed while its server is being asked is not opened', async () => {
-		const result = await openOn([a, b]);
+	test('an account removed while its server is being asked is not opened: the one on screen stays', async () => {
+		const result = await openOn([a, b, c]);
 		const slow = pendingValidation();
 		act(() => result.current.switchTo('b'));
 		act(() => result.current.removeAccount('b'));
@@ -184,6 +184,17 @@ describe('answers arriving out of order', () => {
 		expect(result.current.activeAccountId).toBe('a');
 		expect(result.current.isValidating).toBe(false);
 		expect(JSON.parse(localStorage.getItem('immich_accounts')!).lastActiveAccountId).toBe('a');
+	});
+
+	test('nor when no other one is on screen', async () => {
+		seed([a, b], {defaultAccountId: 'gone'});
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.isValidating).toBe(false));
+		const slow = pendingValidation();
+		act(() => result.current.switchTo('b'));
+		act(() => result.current.removeAccount('b'));
+		await act(async () => slow.resolve({}));
+		expect(result.current).toMatchObject({repository: null, isValidating: false});
 	});
 
 	test('an old answer does not end the wait for the account picked since', async () => {
@@ -441,6 +452,13 @@ describe('signing in again', () => {
 			expect(JSON.stringify(accounts[0])).toBe(JSON.stringify(account));
 			expect(accounts[1]).toMatchObject({apiKey: 'new'});
 			expect(activeAccountId).toBe(accounts[1]!.id);
+		});
+
+		test('a password sign-in keeps the user the server names, for the key entered later', async () => {
+			global.fetch = jest.fn(async () => ({ok: true, status: 201, text: async () => '{"accessToken":"t","userId":"mum-id"}'})) as unknown as typeof fetch;
+			const {result} = renderHook(() => useAccounts());
+			await act(async () => { await result.current.addAccount({method: AuthMethod.USER_CREDENTIALS, baseUrl: SERVER, email: 'mum@x', password: 'p'}); });
+			expect(result.current.accounts).toMatchObject([{email: 'mum@x', accessToken: 't', userId: 'mum-id'}]);
 		});
 
 		test('the user of an account is learnt when it opens, once, and not at the cost of opening it', async () => {
