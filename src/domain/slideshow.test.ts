@@ -14,7 +14,7 @@ async function drain(playlist: SlideshowPlaylist, count: number): Promise<(strin
 }
 
 async function waitForCall(mock: jest.Mock): Promise<void> {
-	while (!mock.mock.calls.length) await Promise.resolve();
+	for (let i = 0; i < 100 && !mock.mock.calls.length; i++) await Promise.resolve();
 }
 
 describe('SlideshowPlaylist', () => {
@@ -97,7 +97,8 @@ describe('createSlideshowPlaylist', () => {
 	// Six months of three photos and a video each, as the album's own timeline returns them.
 	const months = Array.from({length: 6}, (_, m) => `2026-0${6 - m}-01`);
 	const monthImages = (timeBucket: string) => [0, 1, 2].map((i) => image(`${timeBucket}-${i}`, `${timeBucket}T10:00:00.000Z`));
-	const albumShuffle = (searchRandomImages: jest.Mock, fetchMonth: jest.Mock, scope: TimelineScope = {albumId: 'al1'}) =>
+	const sharedAlbum: TimelineScope = {albumId: 'al1', isShared: true};
+	const albumShuffle = (fetchMonth: jest.Mock, scope = sharedAlbum, searchRandomImages = jest.fn().mockResolvedValue([])) =>
 		createSlideshowPlaylist({
 			order: 'shuffle',
 			start: null,
@@ -106,26 +107,28 @@ describe('createSlideshowPlaylist', () => {
 			assets: [],
 		});
 
-	test('shuffles the album itself when the server has no random photo for it (shared by someone else)', async () => {
-		const searchRandomImages = jest.fn().mockResolvedValue([]);
+	// The server only draws among the user's own photos.
+	test('shuffles a shared album itself, with the photos of everyone in it', async () => {
+		const searchRandomImages = jest.fn().mockResolvedValue([image('mine')]);
 		const fetchMonth = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets: [video(`${timeBucket}-v`), ...monthImages(timeBucket)], count: 4}]));
-		const playlist = albumShuffle(searchRandomImages, fetchMonth);
+		const playlist = albumShuffle(fetchMonth, sharedAlbum, searchRandomImages);
 		const lap = await drain(playlist, 18);
-		const inOrder = months.flatMap(monthImages).map((asset) => asset.id);
-		expect(lap).not.toEqual(inOrder);
-		expect([...lap].sort()).toEqual([...inOrder].sort());
+		expect([...lap].sort()).toEqual(months.flatMap(monthImages).map((asset) => asset.id).sort());
+		// Mixed across months, not one month after the other.
+		const monthChanges = lap.filter((id, i) => i > 0 && id?.slice(0, 7) !== lap[i - 1]?.slice(0, 7)).length;
+		expect(monthChanges).toBeGreaterThan(months.length - 1);
 		expect((await playlist.next())?.type).toBe('IMAGE');
-		expect(searchRandomImages).toHaveBeenCalledTimes(1);
+		expect(searchRandomImages).not.toHaveBeenCalled();
 	});
 
-	test('a large album shared by someone else is not read whole before the first photo', async () => {
+	test('a large shared album is not read whole before the first photo', async () => {
 		const fetchMonth = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets: monthImages(timeBucket), count: 3}]));
 		const manyMonths = Array.from({length: 120}, (_, m) => ({timeBucket: `${2026 - Math.floor(m / 12)}-${String(12 - (m % 12)).padStart(2, '0')}-01`, count: 3}));
 		const playlist = createSlideshowPlaylist({
 			order: 'shuffle',
 			start: null,
-			repository: {searchRandomImages: jest.fn().mockResolvedValue([])} as unknown as PhotoRepository,
-			timeline: {scope: {albumId: 'al1'}, allBuckets: manyMonths, fetchMonth},
+			repository,
+			timeline: {scope: sharedAlbum, allBuckets: manyMonths, fetchMonth},
 			assets: [],
 		});
 		expect(await playlist.next()).not.toBeNull();
@@ -136,7 +139,7 @@ describe('createSlideshowPlaylist', () => {
 		const fetchMonth = jest.fn((timeBucket: string) =>
 			timeBucket === months[2] ? Promise.reject(new Error('503')) : Promise.resolve([{timeBucket, assets: monthImages(timeBucket), count: 3}])
 		);
-		const lap = await drain(albumShuffle(jest.fn().mockResolvedValue([]), fetchMonth), 15);
+		const lap = await drain(albumShuffle(fetchMonth), 15);
 		const others = months.filter((timeBucket) => timeBucket !== months[2]).flatMap(monthImages);
 		expect([...lap].sort()).toEqual(others.map((asset) => asset.id).sort());
 	});
@@ -146,7 +149,7 @@ describe('createSlideshowPlaylist', () => {
 		const fetchMonth = jest.fn((timeBucket: string) =>
 			isDown ? Promise.reject(new Error('Network down')) : Promise.resolve([{timeBucket, assets: monthImages(timeBucket), count: 3}])
 		);
-		const playlist = albumShuffle(jest.fn().mockResolvedValue([]), fetchMonth);
+		const playlist = albumShuffle(fetchMonth);
 		await expect(playlist.next()).rejects.toThrow('Network down');
 		isDown = false;
 		expect(await playlist.next()).not.toBeNull();
@@ -155,16 +158,15 @@ describe('createSlideshowPlaylist', () => {
 	test('takes a month of 200 000 photos', async () => {
 		const assets = Array.from({length: 200000}, (_, i) => image(`p${i}`));
 		const fetchMonth = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets, count: assets.length}]));
-		expect(await albumShuffle(jest.fn().mockResolvedValue([]), fetchMonth).next()).not.toBeNull();
+		expect(await albumShuffle(fetchMonth).next()).not.toBeNull();
 	});
 
 	test('asks for nothing more once stopped', async () => {
 		const videosOnly = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets: [video(`${timeBucket}-v`)], count: 1}]));
 		const allBuckets = Array.from({length: 120}, (_, m) => ({timeBucket: `${2026 - Math.floor(m / 12)}-${String(12 - (m % 12)).padStart(2, '0')}-01`, count: 1}));
-		const options = {start: null, repository: {searchRandomImages: jest.fn().mockResolvedValue([])} as unknown as PhotoRepository, assets: []};
 		for (const order of ['sequential', 'shuffle'] as const) {
 			videosOnly.mockClear();
-			const playlist = createSlideshowPlaylist({...options, order, timeline: {scope: {albumId: 'al1'}, allBuckets, fetchMonth: videosOnly}});
+			const playlist = createSlideshowPlaylist({start: null, repository, assets: [], order, timeline: {scope: sharedAlbum, allBuckets, fetchMonth: videosOnly}});
 			const next = playlist.next();
 			await waitForCall(videosOnly);
 			const asked = videosOnly.mock.calls.length;
@@ -174,13 +176,13 @@ describe('createSlideshowPlaylist', () => {
 		}
 	});
 
-	test('an album of videos still ends, and an empty random draw elsewhere reads no month', async () => {
+	test('a shared album of videos ends after one lap, anything else at once on an empty draw', async () => {
 		const videosOnly = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets: [video(`${timeBucket}-v`)], count: 1}]));
-		expect(await albumShuffle(jest.fn().mockResolvedValue([]), videosOnly).next()).toBeNull();
+		expect(await albumShuffle(videosOnly).next()).toBeNull();
+		expect(videosOnly).toHaveBeenCalledTimes(months.length);
 
 		const fetchMonth = jest.fn();
-		expect(await albumShuffle(jest.fn().mockResolvedValue([]), fetchMonth, {}).next()).toBeNull();
-		expect(await albumShuffle(jest.fn().mockResolvedValue([]), fetchMonth, {personId: 'p1'}).next()).toBeNull();
+		for (const scope of [{}, {personId: 'p1'}, {albumId: 'al1', isShared: false}]) expect(await albumShuffle(fetchMonth, scope).next()).toBeNull();
 		expect(fetchMonth).not.toHaveBeenCalled();
 	});
 });

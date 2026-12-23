@@ -104,6 +104,8 @@ export interface ImmichAlbum {
 	endDate?: string;
 	// Removed in Immich v3
 	ownerId?: string;
+	// The people it is shared with. From v3 on, its owner too.
+	albumUsers?: unknown[];
 }
 
 export interface ImmichAlbumDetails extends ImmichAlbum {

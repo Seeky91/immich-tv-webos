@@ -16,6 +16,7 @@ const userCredentialsConfig: UserCredentialsConfig = {
 };
 
 const repoWithFetch = (fetch: jest.Mock) => new ImmichRepository({fetch} as unknown as APIClient);
+const album = (id: string, extra = {}) => ({id, albumName: id, description: '', albumThumbnailAssetId: null, assetCount: 1, createdAt: '2026-03-01T00:00:00.000Z', ...extra});
 
 describe('ImmichRepository people', () => {
 	test('keeps the order of the server (named first, then by number of photos)', async () => {
@@ -144,7 +145,6 @@ describe('ImmichRepository timeline endpoints', () => {
 });
 
 describe('ImmichRepository.getAlbums', () => {
-	const album = (id: string, extra = {}) => ({id, albumName: id, description: '', albumThumbnailAssetId: null, assetCount: 1, createdAt: '2026-03-01T00:00:00.000Z', ...extra});
 	const byUrl = (own: unknown[], shared: () => Promise<unknown>) =>
 		jest.fn((url: string) => (url === '/albums' ? Promise.resolve(own) : shared()));
 	const v2 = (id: string) => album(id, {ownerId: 'u1'});
@@ -213,6 +213,21 @@ describe('ImmichRepository.getAlbums', () => {
 	test('a user who owns no album still gets the shared ones', async () => {
 		const fetch = byUrl([], async () => [v2('from-bob')]);
 		expect((await repoWithFetch(fetch as jest.Mock).getAlbums()).map((a) => a.id)).toEqual(['from-bob']);
+	});
+});
+
+describe('ImmichRepository.getAlbum', () => {
+	const isShared = async (extra: object) => (await repoWithFetch(jest.fn().mockResolvedValue(album('al', extra))).getAlbum('al')).isShared;
+	const user = (id: string, role: string) => ({user: {id}, role});
+
+	test('an album is shared once someone other than its owner is in it, a public link does not count', async () => {
+		// Immich v1 and v2 leave the owner out of the list.
+		expect(await isShared({ownerId: 'u1', albumUsers: [], shared: true, hasSharedLink: true})).toBe(false);
+		expect(await isShared({ownerId: 'u1', albumUsers: [user('u2', 'viewer')], shared: true})).toBe(true);
+		// Immich v3 and later start with the owner.
+		expect(await isShared({albumUsers: [user('u1', 'owner')], shared: true, hasSharedLink: true})).toBe(false);
+		expect(await isShared({albumUsers: [user('u1', 'owner'), user('u2', 'editor')], shared: true})).toBe(true);
+		expect(await isShared({})).toBe(false);
 	});
 });
 

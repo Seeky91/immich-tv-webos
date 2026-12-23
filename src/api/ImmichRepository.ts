@@ -149,6 +149,7 @@ export class ImmichRepository implements PhotoRepository {
 		return {
 			...this.mapAlbum(details),
 			order: details.order ?? 'desc',
+			isShared: (details.albumUsers?.length ?? 0) > (details.ownerId === undefined ? 1 : 0),
 		};
 	}
 

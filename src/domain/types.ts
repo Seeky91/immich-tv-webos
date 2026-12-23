@@ -39,6 +39,8 @@ export type AssetOrder = 'asc' | 'desc';
 
 export interface AlbumDetails extends Album {
 	order: AssetOrder;
+	// With other people, who may have added photos.
+	isShared: boolean;
 }
 
 // The empty scope is the main library timeline.
@@ -46,6 +48,7 @@ export interface TimelineScope {
 	albumId?: string;
 	personId?: string;
 	order?: AssetOrder;
+	isShared?: boolean;
 }
 
 export const MAIN_TIMELINE: TimelineScope = {};

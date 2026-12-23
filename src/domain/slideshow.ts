@@ -146,16 +146,10 @@ function shuffledTimelineSource({allBuckets, fetchMonth}: SlideshowTimelineSourc
 	};
 }
 
-function randomSource(repository: PhotoRepository, timeline: SlideshowTimelineSource): BatchSource {
-	// The server draws among the user's own photos only: none in an album shared by someone else.
-	let sharedAlbum: BatchSource | null = null;
+function randomSource(repository: PhotoRepository, scope: TimelineScope): BatchSource {
 	return async () => {
-		if (sharedAlbum) return sharedAlbum();
-		const batch = await repository.searchRandomImages(timeline.scope, RANDOM_BATCH_SIZE);
-		if (batch.length) return batch;
-		if (!timeline.scope.albumId) return null;
-		sharedAlbum = shuffledTimelineSource(timeline);
-		return sharedAlbum();
+		const batch = await repository.searchRandomImages(scope, RANDOM_BATCH_SIZE);
+		return batch.length ? batch : null;
 	};
 }
 
@@ -176,8 +170,8 @@ export interface SlideshowTimelineSource {
 	fetchMonth: (timeBucket: string) => Promise<DayGroup[]>;
 }
 
-// Month-bucket timelines walk months in order or shuffle server-side; in-memory lists
-// (search results, places) are walked or shuffled locally.
+// Month-bucket timelines walk months in order or shuffle server-side (locally for a shared album);
+// in-memory lists (search results, places) are walked or shuffled locally.
 export interface SlideshowSource {
 	timeline?: SlideshowTimelineSource;
 	assets: TimelineAsset[];
@@ -192,7 +186,10 @@ interface PlaylistOptions extends SlideshowSource {
 export function createSlideshowPlaylist({order, start, repository, timeline, assets}: PlaylistOptions): SlideshowPlaylist {
 	let source: BatchSource;
 	if (timeline) {
-		source = order === 'shuffle' ? randomSource(repository, timeline) : timelineSource(timeline.allBuckets, timeline.fetchMonth, start);
+		if (order === 'sequential') source = timelineSource(timeline.allBuckets, timeline.fetchMonth, start);
+		// The server only draws among the user's own photos: it would leave out everyone else's.
+		else if (timeline.scope.isShared) source = shuffledTimelineSource(timeline);
+		else source = randomSource(repository, timeline.scope);
 	} else {
 		source = listSource(assets, start ? assets.findIndex((asset) => asset.id === start.id) : -1, order);
 	}
