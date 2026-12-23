@@ -236,6 +236,15 @@ describe('TimelineGrid month skeleton', () => {
 			expect(node.scrollTop).toBe(3500);
 			expect(document.activeElement).toBe(card);
 		});
+
+		test('leaves it in place after scrolling back to the top too', () => {
+			const {node, loadJuly} = open();
+			act(() => screen.getByText('m1').focus());
+			scrollTo(node, 100);
+			scrollTo(node, 0);
+			loadJuly();
+			expect(node.scrollTop).toBe(3500);
+		});
 	});
 
 	test('a jump opens on its month again, even after browsing photos', () => {
@@ -306,6 +315,51 @@ describe('TimelineGrid months that failed to load', () => {
 		rerender(<TimelineGrid contentWidth={1920} timeline={makeTimeline(loaded)} />);
 		expect(screen.queryByText('Loading…')).toBeNull();
 		expect(focusTimelineViewport).toHaveBeenCalledTimes(1);
+	});
+
+	test('back online by itself, the photos take the focus of Try again', () => {
+		const {rerender} = render(<TimelineGrid contentWidth={1920} timeline={makeTimeline(new Map(), ['2026-07-01'])} />);
+		expect(document.activeElement).toBe(retryButton());
+		rerender(<TimelineGrid contentWidth={1920} timeline={makeTimeline()} />);
+		expect(document.activeElement).toBe(document.body);
+		(focusTimelineViewport as jest.Mock).mockClear();
+		const loaded = new Map([['2026-07-01', [dayGroup('2026-07-04', ['j1'])]]]);
+		mockLayout = layoutFor(loaded, 3000);
+		rerender(<TimelineGrid contentWidth={1920} timeline={makeTimeline(loaded)} />);
+		expect(focusTimelineViewport).toHaveBeenCalledTimes(1);
+	});
+
+	test('mounted after a failure, gives the lost focus to its first photos, not on a normal opening', () => {
+		(focusTimelineViewport as jest.Mock).mockClear();
+		const loaded = new Map([['2026-07-01', [dayGroup('2026-07-04', ['j1'])]]]);
+		for (const takesLostFocus of [false, true]) {
+			mockLayout = layoutFor(new Map(), 0);
+			const {rerender, unmount} = render(<TimelineGrid contentWidth={1920} timeline={makeTimeline()} takesLostFocus={takesLostFocus} />);
+			expect(focusTimelineViewport).not.toHaveBeenCalled();
+			mockLayout = layoutFor(loaded, 3000);
+			rerender(<TimelineGrid contentWidth={1920} timeline={makeTimeline(loaded)} takesLostFocus={takesLostFocus} />);
+			expect(focusTimelineViewport).toHaveBeenCalledTimes(takesLostFocus ? 1 : 0);
+			unmount();
+		}
+	});
+
+	test('a first month that failed, tried again from the photos under it, opens on its start', () => {
+		const layout = (loaded: Map<string, DayGroup[]>, july: number) => ({
+			...layoutFor(loaded, 1000),
+			bucketHeights: [july, 1000, 10000, 10000],
+			bucketOffsets: [0, july, july + 1000, july + 11000],
+		});
+		const june = new Map([['2026-06-01', [dayGroup('2026-06-20', ['m1'])]]]);
+		mockLayout = layout(june, 500);
+		const {container, rerender} = render(<TimelineGrid contentWidth={1920} timeline={makeTimeline(june, ['2026-07-01'])} />);
+		const node = scroller(container);
+		act(() => screen.getByText('m1').focus());
+		act(() => retryButton()!.focus());
+		fireEvent.click(retryButton()!);
+		const both = new Map([...june, ['2026-07-01', [dayGroup('2026-07-20', ['j1']), dayGroup('2026-07-10', ['j2'])]]]);
+		mockLayout = layout(both, 2000);
+		rerender(<TimelineGrid contentWidth={1920} timeline={makeTimeline(both)} />);
+		expect(node.scrollTop).toBe(0);
 	});
 
 	test('failing again brings the focus back to Try again', () => {

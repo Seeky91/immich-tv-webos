@@ -27,6 +27,7 @@ const PersonResults: React.FC<{personId: string; contentWidth: number}> = ({pers
 			error={isError ? error : null}
 			isEmpty={timeline.allBuckets.length === 0}
 			onRetry={refetch}
+			contentSpotlightId={personSpotlightId(personId)}
 			loadingText="Searching…"
 			emptyText="No results found."
 		>
@@ -103,6 +104,7 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 						error={error}
 						isEmpty={!textQuery || groups.length === 0}
 						onRetry={retry}
+						contentSpotlightId={isPeopleLoading ? undefined : SEARCH_FIELD_SPOTLIGHT_ID}
 						loadingText="Searching…"
 						emptyText={!textQuery ? 'Choose a person or search your photos' : 'No results found.'}
 					>

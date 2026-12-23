@@ -66,6 +66,23 @@ describe('QueryStateView', () => {
 		expect(document.activeElement).toBe(screen.getByText('content'));
 	});
 
+	test('focus goes there without content too, once it has somewhere to go', () => {
+		const page = (state: State, contentSpotlightId?: string) => (
+			<>
+				<SpottableDiv spotlightId="field">field</SpottableDiv>
+				<QueryStateView isLoading={false} error={null} onRetry={jest.fn()} contentSpotlightId={contentSpotlightId} {...state}>
+					{null}
+				</QueryStateView>
+			</>
+		);
+		const {rerender} = render(page({error: unreachable, isEmpty: true}));
+		expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Try again'}));
+		rerender(page({isEmpty: true}));
+		expect(document.activeElement).toBe(document.body);
+		rerender(page({isEmpty: true}, 'field'));
+		expect(document.activeElement).toBe(screen.getByText('field'));
+	});
+
 	test('leaves focus where the user has put it', () => {
 		const page = (state: State) => (
 			<>

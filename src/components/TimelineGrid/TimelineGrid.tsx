@@ -42,6 +42,8 @@ interface TimelineGridProps {
 	groups?: DayGroup[];
 	contentWidth: number;
 	timeline?: TimelineGridTimeline;
+	/** Mounted after a failure, whose Try again button left with the focus: the first photos take it. */
+	takesLostFocus?: boolean;
 }
 
 export interface TimelineGridHandle {
@@ -102,14 +104,16 @@ interface FailedNoticeProps {
 	top: number;
 	height: number;
 	takesLostFocus: boolean;
+	onFocus: (top: number) => void;
 	onRetry: (top: number) => void;
 }
 
 // Sits among the cards, so that the D-pad reaches its button the way it reaches a photo.
-const FailedNotice: React.FC<FailedNoticeProps> = ({top, height, takesLostFocus, onRetry}) => {
+const FailedNotice: React.FC<FailedNoticeProps> = ({top, height, takesLostFocus, onFocus, onRetry}) => {
+	const handleFocus = useCallback(() => onFocus(top), [onFocus, top]);
 	const handleRetry = useCallback(() => onRetry(top), [onRetry, top]);
 	return (
-		<div className={css.notice} style={{height, transform: `translate3d(0, ${top}px, 0)`}}>
+		<div className={css.notice} onFocus={handleFocus} style={{height, transform: `translate3d(0, ${top}px, 0)`}}>
 			<ErrorRetry message="Couldn’t load these photos." onRetry={handleRetry} takesLostFocus={takesLostFocus} />
 		</div>
 	);
@@ -123,7 +127,7 @@ function cardRange(layout: JustifiedLayoutResult | undefined, gridTop: number, w
 	return {firstCard, endCard};
 }
 
-export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(({groups, contentWidth, timeline}, ref) => {
+export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(({groups, contentWidth, timeline, takesLostFocus = false}, ref) => {
 	const dayGroups = useMemo(
 		() => (timeline ? timeline.allBuckets.flatMap((bucket) => timeline.loadedMonths.get(bucket.timeBucket) ?? []) : groups ?? EMPTY_GROUPS),
 		[groups, timeline]
@@ -269,22 +273,31 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(({
 	const noticeHeight = ri.scale(FAILED_NOTICE_HEIGHT_PX);
 	const failures = timeline ? failedStretches(timeline.allBuckets, timeline.failedMonths, geometry, windowTop, windowBottom) : [];
 
-	// Where Try again was last pressed: the month there, and how far into it.
-	const [retried, setRetried] = useState<{index: number; timeBucket: string; offset: number} | null>(null);
+	// Where Try again last had the focus: the month there, and how far into it. The network coming back
+	// takes the button away as a press does.
+	const [retried, setRetried] = useState<{index: number; timeBucket: string; offset: number} | null>(() => {
+		const first = takesLostFocus ? timeline?.allBuckets[0] : undefined;
+		return first ? {index: 0, timeBucket: first.timeBucket, offset: 0} : null;
+	});
 	const retriedTop = retried ? (bucketOffsets[retried.index] ?? 0) + retried.offset : -1;
 	const isRetrying = !!retried && !!timeline && !timeline.loadedMonths.has(retried.timeBucket) && !timeline.failedMonths.has(retried.timeBucket);
 
-	const handleRetry = useCallback(
+	const handleNoticeFocus = useCallback(
 		(top: number) => {
 			const index = bucketIndexAtOffset(bucketOffsets, bucketHeights, top);
 			const month = timeline?.allBuckets[index];
-			if (!timeline || !month) return;
-			setRetried({index, timeBucket: month.timeBucket, offset: top - (bucketOffsets[index] ?? 0)});
+			if (month) setRetried({index, timeBucket: month.timeBucket, offset: top - (bucketOffsets[index] ?? 0)});
 			setResting(true);
-			screenFirstRef.current = true;
-			timeline.requestMonths(monthsBetween(scrollTop, scrollTop + viewportHeight), {retryFailed: true});
 		},
-		[timeline, bucketOffsets, bucketHeights, setResting, monthsBetween, scrollTop, viewportHeight]
+		[timeline, bucketOffsets, bucketHeights, setResting]
+	);
+	const handleRetry = useCallback(
+		(top: number) => {
+			handleNoticeFocus(top);
+			screenFirstRef.current = true;
+			timeline?.requestMonths(monthsBetween(scrollTop, scrollTop + viewportHeight), {retryFailed: true});
+		},
+		[timeline, handleNoticeFocus, monthsBetween, scrollTop, viewportHeight]
 	);
 
 	// The Try again button is gone once its photos are there: they take the focus it had.
@@ -408,13 +421,14 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(({
 										key={stretch.timeBucket}
 										top={noticeTop(stretch, noticeHeight, scrollTop, scrollTop + viewportHeight)}
 										height={noticeHeight}
-										// Only from the top of the screen, or where Try again was just pressed: lower down, the
+										// Only from the top of the screen, or where Try again had it: lower down, the
 										// photos above may still be on their way.
 										takesLostFocus={
 											!viewer.state &&
 											!slideshow &&
 											(stretch.top <= scrollTop + ACTIVE_MONTH_PROBE_PX || (stretch.top <= retriedTop && retriedTop < stretch.bottom))
 										}
+										onFocus={handleNoticeFocus}
 										onRetry={handleRetry}
 									/>
 								))}

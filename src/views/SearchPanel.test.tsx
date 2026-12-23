@@ -1,5 +1,7 @@
 import React from 'react';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+import Spotlight from '@enact/spotlight';
+import {spottableClass} from '@enact/spotlight/Spottable';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {platformBack} from '@enact/webos/application';
 import {APIError} from '../api/client';
@@ -116,6 +118,9 @@ describe('SearchPanel Back key', () => {
 });
 
 describe('SearchPanel people list', () => {
+	beforeAll(() => Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'}));
+	afterAll(() => Spotlight.terminate());
+
 	const PROMPT = 'Choose a person or search your photos';
 	function show(getPeople: jest.Mock) {
 		render(
@@ -138,12 +143,27 @@ describe('SearchPanel people list', () => {
 		expect(screen.getByText(PROMPT)).toBeTruthy();
 		await untilGivenUp();
 		expect(screen.getByText('Server unavailable. Please try again later.')).toBeTruthy();
+		expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Try again'}));
 
 		getPeople.mockResolvedValue([]);
 		fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
 		await untilGivenUp();
 		expect(screen.getByText(PROMPT)).toBeTruthy();
 		expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+		expect(document.activeElement).toBe(screen.getByText('Search your photos').closest('.spottable'));
+	});
+
+	test('a person whose photos could not load keeps the focus when the network comes back', async () => {
+		const getBuckets = jest.fn().mockRejectedValue(new APIError('Bad gateway', 502));
+		await openSearch({getBuckets});
+		fireEvent.click(screen.getByText('Alice'));
+		await untilGivenUp();
+		expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Try again'}));
+		getBuckets.mockResolvedValue([{timeBucket: '2026-03-01', count: 1}]);
+		fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+		await untilGivenUp();
+		expect(screen.getByText('results')).toBeTruthy();
+		expect(document.activeElement).toBe(screen.getByText('Alice').closest('.spottable'));
 	});
 
 	test('a key that may not list people still gets the search prompt', async () => {

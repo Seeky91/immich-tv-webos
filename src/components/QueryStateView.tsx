@@ -9,7 +9,7 @@ interface QueryStateViewProps {
 	error: unknown;
 	isEmpty: boolean;
 	onRetry: () => void;
-	/** Takes focus when the content arrives after a failure, if focus went away with the Try again button. */
+	/** Takes focus once a failure is over, if focus went away with the Try again button. Undefined while there is nowhere to go yet. */
 	contentSpotlightId?: string;
 	loadingText?: string;
 	errorText?: string;
@@ -34,10 +34,10 @@ export const QueryStateView: React.FC<QueryStateViewProps> = ({
 	const recoversRef = useRef(false);
 	useEffect(() => {
 		if (hasFailed) recoversRef.current = true;
-		if (isLoading || isEmpty || !recoversRef.current) return;
+		if (isLoading || hasFailed || !recoversRef.current || !contentSpotlightId) return;
 		recoversRef.current = false;
-		if (contentSpotlightId) focusIfLost(contentSpotlightId);
-	}, [hasFailed, isLoading, isEmpty, contentSpotlightId]);
+		focusIfLost(contentSpotlightId);
+	}, [hasFailed, isLoading, contentSpotlightId]);
 
 	const stateClass = className ? `${css.state} ${className}` : css.state;
 	if (isLoading) return <div className={stateClass}>{loadingText}</div>;
