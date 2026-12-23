@@ -92,8 +92,9 @@ export function bucketIndexAtOffset(bucketOffsets: number[], bucketHeights: numb
 export function anchoredScrollTop(previous: TimelineGeometry, next: TimelineGeometry, scrollTop: number, viewportHeight: number): number {
 	const [start, end] = itemsInRange(previous.days, scrollTop, scrollTop + viewportHeight);
 	// Resting on the start of a month that had not loaded (app launch, scrubber jump): that start is
-	// what the user is waiting for, even if a later month was already in view below it.
-	const topBucket = bucketIndexAtOffset(previous.bucketOffsets, previous.bucketHeights, scrollTop);
+	// what the user is waiting for, even if a later month was already in view below it. Browsers cut
+	// scrollTop to a whole pixel, which can leave it just above that start: hence the pixel added.
+	const topBucket = bucketIndexAtOffset(previous.bucketOffsets, previous.bucketHeights, scrollTop + 1);
 	const monthTop = previous.bucketOffsets[topBucket];
 	if (monthTop !== undefined && Math.abs(scrollTop - monthTop) < 1 && previous.bucketOffsets.length === next.bucketOffsets.length) {
 		const firstDay = previous.days[start];

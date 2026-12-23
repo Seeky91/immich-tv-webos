@@ -26,6 +26,7 @@ function months(loaded: Record<string, DayGroup[]>, estimate = 1000) {
 
 const july = [day('2026-07-02'), day('2026-07-01')];
 const june = [day('2026-06-20'), day('2026-06-10')];
+const may = [day('2026-05-05')];
 
 describe('buildGeometry', () => {
 	test('stacks loaded days at their month offset, unloaded months only reserving space', () => {
@@ -94,6 +95,13 @@ describe('anchoredScrollTop', () => {
 		const after = months({'2026-07-01': july, '2026-06-01': june}, 300);
 		// July (estimate 300, really 500) and June are both on the first screen.
 		expect(anchoredScrollTop(before, after, 0, 1080)).toBe(0);
+	});
+
+	test('a jump lands on its month although browsers cut the scroll position to a whole pixel', () => {
+		// June starts at 1000.4: scrolled there, the browser reports 1000, the last pixel of July.
+		const before = months({'2026-05-01': may}, 1000.4);
+		const after = months({'2026-06-01': june, '2026-05-01': may}, 1000.4);
+		expect(anchoredScrollTop(before, after, 1000, 1080)).toBeCloseTo(1000.4);
 	});
 
 	test('keeps the relative position inside a month that loaded under the whole viewport', () => {
