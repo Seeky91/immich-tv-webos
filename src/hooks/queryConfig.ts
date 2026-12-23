@@ -19,8 +19,8 @@ export const ASSETS_QUERY_CONFIG = {
 	networkMode: 'always' as const,
 	refetchOnReconnect: true,
 	retry: (failureCount: number, error: unknown) => {
-		// Don't retry on 401 (auth error)
-		if (error instanceof APIError && error.status === 401) return false;
+		// Signed out, or refused to this key: asking again would only delay what the page does about it.
+		if (error instanceof APIError && (error.status === 401 || error.status === 403)) return false;
 		return failureCount < 2;
 	},
 };
