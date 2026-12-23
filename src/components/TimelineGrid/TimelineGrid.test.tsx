@@ -4,6 +4,7 @@ import ri from '@enact/ui/resolution';
 import Spotlight from '@enact/spotlight';
 import {spottableClass} from '@enact/spotlight/Spottable';
 import {TimelineGrid} from './TimelineGrid';
+import {OnScreenContext} from '../../hooks/useIsOnScreen';
 import {focusTimelineViewport} from '../../hooks/useTimelineViewportFocus';
 import {MAIN_TIMELINE, type DayGroup, type TimelineAsset, type TimelineBucket} from '../../domain/types';
 
@@ -248,22 +249,66 @@ describe('TimelineGrid month skeleton', () => {
 		});
 	});
 
-	test('a month that loads between the first photos and the one in focus leaves that one in place, with the focus', () => {
+	describe('a month that loads between the first photos and the one in focus', () => {
 		const loaded = new Map([['2026-07-01', [dayGroup('2026-07-20', ['j1'])]], ['2026-05-01', [dayGroup('2026-05-20', ['m1']), dayGroup('2026-05-10', ['m2'])]]]);
+		const all = new Map([...loaded, ['2026-06-01', Array.from({length: 10}, (_, i): DayGroup => dayGroup(`2026-06-${20 - i}`, [`june${i}`]))]]);
 		// June is estimated at 300 px, so May is on the first screen too, and turns out three screens high.
 		const layout = (months: Map<string, DayGroup[]>, june: number) => ({...layoutFor(months, 300), bucketHeights: [300, june, 600, 10000], bucketOffsets: [0, 300, 300 + june, 900 + june]});
-		mockLayout = layout(loaded, 300);
-		const {container, rerender} = render(<TimelineGrid contentWidth={1920} timeline={makeTimeline(loaded)} />);
-		const node = scroller(container);
-		// From one day to another: the last one counts.
-		for (const id of ['j1', 'm1', 'm2']) act(() => screen.getByText(id).focus());
-		const card = screen.getByText('m2');
+		const page = (months: Map<string, DayGroup[]>, isCovered = false, isOnScreen = true) => (
+			<>
+				<button>menu</button>
+				<OnScreenContext.Provider value={isOnScreen}>
+					<TimelineGrid contentWidth={1920} timeline={makeTimeline(months)} isCovered={isCovered} />
+				</OnScreenContext.Provider>
+			</>
+		);
+		const focus = (...names: string[]) => names.forEach((name) => act(() => screen.getByText(name).focus()));
+		const open = () => {
+			mockLayout = layout(loaded, 300);
+			const {container, rerender} = render(page(loaded));
+			return {
+				node: scroller(container),
+				load: () => {
+					mockLayout = layout(all, 3000);
+					rerender(page(all));
+				},
+				openViewer: () => rerender(page(loaded, true)),
+				openPage: () => rerender(page(loaded, false, false)),
+			};
+		};
 
-		const all = new Map([...loaded, ['2026-06-01', Array.from({length: 10}, (_, i): DayGroup => dayGroup(`2026-06-${20 - i}`, [`june${i}`]))]]);
-		mockLayout = layout(all, 3000);
-		rerender(<TimelineGrid contentWidth={1920} timeline={makeTimeline(all)} />);
-		expect(node.scrollTop).toBe(2700);
-		expect(document.activeElement).toBe(card);
+		test('leaves that one in place, with the focus', () => {
+			const {node, load} = open();
+			// From one day to another: the last one counts.
+			focus('j1', 'm1', 'm2');
+			const card = screen.getByText('m2');
+			load();
+			expect(node.scrollTop).toBe(2700);
+			expect(document.activeElement).toBe(card);
+		});
+
+		test('leaves the first ones in place once the focus has gone to the menu', () => {
+			const {node, load} = open();
+			focus('m2', 'menu');
+			load();
+			expect(node.scrollTop).toBe(0);
+		});
+
+		test('leaves it in place too when the focus has gone and come back', () => {
+			const {node, load} = open();
+			focus('m2', 'menu', 'm2');
+			load();
+			expect(node.scrollTop).toBe(2700);
+		});
+
+		test.each(['openViewer', 'openPage'] as const)('leaves it in place too when the focus is to come back to it: %s', (cover) => {
+			const grid = open();
+			focus('m2');
+			grid[cover]();
+			act(() => screen.getByText('m2').blur());
+			grid.load();
+			expect(grid.node.scrollTop).toBe(2700);
+		});
 	});
 
 	test('a jump opens on its month again, even after browsing photos', () => {

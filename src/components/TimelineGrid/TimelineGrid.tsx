@@ -6,6 +6,7 @@ import {DateScrubber} from '../DateScrubber/DateScrubber';
 import {DateHeader} from '../DateHeader';
 import {ErrorRetry} from '../ErrorRetry';
 import {ErrorBoundary} from '../ErrorBoundary';
+import {useIsOnScreen} from '../../hooks/useIsOnScreen';
 import {useSpotlightId} from '../../hooks/useSpotlightId';
 import {useTimelineLayout} from '../../hooks/useTimelineLayout';
 import {focusTimelineViewport, useTimelineViewportFocus} from '../../hooks/useTimelineViewportFocus';
@@ -131,6 +132,7 @@ function cardRange(layout: JustifiedLayoutResult | undefined, gridTop: number, w
 
 export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGridProps>(({groups, contentWidth, timeline, takesLostFocus = false, isCovered = false, onSelect}, ref) => {
 	const t = useT();
+	const isOnScreen = useIsOnScreen();
 	const dayGroups = useMemo(
 		() => (timeline ? timeline.allBuckets.flatMap((bucket) => timeline.loadedMonths.get(bucket.timeBucket) ?? []) : groups ?? EMPTY_GROUPS),
 		[groups, timeline]
@@ -177,8 +179,9 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 	// loads it is re-anchored in render, so the render window already follows the on-screen
 	// content: rendering the new layout with the stale offset would unmount the focused card and
 	// drop focus. Only events write it, never render, so no update can clobber another.
-	// `focusedDay`: the day of the last photo in focus. Null while the user waits for the month the grid
-	// opened on, jumped to or failed to load, and has not gone to a photo since.
+	// `focusedDay`: the day of the photo in focus, empty once the focus has left the photos. Null while the
+	// user waits for the month the grid opened on, jumped to or failed to load, and has not gone to a photo
+	// since.
 	const [scroll, setScroll] = useState<{top: number; geometry: TimelineGeometry; focusedDay: string | null}>({top: 0, geometry, focusedDay: null});
 	const {focusedDay} = scroll;
 	const headerHeight = ri.scale(BUCKET_HEADER_HEIGHT_PX);
@@ -201,9 +204,14 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 		},
 		[focusedDay, setFocusedDay]
 	);
-	const handlePhotoBlur = useCallback(() => {
-		focusRef.current.card = null;
-	}, []);
+	const handlePhotoBlur = useCallback(
+		(event: React.FocusEvent<HTMLElement>) => {
+			focusRef.current.card = null;
+			// What covers the grid gives the focus back to its photo.
+			if (isOnScreen && !isCovered && !scrollRef.current?.contains(event.relatedTarget)) setFocusedDay('');
+		},
+		[isOnScreen, isCovered, setFocusedDay]
+	);
 
 	// One viewport of overscan each way: the row the D-pad moves to is always mounted.
 	const windowTop = scrollTop - viewportHeight;
@@ -221,7 +229,7 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 		if (!node || previous === geometry) return;
 		const {photo, card} = focusRef.current;
 		const isStart = isNewStart(previous, geometry, node.scrollTop, headerHeight);
-		const target = isStart ? node.scrollTop : anchoredScrollTop(previous, geometry, node.scrollTop, node.clientHeight, focusedDay, photo?.id);
+		const target = isStart ? node.scrollTop : anchoredScrollTop(previous, geometry, node.scrollTop, node.clientHeight, focusedDay, focusedDay ? photo?.id : undefined);
 		if (Math.abs(target - node.scrollTop) > 0.5) node.scrollTop = target;
 
 		// The focus stays on its photo, or goes to the closest one if it is gone. At the start, it stays on

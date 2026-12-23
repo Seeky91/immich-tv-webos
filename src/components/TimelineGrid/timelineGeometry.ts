@@ -197,8 +197,8 @@ function dayShift(before: TimelineDay, after: TimelineDay, scrollTop: number, fo
  * day in view (only an unloaded month's space, e.g. right after a scrubber jump), the position
  * stays at the same fraction of the month at the top, or of what follows it if it is gone.
  *
- * `focusedDay`: the key of the day of the last photo in focus, null while the user waits for the
- * month at the top rather than being on a photo. `focusedPhoto`: its id, where it is known.
+ * `focusedDay`: the key of the day of the photo in focus, empty if the focus is elsewhere, null while the
+ * user waits for the month at the top rather than being on a photo. `focusedPhoto`: its id, where it is known.
  */
 export function anchoredScrollTop(
 	previous: TimelineGeometry,
