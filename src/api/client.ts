@@ -40,11 +40,17 @@ export class APIClient {
 	private baseUrl: string;
 	private authConfig: AuthConfig;
 	private onUnauthorized?: () => void;
+	private isClosed = false;
 
 	constructor(config: AuthConfig, onUnauthorized?: () => void) {
 		this.onUnauthorized = onUnauthorized;
 		this.baseUrl = apiBaseUrl(config.baseUrl);
 		this.authConfig = config;
+	}
+
+	/** Sends nothing from now on, neither the second try of a request that failed nor the next page of a search. */
+	public close(): void {
+		this.isClosed = true;
 	}
 
 	private getHeaders(): HeadersInit {
@@ -77,6 +83,7 @@ export class APIClient {
 	public async fetch<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
 		const url = `${this.baseUrl}${endpoint}`;
 		const method = options.method || 'GET';
+		if (this.isClosed) throw new APIError('This account is no longer open');
 
 		try {
 			const response = await fetch(url, {
@@ -85,7 +92,7 @@ export class APIClient {
 			});
 			if (!response.ok) {
 				console.error(`[API] ${method} ${url} failed with ${response.status}: ${response.statusText}`);
-				if (response.status === 401) this.onUnauthorized?.();
+				if (response.status === 401 && !this.isClosed) this.onUnauthorized?.();
 				throw new APIError(`API request failed: ${response.statusText}`, response.status, await readDetail(response));
 			}
 

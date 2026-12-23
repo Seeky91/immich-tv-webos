@@ -632,6 +632,17 @@ describe('copies of an account left by versions before 1.7.3', () => {
 		expect(result.current.accounts).toEqual([copy('default', 'live'), copy('second', 'live'), copy('third', 'live')]);
 	});
 
+	test('one removed while the others are tried is left alone', async () => {
+		let answer: (user: null) => void = () => {};
+		mockValidate.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; })).mockResolvedValue(null);
+		seed([copy('default', 'dead default'), copy('third', 'dead third'), copy('second', 'dead second')], {defaultAccountId: 'default'});
+		const {result} = renderHook(() => useAccounts());
+		act(() => result.current.removeAccount('third'));
+		await act(async () => answer(null));
+		const tokens = mockValidate.mock.calls.map(([client]) => /dead (\w+)/.exec(JSON.stringify(client))?.[1]);
+		expect(tokens).toEqual(['default', 'second']);
+	});
+
 	test('the session of somebody else on the same server is not borrowed', async () => {
 		const accounts = [copy('default', 'dead'), copy('other', 'live', 'you@e.fr')];
 		const result = await launch(accounts);

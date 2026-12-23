@@ -181,6 +181,16 @@ test('stops its playlist when it closes, and when the order changes', async () =
 	expect(nextPlaylist.stop).toHaveBeenCalled();
 });
 
+test('asks for no other photo once closed, when the one on its way fails', async () => {
+	playlist.next.mockResolvedValueOnce(photo('a')).mockResolvedValue(photo('b'));
+	const {unmount} = await showFirstPhoto();
+	await wait(10);
+	expect(preloads).toHaveLength(2);
+	unmount();
+	await fail(preloads[1]!);
+	expect(preloads).toHaveLength(2);
+});
+
 describe('after an outage', () => {
 	// The first photo is on screen, then two rounds fail: the next attempt is 20 seconds away.
 	const goThroughOutage = async () => {

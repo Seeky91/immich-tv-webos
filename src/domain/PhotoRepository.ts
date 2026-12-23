@@ -1,6 +1,9 @@
 import type {Album, AlbumDetails, Person, Place, TimelineAsset, TimelineBucket, TimelineScope} from './types';
 
 export interface PhotoRepository {
+	/** The account is left: nothing more is asked in its name. */
+	close(): void;
+
 	getBuckets(scope?: TimelineScope): Promise<TimelineBucket[]>;
 	getBucketAssets(timeBucket: string, scope?: TimelineScope, signal?: AbortSignal): Promise<TimelineAsset[]>;
 

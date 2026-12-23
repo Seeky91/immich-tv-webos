@@ -166,6 +166,7 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 		void advance(() => playlist.next());
 	}, [playlist, advance]);
 	useEffect(() => () => playlist.stop(), [playlist]);
+	useEffect(() => () => void generationRef.current++, []);
 
 	useEffect(() => {
 		if (paused || stage.incoming !== null || (!current && !failures)) return undefined;

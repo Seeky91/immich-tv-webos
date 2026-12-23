@@ -1,4 +1,4 @@
-import {useState, useEffect, useCallback, useMemo, useRef} from 'react';
+import {useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef} from 'react';
 import {APIClient, unexpectedAnswer} from '../api/client';
 import {ImmichRepository, fetchCurrentUser, validateAuth} from '../api/ImmichRepository';
 import {AuthMethod, type ApiKeyConfig, type UserCredentialsConfig, type AuthSubmitResult, type AuthFormPayload} from '../api/types';
@@ -44,10 +44,12 @@ const OPENING_DEADLINE_MS = 30000;
 
 // The account with a session its server accepts and its user, or null once the server has refused them all.
 // Versions before 1.7.3 added a copy of the account at each new sign-in, and left the default on the
-// first one: a copy may hold a session still alive, the latest first.
-const findSession = async (account: Account, accounts: Account[]): Promise<Account | null> => {
+// first one: a copy may hold a session still alive, the latest first. `isWanted`: an account may be left or
+// removed between two answers.
+const findSession = async (account: Account, accounts: Account[], isWanted: (candidate: Account) => boolean): Promise<Account | null> => {
 	const copies = accounts.filter(a => isSameLogin(a, account) && a.accessToken !== account.accessToken);
 	for (const candidate of [account, ...copies.reverse()]) {
+		if (!isWanted(candidate)) continue;
 		const user = await validateAuth(new APIClient(accountToConfig(candidate)));
 		const found = {...account, accessToken: candidate.accessToken, userId: user?.id ?? account.userId};
 		if (user && (candidate === account || !isSomebodyElse(found, account))) return found;
@@ -130,10 +132,11 @@ export const useAccounts = () => {
 		// Past the deadline, a slow server still opens its account, unless the form was opened since.
 		let formAtDeadline: number | undefined;
 		// The account may also be removed while its server is being asked.
+		const isStored = (one: Account) => storeRef.current.accounts.some(a => a.id === one.id);
 		const isStillWanted = () =>
 			opening === openingRef.current &&
 			(formAtDeadline ?? signInRef.current) === signInRef.current &&
-			storeRef.current.accounts.some(a => a.id === id);
+			isStored(account);
 		const showFailure = (error: unknown) => {
 			console.error('[useAccounts] validation failed', error);
 			if (!isStillWanted()) return;
@@ -150,7 +153,7 @@ export const useAccounts = () => {
 		setValidationError('');
 		setRefusedAccountId(null);
 		try {
-			const session = await findSession(account, storeRef.current.accounts);
+			const session = await findSession(account, storeRef.current.accounts, candidate => isStillWanted() && isStored(candidate));
 			if (!isStillWanted()) return;
 			if (!session) {
 				refuse(account);
@@ -170,6 +173,9 @@ export const useAccounts = () => {
 			if (opening === openingRef.current) setOpeningId(null);
 		}
 	}, [open, persist, refuse]);
+
+	// The repository of an account gives way to another one, or to none, as soon as the account is left.
+	useLayoutEffect(() => () => repository?.close(), [repository]);
 
 	const openSignIn = useCallback(
 		(account: Account, renewedId: string | null, email?: string) => {

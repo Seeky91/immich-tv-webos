@@ -107,6 +107,10 @@ export class ImmichRepository implements PhotoRepository {
 		this.client = client;
 	}
 
+	public close(): void {
+		this.client.close();
+	}
+
 	private mapAlbum(a: ImmichAlbum): Album {
 		return {
 			id: a.id,
