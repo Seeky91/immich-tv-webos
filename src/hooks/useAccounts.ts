@@ -49,8 +49,8 @@ const checkStored = (account: Account): Promise<AuthenticatedUser | null> =>
 
 // Versions before 1.7.3 added a copy of the account at each new sign-in, and left the default on the
 // first one: look for a copy whose session is still alive, the latest first.
-const findLiveCopy = async (account: Account): Promise<Account | undefined> => {
-	const copies = readAccountsStore().accounts.filter(a => isSameLogin(a, account) && a.accessToken !== account.accessToken);
+const findLiveCopy = async (account: Account, accounts: Account[]): Promise<Account | undefined> => {
+	const copies = accounts.filter(a => isSameLogin(a, account) && a.accessToken !== account.accessToken);
 	for (const copy of copies.reverse()) {
 		if (await checkStored(copy).catch(() => null)) return copy;
 	}
@@ -58,24 +58,29 @@ const findLiveCopy = async (account: Account): Promise<Account | undefined> => {
 };
 
 export const useAccounts = () => {
-	let _initial: AccountsStore | undefined;
-	const getInitial = () => (_initial ??= readAccountsStore());
-
-	const [store, setStore] = useState<AccountsStore>(getInitial);
-	const [activeAccountId, setActiveAccountId] = useState<string | null>(() => resolveActiveId(getInitial()));
+	const [store, setStore] = useState<AccountsStore>(readAccountsStore);
+	// The same, for the answers that arrive between two renders.
+	const storeRef = useRef(store);
+	const [activeAccountId, setActiveAccountId] = useState<string | null>(() => resolveActiveId(store));
 	const [repository, setRepository] = useState<PhotoRepository | null>(null);
 	// Changes each time an account is opened, the same one included: what was loaded before is out of date.
 	const [sessionId, setSessionId] = useState(0);
 	const [refusedAccountId, setRefusedAccountId] = useState<string | null>(null);
 	// The account whose server is being asked. The active one stays on screen until the answer.
-	const [openingId, setOpeningId] = useState<string | null>(() => resolveActiveId(getInitial()));
+	const [openingId, setOpeningId] = useState<string | null>(activeAccountId);
 	const [validationError, setValidationError] = useState('');
 	// Numbers the openings: the answer of a server that is slow, or down, must not undo a later choice.
 	const openingRef = useRef(0);
 
 	const persist = useCallback((next: AccountsStore) => {
-		writeAccountsStore(next);
+		storeRef.current = next;
 		setStore(next);
+		try {
+			writeAccountsStore(next);
+		} catch (error) {
+			// Storage full: signing out, above all, takes effect all the same, until the app is closed.
+			console.error('[useAccounts] could not store the accounts', error);
+		}
 	}, []);
 
 	// The app gives way to the account panel, whatever was on screen: the viewer and the slideshow
@@ -111,19 +116,13 @@ export const useAccounts = () => {
 
 	// Lets a later sign-in tell whether it is the same person.
 	const rememberUser = useCallback((id: string, userId?: string) => {
-		const stored = readAccountsStore();
-		if (!userId || stored.accounts.find(a => a.id === id)?.userId === userId) return;
-		try {
-			persist(setUserInStore(stored, id, userId));
-		} catch (error) {
-			// Storage full: the account is open all the same.
-			console.error('[useAccounts] could not store the user id', error);
-		}
+		if (!userId || storeRef.current.accounts.find(a => a.id === id)?.userId === userId) return;
+		persist(setUserInStore(storeRef.current, id, userId));
 	}, [persist]);
 
 	const activate = useCallback(async (id: string | null) => {
 		const opening = ++openingRef.current;
-		const account = readAccountsStore().accounts.find(a => a.id === id);
+		const account = storeRef.current.accounts.find(a => a.id === id);
 		if (!id || !account) {
 			setRepository(null);
 			setActiveAccountId(null);
@@ -131,7 +130,7 @@ export const useAccounts = () => {
 			return;
 		}
 		// The account may also be removed while its server is being asked.
-		const isStillWanted = () => opening === openingRef.current && readAccountsStore().accounts.some(a => a.id === id);
+		const isStillWanted = () => opening === openingRef.current && storeRef.current.accounts.some(a => a.id === id);
 		setOpeningId(id);
 		setValidationError('');
 		setRefusedAccountId(null);
@@ -143,10 +142,10 @@ export const useAccounts = () => {
 				rememberUser(id, user.id);
 				return;
 			}
-			const liveCopy = await findLiveCopy(account);
+			const liveCopy = await findLiveCopy(account, storeRef.current.accounts);
 			if (!isStillWanted()) return;
 			if (liveCopy) {
-				persist(storeSignIn(readAccountsStore(), liveCopy, id));
+				persist(storeSignIn(storeRef.current, liveCopy, id));
 				open({...account, accessToken: liveCopy.accessToken}, opening);
 			} else {
 				refuse(account);
@@ -165,8 +164,7 @@ export const useAccounts = () => {
 	// Stores a new sign-in, then opens it unless another account was opened while its server was answering.
 	const openSignIn = useCallback(
 		(account: Account, startedAt: number, renewedId: string | null, email?: string) => {
-			// Read again: the list may have changed since the form was submitted.
-			const stored = readAccountsStore();
+			const stored = storeRef.current;
 			const next = storeSignIn(stored, account, renewedId, email);
 			if (openingRef.current !== startedAt && stored.accounts.length > 0) {
 				persist({...next, lastActiveAccountId: stored.lastActiveAccountId});
@@ -279,7 +277,7 @@ export const useAccounts = () => {
 
 	const removeAccount = useCallback(
 		(id: string) => {
-			const next = removeAccountFromStore(store, id);
+			const next = removeAccountFromStore(storeRef.current, id);
 			if (id === activeAccountId) {
 				persist(next);
 				// Its photos leave the screen now: the next server may take its time, or never answer.
@@ -294,23 +292,22 @@ export const useAccounts = () => {
 				persist(next);
 			}
 		},
-		[activate, activeAccountId, openingId, persist, store],
+		[activate, activeAccountId, openingId, persist],
 	);
 
 	const switchTo = useCallback(
 		(id: string) => {
-			const next = setLastActiveInStore(store, id);
-			persist(next);
+			persist(setLastActiveInStore(storeRef.current, id));
 			void activate(id);
 		},
-		[activate, persist, store],
+		[activate, persist],
 	);
 
 	const setAsDefault = useCallback(
 		(id: string | null) => {
-			persist(setDefaultInStore(store, id));
+			persist(setDefaultInStore(storeRef.current, id));
 		},
-		[persist, store],
+		[persist],
 	);
 
 	const isValidating = openingId !== null;

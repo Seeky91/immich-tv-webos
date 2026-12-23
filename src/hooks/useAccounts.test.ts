@@ -508,6 +508,50 @@ describe('copies of an account left by versions before 1.7.3', () => {
 	});
 });
 
+describe('when the TV cannot store the accounts', () => {
+	const a: Account = {id: 'a', baseUrl: 'http://a', method: AuthMethod.API_KEY, apiKey: 'ka', addedAt: 1};
+	const b: Account = {id: 'b', baseUrl: 'http://b', method: AuthMethod.API_KEY, apiKey: 'kb', addedAt: 2};
+	let write: jest.SpyInstance;
+	beforeEach(() => {
+		jest.spyOn(console, 'error').mockImplementation(() => {});
+	});
+	afterEach(() => jest.restoreAllMocks());
+	const openOn = async (accounts: Account[]) => {
+		seed(accounts);
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.repository).not.toBeNull());
+		write = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+		return result;
+	};
+
+	test('signing out closes the account all the same', async () => {
+		const result = await openOn([a]);
+		act(() => result.current.removeAccount('a'));
+		expect(write).toHaveBeenCalled();
+		expect(result.current).toMatchObject({accounts: [], activeAccountId: null, repository: null});
+	});
+
+	test('and the next one opens, the closed one being gone for this visit', async () => {
+		const result = await openOn([a, b]);
+		await act(async () => result.current.removeAccount('a'));
+		expect(result.current).toMatchObject({accounts: [b], activeAccountId: 'b'});
+		expect(result.current.repository).not.toBeNull();
+		act(() => result.current.setAsDefault('b'));
+		expect(result.current.accounts).toEqual([b]);
+	});
+
+	test('a new account opens and stays in the list for this visit', async () => {
+		const result = await openOn([a]);
+		await act(async () => { await result.current.addPairedAccount({baseUrl: 'http://c', email: 'c@x', accessToken: 't'}); });
+		const added = result.current.accounts[1]!.id;
+		expect(result.current.activeAccountId).toBe(added);
+		await act(async () => result.current.switchTo('a'));
+		await act(async () => result.current.switchTo(added));
+		expect(result.current.activeAccountId).toBe(added);
+		expect(result.current.repository).not.toBeNull();
+	});
+});
+
 describe('what a failed sign-in tells', () => {
 	const byPassword = {method: AuthMethod.USER_CREDENTIALS as const, baseUrl: 'http://immich.local', email: 'q@e.fr', password: 'p'};
 	const byKey = {method: AuthMethod.API_KEY as const, baseUrl: 'http://immich.local', apiKey: 'k'};
