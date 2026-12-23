@@ -1,5 +1,5 @@
 import React from 'react';
-import {act, render} from '@testing-library/react';
+import {act, render, screen} from '@testing-library/react';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import type {Album, TimelineAsset} from '../domain/types';
@@ -10,6 +10,7 @@ import {DateScrubber} from './DateScrubber/DateScrubber';
 import {MediaControls} from './MediaViewer/MediaControls';
 import {NavigationRail} from './NavigationRail/NavigationRail';
 import {PlaceCard} from './PlaceCard';
+import {RoundButton} from './RoundButton';
 
 const repository = {thumbnailUrl: (id: string) => `/thumbnail/${id}`} as PhotoRepository;
 const album = {id: 'album', albumName: 'Trip', albumThumbnailAssetId: null, assetCount: 1248, startDate: '2016-05-11T00:00:00.000Z', endDate: '2016-08-27T00:00:00.000Z'} as Album;
@@ -46,4 +47,20 @@ test.each([
 	expect(textOf(container)).toContain(english);
 	act(() => setLanguagePreference('fr'));
 	expect(textOf(container)).toContain(french);
+});
+
+test('a button that shows only an icon has a name, in the language of the app', () => {
+	setLanguagePreference('fr');
+	render(<MediaControls {...controls} asset={video} isVideo />);
+	expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Fermer', 'Précédent', 'Suivant']);
+});
+
+test('a round button is named by its tooltip, or by its own text if it has one', () => {
+	render(
+		<>
+			<RoundButton icon="rotate" tooltipText="Rotate" onClick={noop} />
+			<RoundButton tooltipText="Interval" onClick={noop}>10 s</RoundButton>
+		</>
+	);
+	expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? textOf(button))).toEqual(['Rotate', '10 s']);
 });

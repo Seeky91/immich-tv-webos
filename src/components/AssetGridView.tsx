@@ -97,6 +97,7 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 				<div className={css.back}>
 					<Button
 						icon="arrowlargeleft"
+						aria-label={t('back')}
 						size="small"
 						backgroundOpacity="transparent"
 						spotlightId={backSpotlightId}

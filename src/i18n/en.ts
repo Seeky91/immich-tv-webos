@@ -62,6 +62,8 @@ export const messages = {
 	// Viewer
 	viewerRotate: 'Rotate',
 	viewerClose: 'Close',
+	viewerPrevious: 'Previous',
+	viewerNext: 'Next',
 	videoNotPlayed: 'This video can’t be played.',
 	photoNotDisplayed: 'This photo can’t be displayed.',
 

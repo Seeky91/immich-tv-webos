@@ -2,6 +2,7 @@ import React, {useCallback} from 'react';
 import Button from '@enact/sandstone/Button';
 import {MediaInfo} from '../MediaInfo/MediaInfo';
 import {RoundButton} from '../RoundButton';
+import {useT} from '../../i18n';
 import {createSpotlightContainer} from '../../utils/spotlight';
 import type {TimelineAsset} from '../../domain/types';
 import chrome from '../MediaChrome.module.less';
@@ -36,6 +37,7 @@ interface MediaControlsProps {
 
 export const MediaControls: React.FC<MediaControlsProps> = React.memo(
 	({rootRef, asset, position, isVideo, controlsVisible, canGoPrev, canGoNext, onPrev, onNext, onClose, actions, onActionBarFocusChange}) => {
+		const t = useT();
 		const handleBarFocus = useCallback(() => onActionBarFocusChange(true), [onActionBarFocusChange]);
 		const handleBarBlur = useCallback(
 			(event: React.FocusEvent<HTMLDivElement>) => {
@@ -49,7 +51,14 @@ export const MediaControls: React.FC<MediaControlsProps> = React.memo(
 				<div className={chrome.topBar}>
 					{/* Video has no action bar (Down opens the transport bar), so it keeps a close button here. */}
 					{isVideo && (
-						<Button icon="closex" size="small" backgroundOpacity="transparent" onClick={onClose} spotlightId={CLOSE_BUTTON_SPOTLIGHT_ID} />
+						<Button
+							icon="closex"
+							aria-label={t('viewerClose')}
+							size="small"
+							backgroundOpacity="transparent"
+							onClick={onClose}
+							spotlightId={CLOSE_BUTTON_SPOTLIGHT_ID}
+						/>
 					)}
 					<MediaInfo asset={asset} />
 					<span className={chrome.pill}>{position}</span>
@@ -57,10 +66,24 @@ export const MediaControls: React.FC<MediaControlsProps> = React.memo(
 
 				{/* Pointer-only: the D-pad pages with left/right directly. */}
 				{canGoPrev && (
-					<Button icon="arrowlargeleft" backgroundOpacity="transparent" spotlightDisabled onClick={onPrev} className={`${css.navButton} ${css.navButtonLeft}`} />
+					<Button
+						icon="arrowlargeleft"
+						aria-label={t('viewerPrevious')}
+						backgroundOpacity="transparent"
+						spotlightDisabled
+						onClick={onPrev}
+						className={`${css.navButton} ${css.navButtonLeft}`}
+					/>
 				)}
 				{canGoNext && (
-					<Button icon="arrowlargeright" backgroundOpacity="transparent" spotlightDisabled onClick={onNext} className={`${css.navButton} ${css.navButtonRight}`} />
+					<Button
+						icon="arrowlargeright"
+						aria-label={t('viewerNext')}
+						backgroundOpacity="transparent"
+						spotlightDisabled
+						onClick={onNext}
+						className={`${css.navButton} ${css.navButtonRight}`}
+					/>
 				)}
 
 				{!isVideo && (

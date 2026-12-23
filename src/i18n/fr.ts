@@ -61,6 +61,8 @@ const messages: Messages = {
 	// Viewer
 	viewerRotate: 'Pivoter',
 	viewerClose: 'Fermer',
+	viewerPrevious: 'Précédent',
+	viewerNext: 'Suivant',
 	videoNotPlayed: 'Impossible de lire cette vidéo.',
 	photoNotDisplayed: 'Impossible d’afficher cette photo.',
 

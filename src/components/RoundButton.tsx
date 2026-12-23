@@ -13,5 +13,5 @@ interface RoundButtonProps {
 
 /** Transparent overlay button: circular focus background for an icon, pill-shaped for a short label. */
 export const RoundButton: React.FC<RoundButtonProps> = (props) => (
-	<Button {...props} css={css} size="small" backgroundOpacity="transparent" minWidth={false} />
+	<Button aria-label={props.children ? undefined : props.tooltipText} {...props} css={css} size="small" backgroundOpacity="transparent" minWidth={false} />
 );
