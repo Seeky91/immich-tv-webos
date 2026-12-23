@@ -6,6 +6,8 @@ interface UseAutoHideControlsOptions {
 	// The controls' container: input aimed at it (focus inside, pointer over it) is activity.
 	controlsRef: RefObject<HTMLElement | null>;
 	hideDelayMs?: number;
+	/** False when OK has something better to do than to bring them back. */
+	okReveals?: boolean;
 }
 
 interface AutoHideControls {
@@ -19,14 +21,14 @@ const DEFAULT_HIDE_DELAY_MS = 4000;
 // D-pad keys that summon the controls back. Left/Right are deliberately excluded so paging
 // through photos stays "silent" (the chrome doesn't flash on every move). OK/Select maps to
 // 'Enter' on our target webOS firmwares.
-const REVEAL_KEYS = new Set(['Enter', 'ArrowUp', 'ArrowDown']);
+const REVEAL_ARROWS = new Set(['ArrowUp', 'ArrowDown']);
 
 /**
  * Controls that fade out after `hideDelayMs` of inactivity. While they are shown, any key
  * pressed on them (moving between buttons included) and any pointer movement over them
  * restarts the countdown, so they never vanish under a user who is still using them.
  */
-export const useAutoHideControls = ({enabled, controlsRef, hideDelayMs = DEFAULT_HIDE_DELAY_MS}: UseAutoHideControlsOptions): AutoHideControls => {
+export const useAutoHideControls = ({enabled, controlsRef, hideDelayMs = DEFAULT_HIDE_DELAY_MS, okReveals = true}: UseAutoHideControlsOptions): AutoHideControls => {
 	const [visible, setVisible] = useState(true);
 	const [wasEnabled, setWasEnabled] = useState(enabled);
 	const timerRef = useRef<number | null>(null);
@@ -71,15 +73,16 @@ export const useAutoHideControls = ({enabled, controlsRef, hideDelayMs = DEFAULT
 
 		startTimer();
 
+		const reveals = (key: string) => REVEAL_ARROWS.has(key) || (okReveals && key === 'Enter');
 		const isOnControls = (target: EventTarget | null) => target instanceof Node && !!controlsRef.current?.contains(target);
 
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (visibleRef.current) {
 				// Shown: keep them alive and let Spotlight handle the key (move focus / activate).
-				if (REVEAL_KEYS.has(event.key) || isOnControls(event.target)) startTimer();
+				if (reveals(event.key) || isOnControls(event.target)) startTimer();
 				return;
 			}
-			if (!REVEAL_KEYS.has(event.key)) return;
+			if (!reveals(event.key)) return;
 			// Hidden: summon controls and swallow the press so Spotlight doesn't act on a
 			// control that is still visually hidden underneath.
 			setVisible(true);
@@ -103,7 +106,7 @@ export const useAutoHideControls = ({enabled, controlsRef, hideDelayMs = DEFAULT
 			window.removeEventListener('mousemove', handlePointerMove);
 			clearTimer();
 		};
-	}, [enabled, controlsRef, startTimer, clearTimer]);
+	}, [enabled, okReveals, controlsRef, startTimer, clearTimer]);
 
 	const show = useCallback(() => {
 		setVisible(true);

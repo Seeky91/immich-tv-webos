@@ -90,6 +90,7 @@ export const messages = {
 	viewerClose: 'Close',
 	viewerPrevious: 'Previous',
 	viewerNext: 'Next',
+	videoPlay: 'Play the video',
 	videoNotPlayed: 'This video can’t be played.',
 	photoNotDisplayed: 'This photo can’t be displayed.',
 

@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import Icon from '@enact/sandstone/Icon';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
 import {useAutoHideControls} from '../../hooks/useAutoHideControls';
 import {useAssetRotation} from '../../hooks/useAssetRotation';
@@ -6,6 +7,8 @@ import {useRepository} from '../../domain/RepositoryContext';
 import {useT} from '../../i18n';
 import {createSpotlightContainer, forceFocus, SpottableDiv} from '../../utils/spotlight';
 import type {Rotation} from '../../utils/rotationStore';
+import {videoAutoplay} from '../../utils/settings';
+import {useStoreValue} from '../../utils/valueStore';
 import type {TimelineAsset} from '../../domain/types';
 import {MediaControls, ACTION_BAR_SPOTLIGHT_ID, type MediaAction} from './MediaControls';
 import {VideoPlayer, type VideoPlayerApi} from './VideoPlayer';
@@ -40,7 +43,7 @@ interface PhotoProps {
 	src: string;
 	ratio: number;
 	rotation: Rotation;
-	onError: () => void;
+	onError?: () => void;
 }
 
 // Chromium shrinks a picture at least twice as large as its place on screen on the CPU: a 9:16
@@ -103,8 +106,12 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 	const [failedAssetId, setFailedAssetId] = useState<string | null>(null);
 	const hasFailed = !!asset && failedAssetId === asset.id;
 	const handleMediaError = useCallback(() => setFailedAssetId(asset?.id ?? null), [asset?.id]);
-	// A failed video leaves no player behind: its message is handled like a photo.
-	const hasPlayer = isVideo && !hasFailed;
+	const autoPlays = useStoreValue(videoAutoplay);
+	const [startedAssetId, setStartedAssetId] = useState<string | null>(null);
+	const play = useCallback(() => setStartedAssetId(asset?.id ?? null), [asset?.id]);
+	const waitsForOk = isVideo && !hasFailed && !autoPlays && startedAssetId !== asset.id;
+	// A video that has failed or not started has no player: it is handled like a photo.
+	const hasPlayer = isVideo && !hasFailed && !waitsForOk;
 
 	const [actionBarFocused, setActionBarFocused] = useState(false);
 	const [rotation, rotate] = useAssetRotation(isVideo ? undefined : asset?.id);
@@ -112,7 +119,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 
 	// Auto-hide is for still images only. Video keeps its always-visible MediaControls and
 	// relies on Sandstone VideoPlayer's own auto-hide (OK/Select is play/pause there).
-	const {visible: controlsVisible, show: showControls, hide: hideControls} = useAutoHideControls({enabled: !hasPlayer, controlsRef});
+	const {visible: controlsVisible, show: showControls, hide: hideControls} = useAutoHideControls({enabled: !hasPlayer, controlsRef, okReveals: !waitsForOk});
 	const inActionBar = !hasPlayer && controlsVisible && actionBarFocused;
 
 	// The bar faded out under an idle focus: hand it back to the stage rather than leave it on
@@ -139,6 +146,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 		setPrevAssetId(asset?.id);
 		// Coming back to a media is a new attempt.
 		setFailedAssetId(null);
+		setStartedAssetId(null);
 		setVideoControlsVisible(false);
 		// The bar may unmount (photo → video) without a blur reaching us.
 		setActionBarFocused(false);
@@ -177,42 +185,43 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 
 	const actions = useMemo<MediaAction[]>(
 		() => [
-			{icon: 'rotate', label: t('viewerRotate'), onClick: rotate},
+			...(isVideo ? [] : [{icon: 'rotate', label: t('viewerRotate'), onClick: rotate}]),
 			{icon: 'play', label: t('slideshow'), onClick: onStartSlideshow},
 			{icon: 'closex', label: t('viewerClose'), onClick: onClose},
 		],
-		[t, rotate, onStartSlideshow, onClose]
+		[t, isVideo, rotate, onStartSlideshow, onClose]
 	);
 
-	const handleStageClick = controlsVisible ? hideControls : showControls;
+	const handleStageClick = waitsForOk ? play : controlsVisible ? hideControls : showControls;
 
 	useEffect(() => {
 		const prefetch = (index: number) => {
 			const neighbor = getAssetAt(index);
-			if (!neighbor || neighbor.type === 'VIDEO') return;
+			if (!neighbor || (neighbor.type === 'VIDEO' && autoPlays)) return;
 			const img = new Image();
 			img.src = repository.previewUrl(neighbor.id);
 		};
 		prefetch(currentIndex - 1);
 		prefetch(currentIndex + 1);
-	}, [currentIndex, getAssetAt, repository]);
+	}, [currentIndex, getAssetAt, repository, autoPlays]);
 
 	if (!asset) return null;
 
-	const mediaUrl = isVideo ? repository.videoPlaybackUrl(asset.id) : repository.previewUrl(asset.id);
+	const mediaUrl = hasPlayer ? repository.videoPlaybackUrl(asset.id) : repository.previewUrl(asset.id);
 
 	return (
 		<ViewerContainer spotlightId={VIEWER_SPOTLIGHT_ID} spotlightRestrict="self-only" className={css.viewerOverlay}>
 			<div className={css.viewerContent}>
 				{hasFailed ? (
 					<div className={css.message}>{t(isVideo ? 'videoNotPlayed' : 'photoNotDisplayed')}</div>
-				) : isVideo ? (
+				) : hasPlayer ? (
 					<VideoPlayer src={mediaUrl} onControlsAvailable={handleVideoControlsAvailable} onError={handleMediaError} apiRef={playerApiRef} />
 				) : (
-					<Photo src={mediaUrl} ratio={asset.ratio} rotation={rotation} onError={handleMediaError} />
+					<Photo src={mediaUrl} ratio={asset.ratio} rotation={rotation} onError={waitsForOk ? undefined : handleMediaError} />
 				)}
+				{waitsForOk && <Icon className={css.playIcon}>play</Icon>}
 			</div>
-			{!hasPlayer && <SpottableDiv spotlightId={STAGE_SPOTLIGHT_ID} className={css.stage} onClick={handleStageClick} />}
+			{!hasPlayer && <SpottableDiv spotlightId={STAGE_SPOTLIGHT_ID} className={css.stage} onClick={handleStageClick} {...(waitsForOk && {role: 'button', 'aria-label': t('videoPlay')})} />}
 			<MediaControls
 				rootRef={controlsRef}
 				asset={asset}

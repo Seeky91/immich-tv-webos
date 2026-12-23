@@ -6,7 +6,7 @@ import {spottableClass} from '@enact/spotlight/Spottable';
 import {RepositoryProvider} from '../../domain/RepositoryContext';
 import type {PhotoRepository} from '../../domain/PhotoRepository';
 import type {TimelineAsset} from '../../domain/types';
-import {photoDetails} from '../../utils/settings';
+import {photoDetails, videoAutoplay} from '../../utils/settings';
 import {MediaViewer} from './MediaViewer';
 
 const asset = (id: string, type: TimelineAsset['type']): TimelineAsset => ({id, type, ratio: 1.5, localDateTime: '2026-09-19T10:00:00.000Z', durationSeconds: null});
@@ -172,6 +172,64 @@ test('the photos on both sides are asked for ahead, not the videos', () => {
 	rerender(viewer(0));
 	expect(asked).toEqual(['/preview/a', '/preview/b']);
 	(window.Image as unknown as jest.SpyInstance).mockRestore();
+});
+
+describe('videos that wait for OK', () => {
+	const press = (key: string, keyCode: number) => {
+		fireEvent.keyDown(document.activeElement!, {key, keyCode});
+		fireEvent.keyUp(document.activeElement!, {key, keyCode});
+	};
+	const pressOk = () => press('Enter', 13);
+
+	beforeEach(() => {
+		jest.useFakeTimers();
+		Spotlight.setPointerMode(false);
+		videoAutoplay.set(false);
+	});
+	afterEach(() => {
+		videoAutoplay.set(true);
+		jest.useRealTimers();
+	});
+
+	test.each([0, 4000])('show their picture until then, %s ms after the page turned', (wait) => {
+		render(viewer(2));
+		act(() => { jest.advanceTimersByTime(wait); });
+		expect(video()).toBeNull();
+		expect(photo()!.getAttribute('src')).toBe('/preview/v');
+		expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Play the video'}));
+		pressOk();
+		expect(source()!.getAttribute('src')).toBe('/video/v');
+		expect(stage()).toBeNull();
+	});
+
+	test('wait again when the user comes back to them, and the next one waits too', () => {
+		const {rerender} = render(viewer(2));
+		pressOk();
+		rerender(viewer(3));
+		expect(video()).toBeNull();
+		expect(photo()!.getAttribute('src')).toBe('/preview/w');
+		rerender(viewer(2));
+		expect(video()).toBeNull();
+	});
+
+	test('left and right still turn the pages, and the bar has no Rotate', () => {
+		render(viewer(2));
+		press('ArrowRight', 39);
+		press('ArrowLeft', 37);
+		expect(onNavigate.mock.calls).toEqual([['next'], ['prev']]);
+		press('ArrowDown', 40);
+		expect(document.activeElement!.getAttribute('aria-label')).toBe('Slideshow');
+	});
+
+	test('a picture that is missing does not keep the video from playing', () => {
+		render(viewer(2));
+		fireEvent.error(photo()!);
+		expect(screen.queryByText(VIDEO_MESSAGE)).toBeNull();
+		pressOk();
+		expect(video()).not.toBeNull();
+		fireEvent.error(source()!);
+		expect(screen.getByText(VIDEO_MESSAGE)).toBeTruthy();
+	});
 });
 
 test('the date and the place show only if the user wants them, the position always does', () => {

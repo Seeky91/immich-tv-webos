@@ -89,6 +89,7 @@ const messages: Messages = {
 	viewerClose: 'Fermer',
 	viewerPrevious: 'Précédent',
 	viewerNext: 'Suivant',
+	videoPlay: 'Lire la vidéo',
 	videoNotPlayed: 'Impossible de lire cette vidéo.',
 	photoNotDisplayed: 'Impossible d’afficher cette photo.',
 

@@ -12,5 +12,8 @@ export const partnerPhotos = createSwitch('immich_partner_photos', true);
 /** When and where, on a photo or a video that fills the screen. */
 export const photoDetails = createSwitch('immich_photo_details', true);
 
+/** Otherwise a video waits for OK. */
+export const videoAutoplay = createSwitch('immich_video_autoplay', true);
+
 export const HOUR_CYCLES = ['24', '12'] as const;
 export const hourCycle = createChoice('immich_hour_cycle', HOUR_CYCLES, '24');
