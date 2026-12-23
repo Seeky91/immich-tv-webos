@@ -1,8 +1,8 @@
 import React, {useCallback, useMemo, useState} from 'react';
 import {PeopleRibbon, personSpotlightId} from '../components/PeopleRibbon/PeopleRibbon';
+import {PhotoGrid} from '../components/PhotoGrid';
 import {QueryStateView} from '../components/QueryStateView';
 import {SearchField} from '../components/SearchField/SearchField';
-import {TimelineGrid} from '../components/TimelineGrid/TimelineGrid';
 import {usePeople} from '../hooks/usePeople';
 import {useSearch} from '../hooks/useSearch';
 import {useTimeline} from '../hooks/useTimeline';
@@ -32,7 +32,7 @@ const PersonResults: React.FC<{personId: string; contentWidth: number}> = ({pers
 			loadingText="Searching…"
 			emptyText="No results found."
 		>
-			<TimelineGrid timeline={timeline} contentWidth={contentWidth} />
+			<PhotoGrid timeline={timeline} contentWidth={contentWidth} />
 		</QueryStateView>
 	);
 };
@@ -109,7 +109,7 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 						loadingText="Searching…"
 						emptyText={!textQuery ? 'Choose a person or search your photos' : 'No results found.'}
 					>
-						<TimelineGrid groups={groups} contentWidth={contentWidth} />
+						<PhotoGrid groups={groups} contentWidth={contentWidth} />
 					</QueryStateView>
 				)}
 			</div>

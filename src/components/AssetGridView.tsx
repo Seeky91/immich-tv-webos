@@ -2,10 +2,11 @@ import React, {useCallback, useEffect, useRef} from 'react';
 import Spotlight from '@enact/spotlight';
 import Button from '@enact/sandstone/Button';
 import ri from '@enact/ui/resolution';
+import type {Timeline} from '../hooks/useTimeline';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import {createSpotlightContainer} from '../utils/spotlight';
 import {GRID_INSET_LEFT_PX, NAVIGATION_RAIL_ID} from '../utils/constants';
-import {TimelineGrid, type TimelineGridHandle, type TimelineGridTimeline} from './TimelineGrid/TimelineGrid';
+import {PhotoGrid, type PhotoGridHandle} from './PhotoGrid';
 import {QueryStateView} from './QueryStateView';
 import type {DayGroup} from '../domain/types';
 import css from './AssetGridView.module.less';
@@ -19,7 +20,7 @@ interface AssetGridViewProps {
 	title: string;
 	subtitle: string;
 	groups?: DayGroup[];
-	timeline?: TimelineGridTimeline;
+	timeline?: Timeline;
 	isLoading: boolean;
 	error: unknown;
 	onRetry: () => void;
@@ -46,7 +47,7 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 	contentWidth,
 }) => {
 	useWebOSKeys({onBack});
-	const gridRef = useRef<TimelineGridHandle>(null);
+	const gridRef = useRef<PhotoGridHandle>(null);
 	const startSlideshow = useCallback(() => gridRef.current?.startSlideshow(), []);
 
 	const hasContent = timeline ? timeline.loadedMonths.size > 0 : !!groups?.length;
@@ -120,7 +121,7 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 			</div>
 			<GridContainer spotlightId={spotlightId} className={css.listContainer}>
 				<QueryStateView isLoading={isLoading} error={error} isEmpty={isEmpty} onRetry={onRetry} loadingText="Loading…" emptyText={emptyText}>
-					<TimelineGrid ref={gridRef} groups={groups} timeline={timeline} contentWidth={contentWidth} />
+					<PhotoGrid ref={gridRef} groups={groups} timeline={timeline} contentWidth={contentWidth} />
 				</QueryStateView>
 			</GridContainer>
 		</Container>

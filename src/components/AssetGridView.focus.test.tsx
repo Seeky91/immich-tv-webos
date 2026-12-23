@@ -4,7 +4,7 @@ import Spotlight from '@enact/spotlight';
 import type {DayGroup} from '../domain/types';
 import {AssetGridView} from './AssetGridView';
 import {NavigationRail} from './NavigationRail/NavigationRail';
-import type {TimelineGridTimeline} from './TimelineGrid/TimelineGrid';
+import type {Timeline} from '../hooks/useTimeline';
 
 jest.mock('./TimelineGrid/TimelineGrid', () => ({TimelineGrid: jest.requireActual('react').forwardRef(() => null)}));
 
@@ -15,7 +15,7 @@ const NEWEST = '2026-03-01';
 const OLDER = '2026-02-01';
 
 function Album({loaded = [], failed = [], error = null}: {loaded?: string[]; failed?: string[]; error?: unknown}) {
-	const timeline: TimelineGridTimeline = {
+	const timeline: Timeline = {
 		scope: {kind: 'album', albumId: 'al', order: 'desc', isShared: false},
 		allBuckets: [{timeBucket: NEWEST, count: 1}, {timeBucket: OLDER, count: 1}],
 		loadedMonths: new Map(loaded.map((month): [string, DayGroup[]] => [month, []])),

@@ -3,12 +3,12 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {render, waitFor} from '@testing-library/react';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
-import type {TimelineGridTimeline} from '../components/TimelineGrid/TimelineGrid';
+import type {Timeline} from '../hooks/useTimeline';
 import AlbumView from './AlbumView';
 
-let mockTimeline: TimelineGridTimeline | undefined;
+let mockTimeline: Timeline | undefined;
 jest.mock('../components/AssetGridView', () => ({
-	AssetGridView: ({timeline}: {timeline: TimelineGridTimeline}) => {
+	AssetGridView: ({timeline}: {timeline: Timeline}) => {
 		mockTimeline = timeline;
 		return null;
 	},

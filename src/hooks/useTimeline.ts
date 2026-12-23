@@ -4,7 +4,7 @@ import {ASSETS_QUERY_CONFIG, useRepositoryQuery} from './queryConfig';
 import {useRepository} from '../domain/RepositoryContext';
 import {groupAssetsByDay} from '../domain/transforms';
 import type {PhotoRepository} from '../domain/PhotoRepository';
-import {MAIN_TIMELINE, type DayGroup, type TimelineScope} from '../domain/types';
+import {MAIN_TIMELINE, type DayGroup, type TimelineBucket, type TimelineScope} from '../domain/types';
 
 function scopeKey(scope: TimelineScope): string {
 	switch (scope.kind) {
@@ -21,6 +21,16 @@ export interface RequestMonthsOptions {
 	// Clears failed months first so an explicit user action (scrubber jump) retries them,
 	// while passive scrolling doesn't hammer a broken server.
 	retryFailed?: boolean;
+}
+
+/** A timeline as it loads: its months, those loaded so far, and how to get the others. */
+export interface Timeline {
+	scope: TimelineScope;
+	allBuckets: TimelineBucket[];
+	loadedMonths: ReadonlyMap<string, DayGroup[]>;
+	failedMonths: ReadonlySet<string>;
+	requestMonths: (timeBuckets: string[], options?: RequestMonthsOptions) => void;
+	fetchMonth: (timeBucket: string) => Promise<DayGroup[]>;
 }
 
 // Mutable request-tracking mirrors, replaced wholesale on account or scope switch so completions
@@ -120,7 +130,7 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 	// Back online, failed months are free again: the grid asks for those around the screen.
 	useEffect(() => onlineManager.subscribe((online) => { if (online) requestMonths([], {retryFailed: true}); }), [requestMonths]);
 
-	const timeline = useMemo(
+	const timeline = useMemo<Timeline>(
 		() => ({scope: scope ?? MAIN_TIMELINE, allBuckets: buckets, loadedMonths, failedMonths, requestMonths, fetchMonth}),
 		[scope, buckets, loadedMonths, failedMonths, requestMonths, fetchMonth]
 	);

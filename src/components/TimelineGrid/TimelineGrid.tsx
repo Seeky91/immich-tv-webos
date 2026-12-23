@@ -5,17 +5,11 @@ import {AssetCard} from '../AssetCard';
 import {DateScrubber} from '../DateScrubber/DateScrubber';
 import {DateHeader} from '../DateHeader';
 import {ErrorRetry} from '../ErrorRetry';
-import {MediaViewer} from '../MediaViewer/MediaViewer';
-import {Slideshow} from '../Slideshow/Slideshow';
 import {ErrorBoundary} from '../ErrorBoundary';
-import {useMediaViewer} from '../../hooks/useMediaViewer';
 import {useTimelineLayout} from '../../hooks/useTimelineLayout';
-import {useViewerPosition} from '../../hooks/useViewerPosition';
 import {focusTimelineViewport, useTimelineViewportFocus} from '../../hooks/useTimelineViewportFocus';
-import {monthKey} from '../../domain/transforms';
 import {createSpotlightContainer, isFocusLost} from '../../utils/spotlight';
 import type {JustifiedLayoutResult} from '../../utils/justifiedLayout';
-import type {SlideshowSource} from '../../domain/slideshow';
 import {
 	BUCKET_HEADER_HEIGHT_PX,
 	DATE_SCRUBBER_SPOTLIGHT_ID,
@@ -24,35 +18,25 @@ import {
 	GRID_INSET_LEFT_PX,
 	GRID_INSET_RIGHT_PX,
 } from '../../utils/constants';
-import type {RequestMonthsOptions} from '../../hooks/useTimeline';
-import type {DayGroup, TimelineAsset, TimelineBucket, TimelineScope} from '../../domain/types';
+import type {Timeline} from '../../hooks/useTimeline';
+import type {DayGroup, TimelineAsset, TimelineBucket} from '../../domain/types';
 import {anchoredScrollTop, bucketIndexAtOffset, buildGeometry, failedStretches, itemsInRange, noticeTop} from './timelineGeometry';
 import css from './TimelineGrid.module.less';
-
-export interface TimelineGridTimeline {
-	scope: TimelineScope;
-	allBuckets: TimelineBucket[];
-	loadedMonths: ReadonlyMap<string, DayGroup[]>;
-	failedMonths: ReadonlySet<string>;
-	requestMonths: (timeBuckets: string[], options?: RequestMonthsOptions) => void;
-	fetchMonth: (timeBucket: string) => Promise<DayGroup[]>;
-}
 
 interface TimelineGridProps {
 	groups?: DayGroup[];
 	contentWidth: number;
-	timeline?: TimelineGridTimeline;
+	timeline?: Timeline;
 	/** Mounted after a failure, whose Try again button left with the focus: the first photos take it. */
 	takesLostFocus?: boolean;
+	/** Something covers the grid: it leaves the keys and the focus alone. */
+	isCovered?: boolean;
+	onSelect?: (asset: TimelineAsset) => void;
 }
 
 export interface TimelineGridHandle {
-	startSlideshow: () => void;
-}
-
-interface SlideshowState {
-	start: TimelineAsset | null;
-	fromViewer: boolean;
+	/** Scrolls to the card of a photo that is loaded and gives it the focus; null: to the first photo on screen. */
+	focusPhoto: (photo: TimelineAsset | null) => void;
 }
 
 const EMPTY_GROUPS: DayGroup[] = [];
@@ -75,7 +59,7 @@ interface DayGroupContentProps {
 	// all at once stalls a TV for hundreds of milliseconds.
 	firstCard: number;
 	endCard: number;
-	onSelect: (asset: TimelineAsset) => void;
+	onSelect?: (asset: TimelineAsset) => void;
 }
 
 // Positioned by its parent: a month loading above moves the block without re-rendering its cards.
@@ -127,21 +111,16 @@ function cardRange(layout: JustifiedLayoutResult | undefined, gridTop: number, w
 	return {firstCard, endCard};
 }
 
-export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(({groups, contentWidth, timeline, takesLostFocus = false}, ref) => {
+export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGridProps>(({groups, contentWidth, timeline, takesLostFocus = false, isCovered = false, onSelect}, ref) => {
 	const dayGroups = useMemo(
 		() => (timeline ? timeline.allBuckets.flatMap((bucket) => timeline.loadedMonths.get(bucket.timeBucket) ?? []) : groups ?? EMPTY_GROUPS),
 		[groups, timeline]
 	);
-	const flatAssets = useMemo(() => dayGroups.flatMap((g) => g.assets), [dayGroups]);
-	const totalCount = flatAssets.length;
-	const getAssetAt = useCallback((i: number): TimelineAsset | null => flatAssets[i] ?? null, [flatAssets]);
-	const viewer = useMediaViewer(flatAssets);
-	const [slideshow, setSlideshow] = useState<SlideshowState | null>(null);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const gridWidth = Math.max(0, contentWidth - (timeline ? ri.scale(DATE_SCRUBBER_WIDTH_PX) : 0));
 
 	useTimelineViewportFocus({
-		enabled: !viewer.state && !slideshow,
+		enabled: !isCovered,
 		viewportRef: scrollRef,
 		rightEdgeSpotlightId: timeline ? DATE_SCRUBBER_SPOTLIGHT_ID : undefined,
 	});
@@ -318,75 +297,29 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(({
 		if (viewport) focusTimelineViewport(viewport);
 	}, []);
 
-	// Keep the months around the viewed asset loaded so viewer navigation rarely hits a gap.
-	useEffect(() => {
-		if (!timeline || !viewer.state) return;
-		const asset = flatAssets[viewer.state.assetIndex];
-		if (!asset) return;
-		const month = monthKey(asset.localDateTime);
-		const index = timeline.allBuckets.findIndex((bucket) => monthKey(bucket.timeBucket) === month);
-		if (index < 0) return;
-		const neighbours = timeline.allBuckets.slice(Math.max(0, index - 1), index + 2);
-		timeline.requestMonths(neighbours.map((bucket) => bucket.timeBucket));
-	}, [viewer.state, flatAssets, timeline]);
-
-	const openViewer = viewer.open;
-	const handleSelectAsset = useCallback((asset: TimelineAsset) => openViewer(asset.id), [openViewer]);
-
-	// Back from the viewer lands on the photo last shown, even after paging far from the card
-	// that opened it: Spotlight would otherwise leave focus nowhere.
-	const viewedAssetId = viewer.state?.assetId;
-	const closeViewer = viewer.close;
-	const handleCloseViewer = useCallback(() => {
-		flushSync(closeViewer);
-		const node = scrollRef.current;
-		if (!node || !viewedAssetId) return;
-		const cardSelector = `[data-asset-id="${viewedAssetId}"]`;
-		if (!node.querySelector(cardSelector)) {
-			const day = geometry.days.find((candidate) => candidate.group.assets.some((a) => a.id === viewedAssetId));
-			if (!day) return;
-			const pos = layoutMap.get(day.group.timeBucket)?.assetLayouts[day.group.assets.findIndex((a) => a.id === viewedAssetId)];
-			const cardTop = day.top + headerHeight + (pos?.top ?? 0);
-			node.scrollTop = Math.max(0, cardTop - (node.clientHeight - (pos?.height ?? 0)) / 2);
-			flushSync(() => setResting(false));
-		}
-		focusTimelineViewport(node, node.querySelector<HTMLElement>(cardSelector));
-	}, [closeViewer, viewedAssetId, geometry, layoutMap, headerHeight, setResting]);
+	const focusPhoto = useCallback(
+		(photo: TimelineAsset | null) => {
+			const node = scrollRef.current;
+			if (!node) return;
+			const findCard = () => (photo ? node.querySelector<HTMLElement>(`[data-asset-id="${photo.id}"]`) : null);
+			if (photo && !findCard()) {
+				const isPhoto = ({id}: TimelineAsset) => id === photo.id;
+				const day = geometry.days.find(({group}) => group.assets.some(isPhoto));
+				if (!day) return;
+				const place = layoutMap.get(day.group.timeBucket)?.assetLayouts[day.group.assets.findIndex(isPhoto)];
+				const cardTop = day.top + headerHeight + (place?.top ?? 0);
+				node.scrollTop = Math.max(0, cardTop - (node.clientHeight - (place?.height ?? 0)) / 2);
+				flushSync(() => setResting(false));
+			}
+			focusTimelineViewport(node, findCard());
+		},
+		[geometry, layoutMap, headerHeight, setResting]
+	);
+	useImperativeHandle(ref, () => ({focusPhoto}), [focusPhoto]);
 
 	// The inset lives on each block, inside the scroller's clip box, so focus rings and scaled
 	// cards at the row edges aren't cropped.
 	const insetStyle = useMemo(() => ({paddingLeft: ri.scale(GRID_INSET_LEFT_PX), paddingRight: ri.scale(GRID_INSET_RIGHT_PX)}), []);
-
-	const viewerPosition = useViewerPosition(timeline, flatAssets, viewer.state?.assetIndex ?? -1);
-
-	useImperativeHandle(ref, () => ({startSlideshow: () => setSlideshow({start: null, fromViewer: false})}), []);
-
-	const handleStartSlideshow = useCallback(() => {
-		setSlideshow({start: viewer.state ? flatAssets[viewer.state.assetIndex] ?? null : null, fromViewer: true});
-		// The viewer's capture-phase key handlers would otherwise preempt the slideshow's.
-		viewer.close();
-	}, [viewer, flatAssets]);
-
-	const slideshowSource = useMemo<SlideshowSource>(() => ({timeline, assets: flatAssets}), [timeline, flatAssets]);
-
-	const handleSlideshowExit = useCallback(
-		(last: TimelineAsset | null) => {
-			const returnTo = slideshow?.fromViewer ? last ?? slideshow.start : null;
-			setSlideshow(null);
-			if (!returnTo) {
-				const viewport = scrollRef.current;
-				if (viewport) focusTimelineViewport(viewport);
-				return;
-			}
-			if (timeline) {
-				const month = monthKey(returnTo.localDateTime);
-				const bucket = timeline.allBuckets.find((b) => monthKey(b.timeBucket) === month);
-				if (bucket) timeline.requestMonths([bucket.timeBucket]);
-			}
-			viewer.open(returnTo.id);
-		},
-		[slideshow, timeline, viewer]
-	);
 
 	const activeBucketIndex = timeline ? bucketIndexAtOffset(bucketOffsets, bucketHeights, scrollTop + ACTIVE_MONTH_PROBE_PX) : 0;
 	const activeBucket = timeline?.allBuckets[activeBucketIndex];
@@ -395,84 +328,63 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(({
 	const hasActiveMonthError = !!timeline && !!activeBucket && timeline.failedMonths.has(activeBucket.timeBucket);
 
 	return (
-		<>
-			<ErrorBoundary>
-				<div className={css.timelineShell}>
-					<ScrollContainer className={css.timelineViewport}>
-						<div ref={scrollRef} className={timeline ? `${css.scroller} ${css.noScrollbar}` : css.scroller} onScroll={handleScroll}>
-							<div className={css.content} style={{height: geometry.totalHeight}}>
-								{visibleDays.map((day) => {
-									const layout = layoutMap.get(day.group.timeBucket);
-									const {firstCard, endCard} = cardRange(layout, day.top + headerHeight, windowTop, windowBottom, day.group.count);
-									return (
-										<div key={day.key} className={css.dateGroup} onFocus={handlePhotoFocus} style={{transform: `translate3d(0, ${day.top}px, 0)`, ...insetStyle}}>
-											<DayGroupContent
-												group={day.group}
-												layout={layout}
-												firstCard={firstCard}
-												endCard={endCard}
-												onSelect={handleSelectAsset}
-											/>
-										</div>
-									);
-								})}
-								{failures.map((stretch) => (
-									<FailedNotice
-										key={stretch.timeBucket}
-										top={noticeTop(stretch, noticeHeight, scrollTop, scrollTop + viewportHeight)}
-										height={noticeHeight}
-										// Only from the top of the screen, or where Try again had it: lower down, the
-										// photos above may still be on their way.
-										takesLostFocus={
-											!viewer.state &&
-											!slideshow &&
-											(stretch.top <= scrollTop + ACTIVE_MONTH_PROBE_PX || (stretch.top <= retriedTop && retriedTop < stretch.bottom))
-										}
-										onFocus={handleNoticeFocus}
-										onRetry={handleRetry}
-									/>
-								))}
-								{isRetrying && (
-									<div className={css.notice} style={{height: noticeHeight, transform: `translate3d(0, ${retriedTop}px, 0)`}}>
-										Loading…
+		<ErrorBoundary>
+			<div className={css.timelineShell}>
+				<ScrollContainer className={css.timelineViewport}>
+					<div ref={scrollRef} className={timeline ? `${css.scroller} ${css.noScrollbar}` : css.scroller} onScroll={handleScroll}>
+						<div className={css.content} style={{height: geometry.totalHeight}}>
+							{visibleDays.map((day) => {
+								const layout = layoutMap.get(day.group.timeBucket);
+								const {firstCard, endCard} = cardRange(layout, day.top + headerHeight, windowTop, windowBottom, day.group.count);
+								return (
+									<div key={day.key} className={css.dateGroup} onFocus={handlePhotoFocus} style={{transform: `translate3d(0, ${day.top}px, 0)`, ...insetStyle}}>
+										<DayGroupContent
+											group={day.group}
+											layout={layout}
+											firstCard={firstCard}
+											endCard={endCard}
+											onSelect={onSelect}
+										/>
 									</div>
-								)}
-							</div>
+								);
+							})}
+							{failures.map((stretch) => (
+								<FailedNotice
+									key={stretch.timeBucket}
+									top={noticeTop(stretch, noticeHeight, scrollTop, scrollTop + viewportHeight)}
+									height={noticeHeight}
+									// Only from the top of the screen, or where Try again had it: lower down, the
+									// photos above may still be on their way.
+									takesLostFocus={
+										!isCovered &&
+										(stretch.top <= scrollTop + ACTIVE_MONTH_PROBE_PX || (stretch.top <= retriedTop && retriedTop < stretch.bottom))
+									}
+									onFocus={handleNoticeFocus}
+									onRetry={handleRetry}
+								/>
+							))}
+							{isRetrying && (
+								<div className={css.notice} style={{height: noticeHeight, transform: `translate3d(0, ${retriedTop}px, 0)`}}>
+									Loading…
+								</div>
+							)}
 						</div>
-					</ScrollContainer>
-					{timeline && timeline.allBuckets.length > 0 && (
-						<DateScrubber
-							buckets={timeline.allBuckets}
-							bucketHeights={bucketHeights}
-							activeIndex={activeBucketIndex}
-							isLoading={isActiveMonthLoading}
-							hasError={hasActiveMonthError}
-							onJump={handleJump}
-							onExit={handleExitScrubber}
-						/>
-					)}
-				</div>
-			</ErrorBoundary>
-			{viewer.state && (
-				<ErrorBoundary>
-					<MediaViewer
-						getAssetAt={getAssetAt}
-						totalCount={totalCount}
-						currentIndex={viewer.state.assetIndex}
-						position={viewerPosition}
-						onClose={handleCloseViewer}
-						onNavigate={viewer.navigate}
-						onStartSlideshow={handleStartSlideshow}
+					</div>
+				</ScrollContainer>
+				{timeline && timeline.allBuckets.length > 0 && (
+					<DateScrubber
+						buckets={timeline.allBuckets}
+						bucketHeights={bucketHeights}
+						activeIndex={activeBucketIndex}
+						isLoading={isActiveMonthLoading}
+						hasError={hasActiveMonthError}
+						onJump={handleJump}
+						onExit={handleExitScrubber}
 					/>
-				</ErrorBoundary>
-			)}
-			{slideshow && (
-				<ErrorBoundary>
-					<Slideshow start={slideshow.start} source={slideshowSource} onExit={handleSlideshowExit} />
-				</ErrorBoundary>
-			)}
-		</>
+				)}
+			</div>
+		</ErrorBoundary>
 	);
-});
+}));
 
 TimelineGrid.displayName = 'TimelineGrid';
