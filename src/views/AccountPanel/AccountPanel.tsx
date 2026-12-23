@@ -1,7 +1,7 @@
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import Button from '@enact/sandstone/Button';
 import Spotlight, {getDirection} from '@enact/spotlight';
-import {AccountGrid} from './AccountGrid';
+import {AccountGrid, isDoublePress} from './AccountGrid';
 import {AuthForm, type AuthFormPayload, type AuthSubmitResult} from '../../components/AuthForm/AuthForm';
 import {createSpotlightContainer} from '../../utils/spotlight';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
@@ -63,6 +63,16 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 
 	const goForm = useCallback(() => setSubMode('form'), []);
 	const goGrid = useCallback(() => setSubMode('grid'), []);
+
+	// The welcome screen also takes the place of the last account removed.
+	const shownAtRef = useRef(0);
+	useEffect(() => {
+		shownAtRef.current = performance.now();
+	}, []);
+	const start = useCallback(() => {
+		if (!isDoublePress(shownAtRef.current)) goForm();
+	}, [goForm]);
+
 	const handleOverlayMouseMove = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
 		const target = event.target;
 		// Moving the Magic Remote over dead overlay space makes Spotlight blur its current
@@ -77,10 +87,10 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 	const renewedAccount = subMode === 'reconnect' ? activeAccount : undefined;
 	const renewedId = renewedAccount?.id ?? null;
 
-	const recover = useCallback(() => {
-		if (isRefused) setSubMode('reconnect');
-		else if (activeAccountId) onSwitch(activeAccountId);
-	}, [activeAccountId, isRefused, onSwitch]);
+	const retry = useCallback(() => {
+		if (activeAccountId) onSwitch(activeAccountId);
+	}, [activeAccountId, onSwitch]);
+	const signInAgain = useCallback(() => setSubMode('reconnect'), []);
 	const signInLabel = activeAccount?.method === AuthMethod.API_KEY ? 'Enter a new key' : 'Sign in again';
 
 	const handleSubmit = useCallback(
@@ -167,7 +177,7 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 				<img src={bannerImage} alt="Immich" className={css.banner} />
 				<h2 className={css.welcomeTitle}>Welcome to Immich for TV</h2>
 				<p className={css.welcomeSub}>Add your Immich account to start browsing.</p>
-				<Button autoFocus size="large" icon="plus" onClick={goForm} backgroundOpacity="opaque">
+				<Button autoFocus size="large" icon="plus" onClick={start} backgroundOpacity="opaque">
 					Add account
 				</Button>
 			</div>
@@ -191,7 +201,7 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 						defaultAccountId={defaultAccountId}
 						problem={problem}
 						recoverLabel={isRefused ? signInLabel : 'Try again'}
-						onRecover={recover}
+						onRecover={isRefused ? signInAgain : retry}
 						isSwitching={isSwitching}
 						onSwitch={onSwitch}
 						onSetDefault={onSetDefault}

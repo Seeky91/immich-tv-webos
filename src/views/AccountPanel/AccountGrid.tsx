@@ -1,9 +1,9 @@
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 import Button from '@enact/sandstone/Button';
 import Icon from '@enact/sandstone/Icon';
 import Spotlight from '@enact/spotlight';
-import {AccountCard} from '../../components/AccountCard/AccountCard';
+import {ACTIVE_CARD_SPOTLIGHT_ID, AccountCard} from '../../components/AccountCard/AccountCard';
 import {AccountActionBar, CANCEL_REMOVE_SPOTLIGHT_ID, REMOVE_SPOTLIGHT_ID} from '../../components/AccountActionBar/AccountActionBar';
 import {ErrorMessage} from '../../components/ErrorMessage';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
@@ -26,6 +26,9 @@ interface AccountGridProps {
 	onAdd: () => void;
 }
 
+// The second press of a double OK, or click, was meant for what was on screen before `changedAt`.
+export const isDoublePress = (changedAt: number): boolean => performance.now() - changedAt < 600;
+
 const GRID_SPOTLIGHT_ID = 'account-grid';
 const GridContainer = createSpotlightContainer({enterTo: 'last-focused'});
 
@@ -45,6 +48,7 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 	const [focusedId, setFocusedId] = useState<string | null>(activeAccountId);
 	const [isConfirmingRemoval, setIsConfirmingRemoval] = useState(false);
 	const focusedAccount = accounts.find(a => a.id === focusedId);
+	const removedAtRef = useRef(-Infinity);
 
 	const sorted = useMemo(
 		() => [...accounts].sort((a, b) => b.addedAt - a.addedAt),
@@ -59,6 +63,7 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 				sorted.map(a => [
 					a.id,
 					(): void => {
+						if (isDoublePress(removedAtRef.current)) return;
 						if (a.id !== activeAccountId || isSwitching) {
 							onSwitch(a.id);
 						} else if (problem) {
@@ -86,6 +91,10 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 		[sorted],
 	);
 
+	const handleAdd = useCallback(() => {
+		if (!isDoublePress(removedAtRef.current)) onAdd();
+	}, [onAdd]);
+
 	const handleAddFocus = useCallback(() => {
 		setFocusedId(null);
 		setIsConfirmingRemoval(false);
@@ -100,13 +109,15 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 		flushSync(() => setIsConfirmingRemoval(false));
 		forceFocus(REMOVE_SPOTLIGHT_ID);
 	}, []);
+	// Then the active card, the only one where another OK does nothing: any other would open its account.
 	const handleRemove = useCallback(
 		(id: string) => {
 			flushSync(() => {
 				setIsConfirmingRemoval(false);
 				onRemove(id);
 			});
-			forceFocus(GRID_SPOTLIGHT_ID);
+			forceFocus(ACTIVE_CARD_SPOTLIGHT_ID);
+			removedAtRef.current = performance.now();
 		},
 		[onRemove],
 	);
@@ -132,7 +143,11 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 			) : null}
 			<div className={css.grid}>
 				{sorted.map(a => (
-					<div key={a.id} onFocus={focusHandlers[a.id]}>
+					<div
+						key={a.id}
+						className={isConfirmingRemoval && a.id !== focusedId ? css.dimmed : undefined}
+						onFocus={focusHandlers[a.id]}
+					>
 						<AccountCard
 							account={a}
 							isActive={a.id === activeAccountId}
@@ -143,8 +158,8 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 				))}
 				<SpottableDiv
 					role="button"
-					className={css.addTile}
-					onClick={onAdd}
+					className={`${css.addTile} ${isConfirmingRemoval ? css.dimmed : ''}`}
+					onClick={handleAdd}
 					onFocus={handleAddFocus}
 				>
 					<span className={css.addIcon}>

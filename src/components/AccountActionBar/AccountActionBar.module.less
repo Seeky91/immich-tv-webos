@@ -13,10 +13,14 @@
 	margin-left: 0.75rem;
 }
 
+// Wider than the bar ever is with its usual buttons, whatever the name: the answers sit out of reach of
+// a second click where "Remove" was.
 .question {
 	align-self: center;
-	margin: 0 1rem;
-	max-width: 36rem;
+	box-sizing: border-box;
+	flex-shrink: 0;
+	width: 39rem;
+	padding: 0 1rem;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;

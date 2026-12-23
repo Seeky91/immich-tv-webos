@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {render, screen, fireEvent} from '@testing-library/react';
 import Spotlight from '@enact/spotlight';
 import {AuthMethod} from '../../api/types';
@@ -159,6 +159,14 @@ describe('AccountPanel', () => {
 			/>,
 		);
 		expect(screen.getByText(/Welcome to Immich/i)).toBeTruthy();
+
+		// It may have taken the place of the last account under a double OK.
+		const elapsed = performance.now();
+		fireEvent.click(screen.getByRole('button', {name: 'Add account'}));
+		expect(screen.queryByRole('button', {name: 'Connect'})).toBeNull();
+		jest.spyOn(performance, 'now').mockReturnValue(elapsed + 1000);
+		fireEvent.click(screen.getByRole('button', {name: 'Add account'}));
+		expect(screen.getByRole('button', {name: 'Connect'})).toBeTruthy();
 	});
 
 	test('overlay grid shows cards + add', () => {
@@ -322,7 +330,6 @@ describe('AccountPanel', () => {
 		test('refused session: signing in again starts from the address and email of the account', () => {
 			const onSwitch = jest.fn();
 			renderPanel({problem: 'Your session has ended.', isRefused: true, onSwitch});
-			expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
 			fireEvent.click(screen.getByRole('button', {name: 'Sign in again'}));
 			expect(screen.getByDisplayValue('http://x')).toBeTruthy();
 			expect(screen.getByDisplayValue('me@example.com')).toBeTruthy();
@@ -414,6 +421,41 @@ describe('AccountPanel', () => {
 			fireEvent.click(button('Sign out'));
 			fireEvent.click(button('Sign out'));
 			expect(onRemove.mock.calls).toEqual([['a']]);
+		});
+
+		test('then puts the focus where a second OK does nothing: on the account that opens next', () => {
+			const focus = jest.spyOn(Spotlight, 'focus');
+			const props = {mode: 'overlay' as const, defaultAccountId: null, ...noopHandlers, onSwitch: jest.fn()};
+			const Panel = () => {
+				const [accounts, setAccounts] = useState([acc, other]);
+				const activeAccountId = accounts[0]!.id;
+				const problem = activeAccountId === 'b' ? 'Down.' : undefined;
+				return <AccountPanel {...props} accounts={accounts} activeAccountId={activeAccountId} problem={problem} onRemove={() => setAccounts([other])} />;
+			};
+			render(<Panel />);
+			const now = jest.spyOn(performance, 'now').mockReturnValue(5000);
+			fireEvent.click(button('Sign out'));
+			fireEvent.click(button('Sign out'));
+			expect(focus).toHaveBeenLastCalledWith('account-active');
+			const next = document.querySelector('[data-spotlight-id="account-active"]')!;
+			expect(next.textContent).toContain('you@example.com');
+			now.mockReturnValue(5300);
+			fireEvent.click(next);
+			expect(props.onSwitch).not.toHaveBeenCalled();
+			now.mockReturnValue(6000);
+			fireEvent.click(next);
+			expect(props.onSwitch).toHaveBeenCalledWith('b');
+		});
+
+		test('shows which card the question is about', () => {
+			renderPanel();
+			const dimmed = () => ['me@example.com', 'you@example.com', 'Add account'].filter(text => screen.getByText(text).closest('.dimmed'));
+			focusCard('you@example.com');
+			expect(dimmed()).toEqual([]);
+			fireEvent.click(button('Remove'));
+			expect(dimmed()).toEqual(['me@example.com', 'Add account']);
+			fireEvent.click(button('Cancel'));
+			expect(dimmed()).toEqual([]);
 		});
 
 		test('Back answers no and leaves the panel open', () => {

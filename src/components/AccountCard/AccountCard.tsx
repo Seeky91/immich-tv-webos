@@ -4,6 +4,8 @@ import type {Account} from '../../utils/accountsStore';
 import {deriveLabel, deriveInitial, pickGradient, hostFromUrl} from '../../utils/accountVisual';
 import css from './AccountCard.module.less';
 
+export const ACTIVE_CARD_SPOTLIGHT_ID = 'account-active';
+
 interface AccountCardProps {
 	account: Account;
 	isActive: boolean;
@@ -22,6 +24,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({account, isActive, isDe
 	return (
 		<SpottableDiv
 			role="button"
+			spotlightId={isActive ? ACTIVE_CARD_SPOTLIGHT_ID : undefined}
 			className={[css.card, isActive ? css.active : ''].filter(Boolean).join(' ')}
 			onClick={handleClick}
 		>
