@@ -89,6 +89,13 @@ describe('anchoredScrollTop', () => {
 		expect(anchoredScrollTop(before, after, 1000, 1500)).toBe(1000);
 	});
 
+	test('stays at the very top when a later month of the first screen loads before the first one', () => {
+		const before = months({'2026-06-01': june}, 300);
+		const after = months({'2026-07-01': july, '2026-06-01': june}, 300);
+		// July (estimate 300, really 500) and June are both on the first screen.
+		expect(anchoredScrollTop(before, after, 0, 1080)).toBe(0);
+	});
+
 	test('keeps the relative position inside a month that loaded under the whole viewport', () => {
 		const before = months({});
 		const after = months({'2026-06-01': june});

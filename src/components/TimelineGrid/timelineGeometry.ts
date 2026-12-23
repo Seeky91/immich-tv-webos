@@ -91,6 +91,14 @@ export function bucketIndexAtOffset(bucketOffsets: number[], bucketHeights: numb
  */
 export function anchoredScrollTop(previous: TimelineGeometry, next: TimelineGeometry, scrollTop: number, viewportHeight: number): number {
 	const [start, end] = itemsInRange(previous.days, scrollTop, scrollTop + viewportHeight);
+	// Resting on the start of a month that had not loaded (app launch, scrubber jump): that start is
+	// what the user is waiting for, even if a later month was already in view below it.
+	const topBucket = bucketIndexAtOffset(previous.bucketOffsets, previous.bucketHeights, scrollTop);
+	const monthTop = previous.bucketOffsets[topBucket];
+	if (monthTop !== undefined && Math.abs(scrollTop - monthTop) < 1 && previous.bucketOffsets.length === next.bucketOffsets.length) {
+		const firstDay = previous.days[start];
+		if (!firstDay || firstDay.top >= monthTop + (previous.bucketHeights[topBucket] ?? 0)) return next.bucketOffsets[topBucket] ?? scrollTop;
+	}
 	if (start < end) {
 		const nextByKey = new Map(next.days.map((day) => [day.key, day]));
 		for (let index = start; index < end; index++) {

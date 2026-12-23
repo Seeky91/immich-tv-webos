@@ -49,7 +49,12 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 	// navigating photos right away (its cards mount in the same commit as the data). The back
 	// button remains reachable via remote Back (above) and via D-pad up from the top row. Keyed
 	// on a boolean so later month loads don't steal focus mid-scroll.
-	const hasContent = timeline ? timeline.loadedMonths.size > 0 : !!groups?.length;
+	// Months load in any order: until the first one is there the grid may hold no card yet, and focus
+	// would land on the date scrubber instead.
+	const firstMonth = timeline?.allBuckets[0]?.timeBucket;
+	const hasContent = timeline
+		? !!firstMonth && (timeline.loadedMonths.has(firstMonth) || (timeline.failedMonths.has(firstMonth) && timeline.loadedMonths.size > 0))
+		: !!groups?.length;
 	useEffect(() => {
 		if (hasContent) Spotlight.focus(spotlightId);
 	}, [hasContent, spotlightId]);
