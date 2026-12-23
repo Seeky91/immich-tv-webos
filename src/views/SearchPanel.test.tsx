@@ -34,7 +34,9 @@ const pressBack = () => {
 	fireEvent.keyUp(window, BACK);
 };
 const exits = () => (platformBack as jest.Mock).mock.calls.length;
-const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
+// TanStack Query hands over each answer from a timer of its own: on the real clock, waiting for ours
+// did not mean that one had run. On the fake one every timer due has.
+const settle = () => act(() => jest.advanceTimersByTimeAsync(100));
 
 async function openSearch(overrides: Partial<PhotoRepository> = {}) {
 	const repository = {
@@ -53,6 +55,9 @@ async function openSearch(overrides: Partial<PhotoRepository> = {}) {
 	);
 	await settle();
 }
+
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
 
 describe('SearchPanel Back key', () => {
 	beforeEach(() => jest.clearAllMocks());
@@ -124,14 +129,8 @@ describe('SearchPanel people list', () => {
 	// Two retries, one then two seconds apart.
 	const untilGivenUp = () => act(() => jest.advanceTimersByTimeAsync(5000));
 
-	beforeEach(() => {
-		jest.useFakeTimers();
-		jest.spyOn(console, 'error').mockImplementation(() => {});
-	});
-	afterEach(() => {
-		jest.restoreAllMocks();
-		jest.useRealTimers();
-	});
+	beforeEach(() => void jest.spyOn(console, 'error').mockImplementation(() => {}));
+	afterEach(() => jest.restoreAllMocks());
 
 	test('says why there is no one to choose when the server is out of reach, and tries again', async () => {
 		const getPeople = jest.fn().mockRejectedValue(new APIError('Bad gateway', 502));
