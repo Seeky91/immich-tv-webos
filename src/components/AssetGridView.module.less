@@ -6,32 +6,52 @@
 	height: 100%;
 }
 
+// Heights: PAGE_HEADER_HEIGHT_PX and PORTRAIT_HEADER_HEIGHT_PX in utils/constants.ts.
 .header {
 	display: flex;
 	align-items: center;
 	flex-shrink: 0;
+	box-sizing: border-box;
 	min-width: 0;
-	padding: 40px 0 0;
-	padding-right: @page-inset-x;
+	height: 160px;
+	padding: 44px @page-inset-x 4px;
 }
 
-// Cancels the small Button's own inline margin so it lines up with the grid below.
-.back {
-	margin-left: -0.75rem;
+.headerWithPortrait {
+	height: 248px;
+	padding-top: 56px;
+	padding-bottom: 16px;
+}
+
+// The date rail goes up to the top of the page: DATE_SCRUBBER_WIDTH_PX in utils/constants.ts.
+.headerBesideRail {
+	margin-right: 336px;
+}
+
+.portrait {
+	flex-shrink: 0;
+	width: 176px;
+	height: 176px;
+	margin: 0 48px 0 0;
 }
 
 .heading {
 	display: flex;
-	align-items: baseline;
+	align-items: center;
 	flex: 0 1 auto;
 	min-width: 0;
-	margin: 0 24px 0 16px;
+
+	.headerWithPortrait & {
+		display: block;
+	}
 }
 
 .title {
 	min-width: 0;
+	margin: 0;
 	font-size: var(--font-display);
 	font-weight: 600;
+	line-height: 88px;
 	color: @text;
 	white-space: nowrap;
 	overflow: hidden;
@@ -40,14 +60,18 @@
 
 .count {
 	flex-shrink: 0;
-	margin-left: 24px;
+	margin-left: 40px;
 	font-size: var(--font-caption);
-	color: @text-subtle;
+	line-height: 52px;
+	color: @text-muted;
 	white-space: nowrap;
+
+	.headerWithPortrait & {
+		margin-left: 0;
+	}
 }
 
 .listContainer {
 	flex: 1;
-	overflow: hidden;
 	min-height: 0;
 }

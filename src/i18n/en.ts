@@ -16,8 +16,9 @@ export const messages = {
 
 	// Menu
 	menuPhotos: 'Photos',
+	menuExplore: 'Explore',
 	menuAlbums: 'Albums',
-	menuPlaces: 'Places',
+	menuFavorites: 'Favorites',
 	menuSearch: 'Search',
 	menuAccount: 'Account',
 
@@ -45,10 +46,36 @@ export const messages = {
 	albumJumpToLetter: 'Jump to a letter',
 	albumJumpToYear: 'Jump to a year',
 
+	// Explore
+	seeAll: 'See all',
+	library: 'Library',
+	videos: 'Videos',
+	recentlyAdded: 'Recently added',
+	archive: 'Archive',
+	videosEmpty: 'No videos yet.',
+	videosLatest: 'The latest {count}',
+	archiveEmpty: 'The archive is empty.',
+
+	// Favorites
+	favoritesEmpty: 'No favorites yet',
+	favoritesEmptyHint: 'Tap the heart on a photo in Immich, on a phone or a computer, and it shows up here.',
+
+	// People. A person's page tells how many photos and, when there are some, the years they span.
+	people: 'People',
+	peopleLoading: 'Loading people…',
+	peopleNone: 'No people found. Immich finds them in your photos.',
+	personUnnamed: 'No name',
+	personUnnamedHint: 'Name them in Immich, on a computer or a phone, to see them at the top of this page.',
+	photoCount: {one: '{count} photo', other: '{count} photos'},
+	photoCountIn: {one: '{count} photo, {year}', other: '{count} photos, {year}'},
+	photoCountBetween: {one: '{count} photo, {from} to {to}', other: '{count} photos, {from} to {to}'},
+
 	// Places
+	places: 'Places',
 	placesLoading: 'Loading places…',
 	placesNone: 'No places found. Photos need location data to appear here.',
 	placeCount: {one: '{count} place', other: '{count} places'},
+	placeCountries: {one: 'in {count} country', other: 'in {count} countries'},
 	placeEmpty: 'No photos found for this place.',
 
 	// Search
@@ -57,7 +84,6 @@ export const messages = {
 	searchStart: 'Choose a person or search your photos',
 	searchLoading: 'Searching…',
 	searchNoResults: 'No results found.',
-	personUnnamed: 'Unknown',
 
 	// Viewer
 	viewerRotate: 'Rotate',

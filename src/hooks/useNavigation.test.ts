@@ -12,24 +12,25 @@ test('starts on Photos, with no page open', () => {
 
 test('pages open one over the other and close one at a time', () => {
 	const {current, go} = open();
-	go((n) => n.goTo('places'));
+	go((n) => n.goTo('explore'));
 	go((n) => n.openDetail({kind: 'place', city: 'Oslo'}));
 	go((n) => n.openDetail({kind: 'album', albumId: 'al1'}));
 	expect(current().details).toEqual([{kind: 'place', city: 'Oslo'}, {kind: 'album', albumId: 'al1'}]);
 	go((n) => n.closeDetail());
-	expect(current()).toMatchObject({view: 'places', details: [{kind: 'place', city: 'Oslo'}]});
+	expect(current()).toMatchObject({view: 'explore', details: [{kind: 'place', city: 'Oslo'}]});
 	go((n) => n.closeDetail());
-	expect(current()).toMatchObject({view: 'places', details: []});
+	expect(current()).toMatchObject({view: 'explore', details: []});
 });
 
-test('another view closes the pages, the one already open leaves them', () => {
+test('any entry of the menu closes the pages, that of the open view too, and begins a visit', () => {
 	const {current, go} = open();
 	go((n) => n.goTo('albums'));
+	const {visit} = current();
 	go((n) => n.openDetail({kind: 'album', albumId: 'al1'}));
+	expect(current().visit).toBe(visit);
 	go((n) => n.goTo('albums'));
-	expect(current().details).toHaveLength(1);
+	expect(current()).toMatchObject({view: 'albums', details: [], visit: visit + 1});
+	go((n) => n.openDetail({kind: 'album', albumId: 'al1'}));
 	go((n) => n.goTo('photos'));
-	expect(current()).toMatchObject({view: 'photos', details: []});
-	go((n) => n.goTo('albums'));
-	expect(current().details).toEqual([]);
+	expect(current()).toMatchObject({view: 'photos', details: [], visit: visit + 2});
 });

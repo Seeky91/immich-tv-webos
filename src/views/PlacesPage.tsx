@@ -2,19 +2,19 @@ import React, {useCallback} from 'react';
 import {PlaceCard, placeCardSpotlightId} from '../components/PlaceCard';
 import {CollectionGrid} from '../components/CollectionGrid/CollectionGrid';
 import {QueryStateView} from '../components/QueryStateView';
+import {useFocusOnVisit} from '../hooks/useFocusOnVisit';
 import {usePlaces} from '../hooks/usePlaces';
-import {useFocusOnReturn} from '../hooks/useFocusOnReturn';
-import type {RoutePanelProps} from '../types/navigation';
+import {useWebOSKeys} from '../hooks/useWebOSKeys';
+import type {DetailView, PageProps} from '../types/navigation';
 import {useT} from '../i18n';
 
-const PlacesPanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) => {
+/** Every place of the library. */
+const PlacesPage: React.FC<PageProps & {onOpenDetail: (detail: DetailView) => void}> = ({onBack, onOpenDetail}) => {
 	const t = useT();
+	useWebOSKeys({onBack});
 	const {data: places, isLoading, error, refetch} = usePlaces();
-
 	const handleSelectPlace = useCallback((city: string) => onOpenDetail({kind: 'place', city}), [onOpenDetail]);
-	useFocusOnReturn(openedDetail?.kind === 'place' ? openedDetail.city : null, placeCardSpotlightId);
-
-	if (openedDetail) return null;
+	useFocusOnVisit(!!places?.length);
 
 	return (
 		<QueryStateView
@@ -26,13 +26,13 @@ const PlacesPanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) =>
 			loadingText={t('placesLoading')}
 			emptyText={t('placesNone')}
 		>
-			<CollectionGrid title={t('menuPlaces')} subtitle={places ? t('placeCount', {count: places.length}) : undefined}>
-				{places?.map((place) => (
-					<PlaceCard key={place.city} place={place} onSelect={handleSelectPlace} />
+			<CollectionGrid title={t('places')} subtitle={places ? t('placeCount', {count: places.length}) : undefined} onBack={onBack}>
+				{places?.map((place, index) => (
+					<PlaceCard key={place.city} place={place} onSelect={handleSelectPlace} isEntryPoint={index === 0} />
 				))}
 			</CollectionGrid>
 		</QueryStateView>
 	);
 };
 
-export default PlacesPanel;
+export default PlacesPage;

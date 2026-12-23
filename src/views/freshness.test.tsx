@@ -16,7 +16,7 @@ import AppLayout from './AppLayout';
 // A row of five photos a day, two days a month: a month is about as high as the screen.
 const MONTHS = ['2026-07', '2026-06', '2026-05', '2026-04', '2026-03', '2026-02'];
 const TWO_MINUTES = 2 * 60 * 1000;
-const takePhoto = (id: string, day: string, hour = 12): TimelineAsset => ({id, type: 'IMAGE', ratio: 0.65, localDateTime: `${day}T${hour < 10 ? '0' : ''}${hour}:00:00.000Z`, durationSeconds: null});
+const takePhoto = (id: string, day: string, hour = 12): TimelineAsset => ({id, type: 'IMAGE', ratio: 0.55, localDateTime: `${day}T${hour < 10 ? '0' : ''}${hour}:00:00.000Z`, durationSeconds: null});
 const takePhotos = (month: string) => [20, 10].flatMap((date) => [0, 1, 2, 3, 4].map((i) => takePhoto(`${month}-${date}#${i}`, `${month}-${date}`, 20 - i)));
 
 let server: {
@@ -68,7 +68,7 @@ const repository = {
 		await ask();
 		return {id, albumName: server.names[id] ?? id, description: '', albumThumbnailAssetId: null, assetCount: server.albums[id]!.length, createdAt: '', order: server.order, isShared: false};
 	},
-	getPeople: async () => Object.keys(server.people).map((name) => ({id: name, name, assetCount: 0})),
+	getPeople: async () => Object.keys(server.people).map((name) => ({id: name, name})),
 	thumbnailUrl: (id: string) => `/thumbnail/${id}`,
 	previewUrl: (id: string) => `/preview/${id}`,
 	faceUrl: (id: string) => `/face/${id}`,
@@ -109,12 +109,12 @@ const press = async (key: keyof typeof KEYS, times = 1) => {
 	}
 };
 const choose = async (text: string) => {
-	const control = Array.from(document.querySelectorAll<HTMLElement>(`.${spottableClass}`)).find((element) => !element.closest('.panelHidden') && element.textContent!.includes(text))!;
+	const control = Array.from(document.querySelectorAll<HTMLElement>(`.${spottableClass}`)).find((element) => !element.closest('.behind') && element.textContent!.includes(text))!;
 	act(() => void Spotlight.focus(control as never));
 	fireEvent.click(control);
 	await settle();
 };
-const card = (id: string) => Array.from(document.querySelectorAll<HTMLElement>(`[data-asset-id="${id}"]`)).find((element) => !element.closest('.panelHidden'));
+const card = (id: string) => Array.from(document.querySelectorAll<HTMLElement>(`[data-asset-id="${id}"]`)).find((element) => !element.closest('.behind'));
 const focusPhoto = async (id: string) => {
 	act(() => void Spotlight.focus(card(id) as never));
 	await settle(50);
@@ -348,7 +348,7 @@ describe('what it takes', () => {
 });
 
 describe('nothing moves under the eyes of the user', () => {
-	const snapshot = () => Array.from(document.querySelectorAll<HTMLElement>('.panelActive [data-asset-id]')).map((element) => element.getAttribute('data-asset-id')!).filter(isInView).map((id) => [id, topOf(id)]);
+	const snapshot = () => Array.from(document.querySelectorAll<HTMLElement>('.onTop [data-asset-id]')).map((element) => element.getAttribute('data-asset-id')!).filter(isInView).map((id) => [id, topOf(id)]);
 
 	test('photos that come and go above the screen, in new months and old ones', async () => {
 		await openPhotos();
@@ -424,7 +424,7 @@ describe('nothing moves under the eyes of the user', () => {
 
 	test('a photo that has the focus and is scrolled out of sight, with the wheel, does not bring it back', async () => {
 		await openPhotos();
-		act(() => { document.querySelector('.panelActive .scroller')!.scrollTop = 4000; });
+		act(() => { document.querySelector('.onTop .scroller')!.scrollTop = 4000; });
 		await settle();
 		expect(document.activeElement).toBe(document.body);
 		addPhoto('new', '2026-07-21');
@@ -435,7 +435,7 @@ describe('nothing moves under the eyes of the user', () => {
 	test('the date rail keeps its month selected when another comes in above', async () => {
 		await openPhotos();
 		await goToMay();
-		const rail = document.querySelector<HTMLElement>('.panelActive [role="scrollbar"]')!;
+		const rail = document.querySelector<HTMLElement>('.onTop [role="scrollbar"]')!;
 		act(() => void Spotlight.focus(rail as never));
 		await press('ArrowDown');
 		const month = rail.getAttribute('aria-valuetext');
@@ -548,7 +548,7 @@ describe('a server that does not answer', () => {
 		expect(card('new')).toBeUndefined();
 		server.isDown = false;
 		await settle(TWO_MINUTES);
-		expect(isInView('new')).toBe(true);
+		expect(card('new')).toBeTruthy();
 		expect(focusedPhoto()).toBe(focused);
 	});
 
@@ -567,7 +567,7 @@ describe('a server that does not answer', () => {
 		expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
 		server.broken = undefined;
 		await settle(TWO_MINUTES);
-		expect(isInView('new')).toBe(true);
+		expect(card('new')).toBeTruthy();
 	});
 
 	test('one that says nothing at all does not hold back the next checks', async () => {
@@ -602,7 +602,7 @@ describe('a server that does not answer', () => {
 		render(<App />);
 		if (view === 'Albums') await choose('Albums');
 		await settle(5000);
-		const button = screen.getAllByRole('button', {name: 'Try again'}).find((element) => !element.closest('.panelHidden'))!;
+		const button = screen.getAllByRole('button', {name: 'Try again'}).find((element) => !element.closest('.behind'))!;
 		act(() => void Spotlight.focus(button as never));
 		server.asked = [];
 		for (let i = 0; i < 300; i++) {

@@ -25,6 +25,10 @@
 	overflow: hidden;
 	background: @surface;
 
+	.wide & {
+		padding-top: 72%;
+	}
+
 	.marked & {
 		box-shadow: 0 0 0 @focus-ring-width @accent;
 	}
@@ -68,6 +72,10 @@
 	margin-top: 4px;
 	font-size: var(--font-caption);
 	color: @text-subtle;
+
+	.wide & {
+		margin-top: -2px;
+	}
 }
 
 .secondary {

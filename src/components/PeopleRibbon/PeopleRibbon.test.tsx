@@ -9,7 +9,7 @@ const repository = {faceUrl: (id: string) => `http://immich.test/${id}`} as unkn
 test('a face blocked by the server policy is retried with CORS, then left as a plain disc', () => {
 	const {container} = render(
 		<RepositoryProvider repository={repository}>
-			<PeopleRibbon people={[{id: 'p1', name: 'Alice'}]} selectedPersonId={null} onSelectPerson={() => {}} isLoading={false} />
+			<PeopleRibbon people={[{id: 'p1', name: 'Alice'}]} onSelectPerson={() => {}} isLoading={false} />
 		</RepositoryProvider>,
 	);
 	const face = () => document.querySelector('img');

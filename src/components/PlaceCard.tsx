@@ -7,6 +7,9 @@ import {ThumbnailCard} from './ThumbnailCard';
 interface PlaceCardProps {
 	place: Place;
 	onSelect?: (city: string) => void;
+	spotlightId?: string;
+	isEntryPoint?: boolean;
+	isWide?: boolean;
 }
 
 // Spotlight only resolves string ids made of [A-Za-z0-9_-], and city names are free text: every
@@ -14,7 +17,7 @@ interface PlaceCardProps {
 export const placeCardSpotlightId = (city: string): string =>
 	`place-card-${city.replace(/[^A-Za-z0-9-]/gu, (char) => '_' + char.codePointAt(0)!.toString(16).padStart(6, '0'))}`;
 
-export const PlaceCard: React.FC<PlaceCardProps> = React.memo(({place, onSelect}) => {
+export const PlaceCard: React.FC<PlaceCardProps> = React.memo(({place, onSelect, spotlightId = placeCardSpotlightId(place.city), isEntryPoint, isWide}) => {
 	useLanguage();
 	const repository = useRepository();
 	const thumbnailUrl = useMemo(
@@ -30,7 +33,9 @@ export const PlaceCard: React.FC<PlaceCardProps> = React.memo(({place, onSelect}
 			title={place.city}
 			secondaryLine={place.country && countryName(place.country)}
 			onClick={handleClick}
-			spotlightId={placeCardSpotlightId(place.city)}
+			spotlightId={spotlightId}
+			isEntryPoint={isEntryPoint}
+			isWide={isWide}
 		/>
 	);
 });

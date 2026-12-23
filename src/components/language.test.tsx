@@ -41,7 +41,7 @@ test.each([
 		'Dec 2026Couldn’t load',
 		'déc. 2026Échec du chargement',
 	],
-	['NavigationRail', <NavigationRail key="0" activeView="photos" onNavigate={noop} onOpenAccount={noop} accountLetter="L" accountGradient="#000" />, 'Places', 'Lieux'],
+	['NavigationRail', <NavigationRail key="0" activeView="photos" onNavigate={noop} onOpenAccount={noop} accountLetter="L" accountGradient="#000" />, 'Favorites', 'Favoris'],
 ])('%s follows the language on screen', (_name, element, english, french) => {
 	const {container} = render(<RepositoryProvider repository={repository}>{element}</RepositoryProvider>);
 	expect(textOf(container)).toContain(english);

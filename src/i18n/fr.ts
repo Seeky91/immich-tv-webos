@@ -15,8 +15,9 @@ const messages: Messages = {
 
 	// Menu
 	menuPhotos: 'Photos',
+	menuExplore: 'Explorer',
 	menuAlbums: 'Albums',
-	menuPlaces: 'Lieux',
+	menuFavorites: 'Favoris',
 	menuSearch: 'Recherche',
 	menuAccount: 'Compte',
 
@@ -44,10 +45,36 @@ const messages: Messages = {
 	albumJumpToLetter: 'Aller à une lettre',
 	albumJumpToYear: 'Aller à une année',
 
+	// Explore
+	seeAll: 'Tout voir',
+	library: 'Bibliothèque',
+	videos: 'Vidéos',
+	recentlyAdded: 'Récemment ajoutés',
+	archive: 'Archive',
+	videosEmpty: 'Aucune vidéo pour l’instant.',
+	videosLatest: 'Les {count} plus récentes',
+	archiveEmpty: 'L’archive est vide.',
+
+	// Favorites
+	favoritesEmpty: 'Aucun favori pour l’instant',
+	favoritesEmptyHint: 'Touchez le cœur d’une photo dans Immich, sur téléphone ou ordinateur\u00A0: elle s’affichera ici.',
+
+	// People
+	people: 'Personnes',
+	peopleLoading: 'Chargement des personnes…',
+	peopleNone: 'Aucune personne. Immich les trouve dans vos photos.',
+	personUnnamed: 'Sans nom',
+	personUnnamedHint: 'Donnez-leur un nom dans Immich, sur ordinateur ou téléphone, pour les voir en haut de cette page.',
+	photoCount: {one: '{count} photo', other: '{count} photos'},
+	photoCountIn: {one: '{count} photo, {year}', other: '{count} photos, {year}'},
+	photoCountBetween: {one: '{count} photo, de {from} à {to}', other: '{count} photos, de {from} à {to}'},
+
 	// Places
+	places: 'Lieux',
 	placesLoading: 'Chargement des lieux…',
 	placesNone: 'Aucun lieu. Seules les photos géolocalisées apparaissent ici.',
 	placeCount: {one: '{count} lieu', other: '{count} lieux'},
+	placeCountries: {one: 'dans {count} pays', other: 'dans {count} pays'},
 	placeEmpty: 'Aucune photo pour ce lieu.',
 
 	// Search
@@ -56,7 +83,6 @@ const messages: Messages = {
 	searchStart: 'Choisissez une personne ou lancez une recherche',
 	searchLoading: 'Recherche en cours…',
 	searchNoResults: 'Aucun résultat.',
-	personUnnamed: 'Sans nom',
 
 	// Viewer
 	viewerRotate: 'Pivoter',

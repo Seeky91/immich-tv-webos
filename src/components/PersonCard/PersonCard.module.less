@@ -1,0 +1,43 @@
+@import '../../styles/_mixins.less';
+
+@face-size: 296px;
+
+// Grows around the middle of the face.
+.card {
+	flex-shrink: 0;
+	width: @face-size;
+	transform-origin: 50% (@face-size / 2);
+	cursor: pointer;
+	.card-focus-transition();
+
+	&:focus {
+		outline: none;
+		transform: scale(1.06);
+	}
+}
+
+.face {
+	width: @face-size;
+	height: @face-size;
+	border-radius: 50%;
+
+	.card:focus & {
+		.focus-ring();
+	}
+}
+
+// A little wider than the face: names are cut later.
+.name {
+	margin: 24px -24px 0;
+	font-size: var(--font-body);
+	line-height: 60px;
+	color: @text-menu;
+	text-align: center;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+
+	.card:focus & {
+		color: @text;
+	}
+}

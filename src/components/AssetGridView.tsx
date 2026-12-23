@@ -1,14 +1,13 @@
 import React, {useCallback, useEffect, useRef} from 'react';
 import Spotlight from '@enact/spotlight';
-import Button from '@enact/sandstone/Button';
-import ri from '@enact/ui/resolution';
-import type {Timeline} from '../hooks/useTimeline';
+import {hasStart, type Timeline} from '../hooks/useTimeline';
+import {useFocusOnVisit} from '../hooks/useFocusOnVisit';
 import {useIsOnScreen} from '../hooks/useIsOnScreen';
 import {useSpotlightId} from '../hooks/useSpotlightId';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
-import {useT} from '../i18n';
-import {createSpotlightContainer} from '../utils/spotlight';
-import {GRID_INSET_LEFT_PX, NAVIGATION_RAIL_ID} from '../utils/constants';
+import {createSpotlightContainer, focusIfLost} from '../utils/spotlight';
+import {NAVIGATION_RAIL_ID, PAGE_HEADER_HEIGHT_PX, PORTRAIT_HEADER_HEIGHT_PX} from '../utils/constants';
+import {BackButton, SlideshowButton} from './HeaderButton/HeaderButton';
 import {PhotoGrid, type PhotoGridHandle} from './PhotoGrid';
 import {QueryStateView} from './QueryStateView';
 import type {DayGroup} from '../domain/types';
@@ -22,23 +21,29 @@ const spotlightSelector = (spotlightId: string): string => `[data-spotlight-id="
 interface AssetGridViewProps {
 	title: string;
 	subtitle: string;
+	/** A round picture before the title. */
+	portrait?: React.ReactNode;
 	groups?: DayGroup[];
 	timeline?: Timeline;
+	hasSlideshow?: boolean;
 	isLoading: boolean;
 	error: unknown;
 	onRetry: () => void;
 	isEmpty: boolean;
-	emptyText?: string;
-	onBack: () => void;
+	emptyText?: React.ReactNode;
+	/** None for a view of the menu: it has no arrow, and Back leaves the app. */
+	onBack?: () => void;
 	contentWidth: number;
 }
 
-/** Shared detail layout for asset collections (album, place): back header + day-grouped grid. */
+/** Shared layout for a collection of photos (album, place, person, favorites): header + day-grouped grid. */
 export const AssetGridView: React.FC<AssetGridViewProps> = ({
 	title,
 	subtitle,
+	portrait,
 	groups,
 	timeline,
+	hasSlideshow = true,
 	isLoading,
 	error,
 	onRetry,
@@ -47,7 +52,6 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 	onBack,
 	contentWidth,
 }) => {
-	const t = useT();
 	useWebOSKeys({onBack});
 	const gridSpotlightId = useSpotlightId('grid');
 	const backSpotlightId = useSpotlightId('grid-back');
@@ -57,77 +61,63 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 	const startSlideshow = useCallback(() => gridRef.current?.startSlideshow(), []);
 
 	const hasContent = timeline ? timeline.loadedMonths.size > 0 : !!groups?.length;
-	// Months load in any order: until the first one has answered, with photos or with its Try again
-	// button, the grid may hold no card yet and focus would land on the date scrubber instead.
-	const firstMonth = timeline?.allBuckets[0]?.timeBucket ?? '';
-	const isGridReady = timeline ? timeline.loadedMonths.has(firstMonth) || timeline.failedMonths.has(firstMonth) : hasContent;
-	const hasFailed = !isLoading && isEmpty && !!error;
+	const canStartSlideshow = hasSlideshow && hasContent;
+	const isGridReady = timeline ? hasStart(timeline) : hasContent;
 	const hasNothingToShow = !isLoading && isEmpty && !error;
 
-	// Nothing has focus while the view loads, and Spotlight then sends the first key to the
-	// navigation rail: until focus has been in the view, finding it there is not the user's choice.
-	const hasHeldFocusRef = useRef(false);
-	const handleFocus = useCallback(() => {
-		hasHeldFocusRef.current = true;
-	}, []);
-
-	// When assets finish loading, move focus into the photo grid so the user can start
-	// navigating photos right away (its cards mount in the same commit as the data), or to the Try
-	// again button that stands in for it. The back button remains reachable via remote Back (above)
-	// and via D-pad up from the top row. Only once, since retrying a failed first month makes it
-	// pending again, and never from where the user has moved in the meantime, be it another page over
-	// this one.
-	const hasEnteredGridRef = useRef(false);
+	// The photos first, although the header comes before them.
+	useFocusOnVisit(isGridReady, gridSpotlightId);
+	// No photo, or no more: the arrow, or the menu for want of an arrow. Not from behind another page.
 	useEffect(() => {
-		if (!isOnScreen || hasEnteredGridRef.current || !(isGridReady || hasFailed)) return;
-		hasEnteredGridRef.current = isGridReady;
-		const isInRail = !!document.activeElement?.closest(`#${NAVIGATION_RAIL_ID}`);
-		if (!Spotlight.getCurrent() || (isInRail && !hasHeldFocusRef.current)) Spotlight.focus(gridSpotlightId);
-	}, [isOnScreen, isGridReady, hasFailed, gridSpotlightId]);
+		if (isOnScreen && hasNothingToShow) focusIfLost(onBack ? backSpotlightId : `#${NAVIGATION_RAIL_ID} [aria-current="page"]`);
+	}, [isOnScreen, hasNothingToShow, onBack, backSpotlightId]);
 
-	// Empty collections have no grid to land on: rest focus on the back button.
+	// Left to its geometry, Spotlight goes from the first photo up to the arrow.
 	useEffect(() => {
-		if (!isOnScreen || !hasNothingToShow) return;
-		const raf = requestAnimationFrame(() => Spotlight.focus(backSpotlightId));
-		return () => cancelAnimationFrame(raf);
-	}, [isOnScreen, hasNothingToShow, backSpotlightId]);
+		Spotlight.set(gridSpotlightId, {leaveFor: canStartSlideshow ? {up: spotlightSelector(slideshowSpotlightId)} : null});
+	}, [gridSpotlightId, slideshowSpotlightId, canStartSlideshow]);
 
 	return (
-		<Container className={css.view} onFocus={handleFocus}>
+		<Container className={css.view}>
 			{/* The two buttons name each other as neighbours: left to its geometry, Spotlight goes from the
 			    arrow down to the photos when the first row does not reach across the page. */}
-			<div className={css.header} style={{paddingLeft: ri.scale(GRID_INSET_LEFT_PX)}}>
-				<div className={css.back}>
-					<Button
-						icon="arrowlargeleft"
-						aria-label={t('back')}
-						size="small"
-						backgroundOpacity="transparent"
+			<div className={[css.header, portrait && css.headerWithPortrait, timeline && css.headerBesideRail].filter(Boolean).join(' ')}>
+				{onBack && (
+					<BackButton
 						spotlightId={backSpotlightId}
-						data-spot-right={hasContent ? spotlightSelector(slideshowSpotlightId) : undefined}
+						data-spot-right={canStartSlideshow ? spotlightSelector(slideshowSpotlightId) : undefined}
 						onClick={onBack}
 					/>
-				</div>
+				)}
+				{portrait && <div className={css.portrait}>{portrait}</div>}
 				<div className={css.heading}>
-					<span className={css.title}>{title}</span>
-					{subtitle && !isLoading && <span className={css.count}>{subtitle}</span>}
+					<h1 className={css.title}>{title}</h1>
+					{subtitle && !isLoading && <div className={css.count}>{subtitle}</div>}
 				</div>
-				{hasContent && (
-					<Button
-						icon="play"
-						size="small"
-						backgroundOpacity="transparent"
+				{canStartSlideshow && (
+					<SlideshowButton
 						spotlightId={slideshowSpotlightId}
-						data-spot-left={spotlightSelector(backSpotlightId)}
+						data-spot-left={onBack ? spotlightSelector(backSpotlightId) : `#${NAVIGATION_RAIL_ID}`}
 						onClick={startSlideshow}
-					>
-						{t('slideshow')}
-					</Button>
+					/>
 				)}
 			</div>
 			<GridContainer spotlightId={gridSpotlightId} className={css.listContainer}>
-				<QueryStateView isLoading={isLoading} error={error} isEmpty={isEmpty} onRetry={onRetry} emptyText={emptyText}>
-					<PhotoGrid ref={gridRef} groups={groups} timeline={timeline} contentWidth={contentWidth} />
+				<QueryStateView
+					isLoading={isLoading}
+					error={error}
+					isEmpty={isEmpty}
+					onRetry={onRetry}
+					contentSpotlightId={isGridReady ? gridSpotlightId : undefined}
+					emptyText={emptyText}
+				>
+					<PhotoGrid
+						ref={gridRef}
+						groups={groups}
+						timeline={timeline}
+						contentWidth={contentWidth}
+						headerHeight={portrait ? PORTRAIT_HEADER_HEIGHT_PX : PAGE_HEADER_HEIGHT_PX}
+					/>
 				</QueryStateView>
 			</GridContainer>
 		</Container>

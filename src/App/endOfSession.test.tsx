@@ -109,8 +109,8 @@ const LOADING: [string, string, string[]][] = [
 	['the photos of a slideshow', '/search/random', ['Albums', 'Italy', 'Slideshow']],
 	['the people', '/people', ['Search']],
 	['the photos of someone', '/timeline/bucket', ['Search', 'Zoe']],
-	['the places', '/search/cities', ['Places']],
-	['the photos of a place, page after page', '/search/metadata', ['Places', 'Lisbon']],
+	['the places', '/search/cities', ['Explore']],
+	['the photos of a place, page after page', '/search/metadata', ['Explore', 'Lisbon']],
 ];
 const LEAVING: [string, () => Promise<void>][] = [
 	['signed out', async () => act(() => mockPanel.props.onRemove!('mum'))],

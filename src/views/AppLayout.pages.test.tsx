@@ -12,17 +12,17 @@ import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import type {DetailView, RoutePanelProps} from '../types/navigation';
 import AppLayout from './AppLayout';
 
-// Pages over pages. No view opens a page from a page yet, so the test does it, through the function the views have
-// for that. Everything else is real: panels, grids, viewer, Spotlight.
-const mockPlacesRender = jest.fn<void, [RoutePanelProps]>();
+// Pages over pages, whichever they are: the test opens them itself, through the function the views have for that.
+// Everything else is real: panels, grids, viewer, Spotlight.
+const mockExploreRender = jest.fn<void, [RoutePanelProps]>();
 jest.mock('@enact/webos/application', () => ({platformBack: jest.fn()}));
-jest.mock('./PlacesPanel', () => {
+jest.mock('./ExplorePanel/ExplorePanel', () => {
 	const {SpottableButton} = jest.requireActual('../utils/spotlight');
-	const PlacesPanel = (props: RoutePanelProps) => {
-		mockPlacesRender(props);
-		return <SpottableButton>places</SpottableButton>;
+	const ExplorePanel = (props: RoutePanelProps) => {
+		mockExploreRender(props);
+		return <SpottableButton>sections</SpottableButton>;
 	};
-	return {__esModule: true, default: PlacesPanel};
+	return {__esModule: true, default: ExplorePanel};
 });
 
 const BACK = {key: 'GoBack', keyCode: 461};
@@ -62,7 +62,7 @@ const settle = async () => {
 	for (let i = 0; i < 5; i++) await act(() => jest.advanceTimersByTimeAsync(20));
 };
 const openPage = async (detail: DetailView) => {
-	act(() => mockPlacesRender.mock.lastCall![0].onOpenDetail(detail));
+	act(() => mockExploreRender.mock.lastCall![0].onOpenDetail(detail));
 	await settle();
 };
 const focusCard = (id: string) => act(() => void Spotlight.focus(card(id) as never));
@@ -73,13 +73,13 @@ const pressBack = async () => {
 };
 const card = (id: string) => document.querySelector<HTMLElement>(`[data-asset-id="${id}"]`);
 const focusedPhoto = () => document.activeElement!.getAttribute('data-asset-id');
-const isOnScreen = (element: HTMLElement) => !element.closest('.panelHidden');
-const pagesOnScreen = () => Array.from(document.querySelectorAll('.panelActive')).length;
+const isOnScreen = (element: HTMLElement) => !element.closest('.behind');
+const pagesOnScreen = () => Array.from(document.querySelectorAll('.onTop')).length;
 
-const openPlaces = async () => {
+const openExplore = async () => {
 	render(<App />);
 	await settle();
-	fireEvent.click(screen.getByText('Places').closest(`.${spottableClass}`)!);
+	fireEvent.click(screen.getByText('Explore').closest(`.${spottableClass}`)!);
 	await settle();
 };
 
@@ -102,7 +102,7 @@ const PAGES: [string, DetailView, DetailView][] = [
 ];
 
 test.each(PAGES)('%s: each takes the focus as it opens, and gives it back where it was', async (_, under, over) => {
-	await openPlaces();
+	await openExplore();
 	await openPage(under);
 	expect(focusedPhoto()).toBe('under#1');
 	focusCard('under#2');
@@ -121,7 +121,7 @@ test.each(PAGES)('%s: each takes the focus as it opens, and gives it back where 
 
 	await pressBack();
 	expect(card('under#2')).toBeNull();
-	expect(isOnScreen(screen.getByText('places'))).toBe(true);
+	expect(isOnScreen(screen.getByText('sections'))).toBe(true);
 	expect(platformBack).not.toHaveBeenCalled();
 	await pressBack();
 	expect(platformBack).toHaveBeenCalledTimes(1);
@@ -130,7 +130,7 @@ test.each(PAGES)('%s: each takes the focus as it opens, and gives it back where 
 describe.each(PAGES)('%s that is still loading', (_, under, over) => {
 	const openBoth = async () => {
 		isLate = true;
-		await openPlaces();
+		await openExplore();
 		await openPage(under);
 		await openPage(over);
 		expect(focusedPhoto()).toBe('over#1');
@@ -156,7 +156,7 @@ describe.each(PAGES)('%s that is still loading', (_, under, over) => {
 });
 
 test('a photo opened from the page on top: Back closes the photo, the page, then the one beneath', async () => {
-	await openPlaces();
+	await openExplore();
 	await openPage({kind: 'album', albumId: 'under'});
 	focusCard('under#3');
 	await openPage({kind: 'album', albumId: 'over'});
@@ -173,8 +173,8 @@ test('a photo opened from the page on top: Back closes the photo, the page, then
 	expect(card('under#3')).toBeNull();
 });
 
-test('leaves the focus in the menu when another view closes all the pages', async () => {
-	await openPlaces();
+test('another view closes all the pages, and has the focus', async () => {
+	await openExplore();
 	await openPage({kind: 'album', albumId: 'under'});
 	await openPage({kind: 'album', albumId: 'over'});
 	const photos = screen.getByText('Photos').closest<HTMLElement>(`.${spottableClass}`)!;
@@ -182,12 +182,12 @@ test('leaves the focus in the menu when another view closes all the pages', asyn
 	fireEvent.click(photos);
 	await settle();
 	expect(card('under#1')).toBeNull();
-	expect(document.activeElement).toBe(photos);
+	expect(focusedPhoto()).toBe('library#1');
 });
 
 // Spotlight goes to the first element that has the id it is given, on screen or not.
 test('nothing on the pages, nor in the photos kept behind them, has the same Spotlight id', async () => {
-	await openPlaces();
+	await openExplore();
 	await openPage({kind: 'album', albumId: 'under'});
 	await openPage({kind: 'album', albumId: 'over'});
 	const ids = Array.from(document.querySelectorAll('[data-spotlight-id]')).map((element) => element.getAttribute('data-spotlight-id'));

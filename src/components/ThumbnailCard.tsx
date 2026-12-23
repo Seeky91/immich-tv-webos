@@ -6,6 +6,10 @@ import css from './ThumbnailCard.module.less';
 
 interface ThumbnailCardProps {
 	thumbnailUrl: string | null;
+	/** In the place of the picture. */
+	cover?: React.ReactNode;
+	/** Landscape instead of square. */
+	isWide?: boolean;
 	title: string;
 	secondaryLine?: React.ReactNode;
 	/** Right-aligned on the secondary line. */
@@ -20,15 +24,17 @@ interface ThumbnailCardProps {
 	isHidden?: boolean;
 }
 
-/** Square poster card with its caption below, focusable via D-pad. */
-export const ThumbnailCard: React.FC<ThumbnailCardProps> = React.memo(({thumbnailUrl, title, secondaryLine, secondaryTrailing, onClick, spotlightId, isEntryPoint, isMarked, isHidden}) => (
+/** Poster card with its caption below, focusable via D-pad. */
+export const ThumbnailCard: React.FC<ThumbnailCardProps> = React.memo(({thumbnailUrl, cover, isWide, title, secondaryLine, secondaryTrailing, onClick, spotlightId, isEntryPoint, isMarked, isHidden}) => (
 	<SpottableDiv
-		className={[css.card, isEntryPoint && spotlightDefaultClass, isMarked && css.marked, isHidden && css.hidden].filter(Boolean).join(' ')}
+		className={[css.card, isWide && css.wide, isEntryPoint && spotlightDefaultClass, isMarked && css.marked, isHidden && css.hidden].filter(Boolean).join(' ')}
 		onClick={onClick}
 		spotlightId={spotlightId}
 	>
 		<div className={css.cover}>
-			{thumbnailUrl ? (
+			{cover ? (
+				<div className={css.thumbnail}>{cover}</div>
+			) : thumbnailUrl ? (
 				<img src={thumbnailUrl} alt="" className={css.thumbnail} loading="lazy" />
 			) : (
 				<Icon size="large" className={css.placeholderIcon}>

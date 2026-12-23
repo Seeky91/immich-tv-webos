@@ -1,5 +1,6 @@
 import React from 'react';
 import Scroller from '@enact/sandstone/Scroller';
+import {BackButton} from '../HeaderButton/HeaderButton';
 import css from './CollectionGrid.module.less';
 
 export type CollectionScrollTo = (options: {position: {y: number}; animate: boolean}) => void;
@@ -7,6 +8,8 @@ export type CollectionScrollTo = (options: {position: {y: number}; animate: bool
 interface CollectionGridProps {
 	title: string;
 	subtitle?: string;
+	/** For a page opened over another: an arrow before the title. */
+	onBack?: () => void;
 	/** Controls on the title row; the subtitle then moves to the far end of the row. */
 	toolbar?: React.ReactNode;
 	/** Fixed column on the right edge of the cards. */
@@ -26,7 +29,7 @@ export function offsetInCollection(element: Element): number | null {
 }
 
 /** Scrollable page of poster cards (albums, places) under a page title. */
-export const CollectionGrid: React.FC<CollectionGridProps> = ({title, subtitle, toolbar, rail, emptyMessage, cbScrollTo, onScrollStop, onFocus, children}) => (
+export const CollectionGrid: React.FC<CollectionGridProps> = ({title, subtitle, onBack, toolbar, rail, emptyMessage, cbScrollTo, onScrollStop, onFocus, children}) => (
 	<div className={css.layout} onFocus={onFocus}>
 		<Scroller
 			direction="vertical"
@@ -37,7 +40,8 @@ export const CollectionGrid: React.FC<CollectionGridProps> = ({title, subtitle, 
 			onScrollStop={onScrollStop}
 		>
 			<div className={rail ? `${css.page} ${css.pageBesideRail}` : css.page}>
-				<div className={toolbar ? `${css.header} ${css.headerWithTools}` : css.header}>
+				<div className={toolbar || onBack ? `${css.header} ${css.headerWithTools}` : css.header}>
+					{onBack && <div className={css.back}><BackButton onClick={onBack} /></div>}
 					<span className={css.title}>{title}</span>
 					{toolbar && <div className={css.tools}>{toolbar}</div>}
 					{subtitle && <span className={toolbar ? css.count : css.subtitle}>{subtitle}</span>}

@@ -74,7 +74,7 @@ const exits = () => (platformBack as jest.Mock).mock.calls.length;
 const focused = () => (document.activeElement === document.body ? 'nothing' : document.activeElement?.textContent);
 const rail = () => within(document.getElementById(NAVIGATION_RAIL_ID)!);
 // Out of sight rather than unmounted: only a class says so here, without a style sheet.
-const isOnScreen = (element: HTMLElement) => !element.closest('.panelHidden');
+const isOnScreen = (element: HTMLElement) => !element.closest('.behind');
 const layoutText = () => document.body.textContent;
 
 async function pressBack() {
@@ -85,7 +85,7 @@ async function pressBack() {
 // OK on what has focus.
 async function choose(element: HTMLElement) {
 	const target = element.closest<HTMLElement>(`.${spottableClass}`)!;
-	target.focus();
+	act(() => void Spotlight.focus(target as never));
 	fireEvent.click(target);
 	await settle();
 }
@@ -104,8 +104,9 @@ async function openApp() {
 		getBucketAssets: jest.fn(async () => [photo]),
 		getAlbums: jest.fn(async () => server.albums),
 		getAlbum: jest.fn(async (id: string) => ({...server.albums.find((a) => a.id === id)!, order: 'desc', isShared: false})),
-		getPeople: jest.fn(async () => [{id: 'p1', name: 'Alice', assetCount: 0}]),
-		getPlaces: jest.fn(async () => ['Lyon', 'Oslo'].map((city) => ({city, country: null, thumbnailAssetId: 'x'}))),
+		getPeople: jest.fn(async () => [{id: 'p1', name: 'Alice'}]),
+		getPlaces: jest.fn(async () => ['Lyon', 'Oslo'].map((city) => ({city, country: null, thumbnailAssetId: 'x', photoDate: '2026-03-01'}))),
+		canOrderByDateAdded: async () => true,
 		searchByCity: jest.fn(async () => [photo]),
 		searchSmart: jest.fn(async () => [photo]),
 		thumbnailUrl: () => '',
@@ -142,12 +143,11 @@ afterEach(() => {
 test('the menu lists the views in order, then the account', async () => {
 	await openApp();
 	const labels = rail().getAllByRole('button').map((button) => button.querySelector('span')!.textContent);
-	expect(labels.slice(0, 4)).toEqual(['Photos', 'Albums', 'Places', 'Search']);
-	expect(labels).toHaveLength(5);
-	expect(rail().getByText('Account')).toBeTruthy();
+	expect(labels.slice(0, 5)).toEqual(['Photos', 'Explore', 'Albums', 'Favorites', 'Search']);
+	expect(rail().getAllByRole('button').pop()!.textContent).toContain('Account');
 });
 
-test.each(['Photos', 'Albums', 'Places', 'Search'])('Back on %s asks once to leave the app, and leaves it on screen', async (label) => {
+test.each(['Photos', 'Explore', 'Albums', 'Favorites', 'Search'])('Back on %s asks once to leave the app, and leaves it on screen', async (label) => {
 	await openApp();
 	await openTab(label);
 	const shown = layoutText();
@@ -158,7 +158,9 @@ test.each(['Photos', 'Albums', 'Places', 'Search'])('Back on %s asks once to lea
 
 const DETAILS: [string, string, string, string][] = [
 	['an album', 'Albums', 'Norway', 'photo of album'],
-	['a place', 'Places', 'Oslo', 'photo of list'],
+	['a place', 'Explore', 'Oslo', 'photo of list'],
+	['a person', 'Explore', 'Alice', 'photo of person'],
+	['a person found from Search', 'Search', 'Alice', 'photo of person'],
 ];
 
 describe.each(DETAILS)('%s', (_, tab, card, content) => {
@@ -169,9 +171,9 @@ describe.each(DETAILS)('%s', (_, tab, card, content) => {
 		expect(focused()).toBe(content);
 		expect(isOnScreen(screen.getByText(content))).toBe(true);
 		// One panel at a time: an empty one would still push the page out of the screen.
-		expect(document.querySelectorAll('.panelActive')).toHaveLength(1);
-		expect(screen.queryByText(tab === 'Albums' ? 'Italy' : 'Lyon')).toBeNull();
-		expect(screen.queryByText(/^2 /)).toBeNull();
+		expect(document.querySelectorAll('.onTop')).toHaveLength(1);
+		// The page may carry the name of what it was opened from: only the list has it on something to choose.
+		expect(screen.queryAllByText(card).filter((element) => element.closest(`.${spottableClass}`) && isOnScreen(element))).toEqual([]);
 	});
 
 	test('Back returns to the list, on the card it was opened from, and only then leaves the app', async () => {
@@ -223,13 +225,15 @@ describe.each(DETAILS)('%s', (_, tab, card, content) => {
 		expect(exits()).toBe(0);
 	});
 
-	test('its own menu entry leaves it open, another one closes it for good', async () => {
+	test('its own menu entry closes it as Back does, another one for good', async () => {
 		await openApp();
 		await openTab(tab);
 		await choose(screen.getByText(card));
 		await openTab(tab);
-		expect(screen.getByText(content)).toBeTruthy();
+		expect(screen.queryByText(content)).toBeNull();
+		expect(focused()).toContain(card);
 
+		await choose(screen.getByText(card));
 		await openTab('Photos');
 		expect(screen.queryByText(content)).toBeNull();
 		await pressBack();
@@ -238,8 +242,6 @@ describe.each(DETAILS)('%s', (_, tab, card, content) => {
 		await openTab(tab);
 		expect(screen.getByText(card)).toBeTruthy();
 		expect(screen.queryByText(content)).toBeNull();
-		// Not on the card: the user is in the menu.
-		expect(focused()).toContain(tab);
 		await pressBack();
 		expect(exits()).toBe(2);
 	});
@@ -271,7 +273,7 @@ describe('what a tab keeps', () => {
 		expect(isOnScreen(photos)).toBe(false);
 		await choose(screen.getByText('Norway'));
 		await pressBack();
-		await openTab('Places');
+		await openTab('Explore');
 		await openTab('Photos');
 		expect(screen.getByText('main scrolled')).toBe(photos);
 		expect(isOnScreen(photos)).toBe(true);
@@ -314,22 +316,89 @@ describe('what a tab keeps', () => {
 		expect(screen.getByText('2 albums')).toBeTruthy();
 	});
 
-	test('Search starts afresh from the menu, and its results are not a page of their own', async () => {
+	test('Search keeps its results behind a person, and starts afresh from the menu', async () => {
 		await openApp();
 		await openTab('Search');
+		await choose(screen.getByText('Search your photos'));
+		fireEvent.click(screen.getByText('type ita'));
+		await settle();
 		await choose(screen.getByText('Alice'));
-		expect(screen.getByText('photo of person')).toBeTruthy();
-		expect(screen.getByText('Search your photos')).toBeTruthy();
-		await openTab('Search');
-		expect(screen.getByText('photo of person')).toBeTruthy();
+		expect(isOnScreen(screen.getByText('photo of list'))).toBe(false);
+		await pressBack();
+		expect(isOnScreen(screen.getByText('photo of list'))).toBe(true);
+		expect(focused()).toBe('Alice');
+		// Back then undoes the search, and only after that leaves the app.
+		await pressBack();
+		expect(screen.queryByText('photo of list')).toBeNull();
+		expect(exits()).toBe(0);
 
+		await choose(screen.getByText('Search your photos'));
+		fireEvent.click(screen.getByText('type ita'));
 		await openTab('Photos');
 		await openTab('Search');
-		expect(screen.queryByText('photo of person')).toBeNull();
+		expect(screen.queryByText('photo of list')).toBeNull();
+	});
+});
 
-		await choose(screen.getByText('Alice'));
-		await pressBack();
+describe('the focus', () => {
+	const isInMenu = () => !!document.activeElement!.closest(`#${NAVIGATION_RAIL_ID}`);
+
+	test('goes to the first photo at launch', async () => {
+		await openApp();
+		expect(focused()).toBe('photo of main');
+	});
+
+	test.each([
+		['Photos', 'photo of main'],
+		['Explore', 'Alice'],
+		['Albums', 'Italy'],
+		['Favorites', 'photo of favorites'],
+		['Search', 'Search your photos'],
+	])('%s takes it from its entry of the menu', async (label, first) => {
+		await openApp();
+		await openTab(label);
+		expect(focused()).toContain(first);
+	});
+
+	test('comes back to the photo that had it last', async () => {
+		await openApp();
+		await choose(screen.getByText('main at the top'));
+		await openTab('Explore');
+		await openTab('Photos');
+		expect(focused()).toBe('main scrolled');
+	});
+
+	test('stays where the user takes it before the page is ready', async () => {
+		const {repository} = await openApp();
+		let answer: () => void = () => {};
+		repository.getAlbums.mockImplementationOnce(() => new Promise((resolve) => { answer = () => resolve([album('Italy')]); }));
+		await openTab('Albums');
+		expect(isInMenu()).toBe(true);
+		act(() => rail().getByText('Search').closest<HTMLElement>(`.${spottableClass}`)!.focus());
+		await act(async () => answer());
+		await settle();
+		expect(screen.getByText('Italy')).toBeTruthy();
+		expect(focused()).toContain('Search');
+	});
+
+	test('takes four Backs from a photo to Explore, through everyone and a person', async () => {
+		await openApp();
+		await openTab('Explore');
+		await choose(screen.getAllByText('See all')[0]!);
 		expect(focused()).toBe('Alice');
+		await choose(document.activeElement as HTMLElement);
+		expect(focused()).toBe('photo of person');
+		await choose(document.activeElement as HTMLElement);
+		expect(screen.getByText('viewer')).toBeTruthy();
+
+		await pressBack();
+		expect(screen.queryByText('viewer')).toBeNull();
+		await pressBack();
+		expect(screen.queryByText('photo of person')).toBeNull();
+		expect(focused()).toBe('Alice');
+		expect(document.activeElement!.getAttribute('data-spotlight-id')).toBe('people-p1');
+		await pressBack();
+		expect(focused()).toContain('See all');
 		expect(exits()).toBe(0);
 		await pressBack();
 		expect(exits()).toBe(1);

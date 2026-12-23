@@ -70,7 +70,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({onOpenAccount, accountLetter, acco
 				})}
 				{details.map((detail, level) => (
 					<Page key={level} spotlightId={`${pagesId}-${level}`} isOnTop={level === lastLevel}>
-						<DetailPage detail={detail} onBack={closeDetail} contentWidth={contentWidth} />
+						<DetailPage detail={detail} onBack={closeDetail} onOpenDetail={openDetail} contentWidth={contentWidth} />
 					</Page>
 				))}
 			</ViewContainer>

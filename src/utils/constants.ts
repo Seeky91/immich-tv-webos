@@ -12,8 +12,8 @@ export const PORTRAIT_HEADER_HEIGHT_PX = 248;
 // Message and Try again button over months that failed to load. Under the shortest month estimate.
 export const FAILED_NOTICE_HEIGHT_PX = 320;
 // Runtime CSS px at FHD. Must match .rail width in NavigationRail.module.less,
-// which is authored in 4K-space px (360px there = 180 CSS px at FHD).
-export const SIDEBAR_WIDTH = 180;
+// which is authored in 4K-space px (440px there = 220 CSS px at FHD).
+export const SIDEBAR_WIDTH = 220;
 export const NAVIGATION_RAIL_ID = 'navigation-rail';
 // Authored 4K-space px (ri.scale(336) renders a 168 CSS px rail at FHD): room for the date bubble beside the
 // photos. Must match .scrubberHost width in DateScrubber.module.less — TimelineGrid subtracts it from gridWidth.

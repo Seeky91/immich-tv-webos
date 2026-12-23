@@ -40,9 +40,11 @@ const exits = () => (platformBack as jest.Mock).mock.calls.length;
 // did not mean that one had run. On the fake one every timer due has.
 const settle = () => act(() => jest.advanceTimersByTimeAsync(100));
 
+const onOpenDetail = jest.fn();
+
 async function openSearch(overrides: Partial<PhotoRepository> = {}) {
 	const repository = {
-		getPeople: async () => [{id: 'p1', name: 'Alice', assetCount: 0}],
+		getPeople: async () => [{id: 'p1', name: 'Alice'}],
 		getBuckets: async () => [{timeBucket: '2026-03-01', count: 1}],
 		searchSmart: async () => [{id: 'a1', type: 'IMAGE', ratio: 1, localDateTime: '2026-03-01T00:00:00.000Z', durationSeconds: null}],
 		faceUrl: () => '',
@@ -51,7 +53,7 @@ async function openSearch(overrides: Partial<PhotoRepository> = {}) {
 	render(
 		<QueryClientProvider client={new QueryClient()}>
 			<RepositoryProvider repository={repository}>
-				<SearchPanel contentWidth={1600} openedDetail={null} onOpenDetail={jest.fn()} />
+				<SearchPanel contentWidth={1600} openedDetail={null} onOpenDetail={onOpenDetail} />
 			</RepositoryProvider>
 		</QueryClientProvider>
 	);
@@ -63,21 +65,6 @@ afterEach(() => jest.useRealTimers());
 
 describe('SearchPanel Back key', () => {
 	beforeEach(() => jest.clearAllMocks());
-
-	test('leaves a person for the search page, on that person, before it leaves the app', async () => {
-		await openSearch();
-		fireEvent.click(screen.getByText('Alice'));
-		await settle();
-		expect(screen.getByText('results')).toBeTruthy();
-
-		pressBack();
-		expect(screen.queryByText('results')).toBeNull();
-		expect(forceFocus).toHaveBeenLastCalledWith('person-p1');
-		expect(exits()).toBe(0);
-
-		pressBack();
-		expect(exits()).toBe(1);
-	});
 
 	test('clears a text search and goes back to the field', async () => {
 		await openSearch();
@@ -109,9 +96,10 @@ describe('SearchPanel Back key', () => {
 
 	test('leaves Back to the popup while typing a new search over results', async () => {
 		await openSearch();
-		fireEvent.click(screen.getByText('Alice'));
-		await settle();
 		fireEvent.click(screen.getByText('Search your photos'));
+		fireEvent.click(screen.getByText('type beach'));
+		await settle();
+		fireEvent.click(screen.getByText('beach'));
 		pressBack();
 		expect(screen.getByText('results')).toBeTruthy();
 	});
@@ -126,7 +114,7 @@ describe('SearchPanel people list', () => {
 		render(
 			<QueryClientProvider client={new QueryClient()}>
 				<RepositoryProvider repository={{getPeople} as unknown as PhotoRepository}>
-					<SearchPanel contentWidth={1600} openedDetail={null} onOpenDetail={jest.fn()} />
+					<SearchPanel contentWidth={1600} openedDetail={null} onOpenDetail={onOpenDetail} />
 				</RepositoryProvider>
 			</QueryClientProvider>
 		);
@@ -153,17 +141,11 @@ describe('SearchPanel people list', () => {
 		expect(document.activeElement).toBe(screen.getByText('Search your photos').closest('.spottable'));
 	});
 
-	test('a person whose photos could not load keeps the focus when the network comes back', async () => {
-		const getBuckets = jest.fn().mockRejectedValue(new APIError('Bad gateway', 502));
-		await openSearch({getBuckets});
-		fireEvent.click(screen.getByText('Alice'));
-		await untilGivenUp();
-		expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Try again'}));
-		getBuckets.mockResolvedValue([{timeBucket: '2026-03-01', count: 1}]);
-		fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
-		await untilGivenUp();
-		expect(screen.getByText('results')).toBeTruthy();
-		expect(document.activeElement).toBe(screen.getByText('Alice').closest('.spottable'));
+	test('shows the first people only, and opens the page of the one chosen', async () => {
+		await openSearch({getPeople: async () => Array.from({length: 60}, (_, i) => ({id: `p${i}`, name: `Person ${i}`}))});
+		expect(screen.getAllByText(/^Person /)).toHaveLength(50);
+		fireEvent.click(screen.getByText('Person 3'));
+		expect(onOpenDetail).toHaveBeenCalledWith({kind: 'person', person: {id: 'p3', name: 'Person 3'}});
 	});
 
 	test('a key that may not list people still gets the search prompt', async () => {

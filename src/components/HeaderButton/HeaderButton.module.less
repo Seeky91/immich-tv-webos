@@ -1,0 +1,43 @@
+@import '../../styles/_mixins.less';
+
+@height: 112px;
+
+// A <button> takes neither the font nor the color of the page by itself.
+.button() {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	height: @height;
+	border: none;
+	font-family: inherit;
+	color: @text;
+	cursor: pointer;
+	.spottable-fill-focus();
+}
+
+// The margin lines the arrow itself up with the photos below.
+.back {
+	.button();
+	justify-content: center;
+	width: @height;
+	margin: 0 16px 0 -28px;
+	padding: 0;
+	border-radius: 50%;
+	background: transparent;
+}
+
+.pill {
+	.button();
+	margin: 0 0 0 72px;
+	padding: 0 56px 0 44px;
+	border-radius: @radius-pill;
+	background: @surface;
+	font-size: var(--font-caption);
+	font-weight: 600;
+}
+
+.label {
+	margin-left: 20px;
+	white-space: nowrap;
+}

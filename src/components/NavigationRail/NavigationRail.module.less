@@ -6,19 +6,20 @@
 // (position:fixed z-index:1000 inside ViewContainer) free to overlay it.
 // Width is fixed (no focus-driven expand): animating `width` reflows the whole grid on
 // every frame, which stutters on TV hardware. Authored px are 4K-space (postcss-ri),
-// so 360px renders 180 CSS px at FHD — keep in sync with SIDEBAR_WIDTH (constants.ts).
+// so 440px renders 220 CSS px at FHD — keep in sync with SIDEBAR_WIDTH (constants.ts).
 .rail {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   flex-shrink: 0;
-  width: 360px;
-  min-width: 360px;
+  width: 440px;
+  min-width: 440px;
   height: 100%;
   // Transparent so the rail shares the layout backdrop; the hairline is the only separator.
   background: transparent;
   border-right: 1px solid @hairline;
-  padding: @page-inset-top 32px 48px;
+  // Below the last item, its own margin does the rest.
+  padding: @page-inset-top 32px 48px 48px;
   overflow: hidden;
   box-sizing: border-box;
 }
@@ -26,14 +27,19 @@
 .navItem {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   width: 100%;
+  height: 136px;
   margin: 0 0 8px;
-  padding: 14px 0;
+  padding: 0 0 0 8px;
   border-radius: @radius-card;
   cursor: pointer;
   background: transparent;
   border: none;
-  color: @text-subtle;
+  // A <button> does not take the font of the page by itself.
+  font-family: inherit;
+  font-size: var(--font-body);
+  color: @text-menu;
   box-sizing: border-box;
   transition: background-color 0.15s ease, color 0.15s ease;
 
@@ -41,7 +47,7 @@
 }
 
 .navItem.active {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.1);
   color: @text;
 
   &:focus {
@@ -52,40 +58,29 @@
 
 // Fixed icon column so glyphs stay vertically aligned across items.
 .iconContainer {
-  display: block;
-  text-align: center;
-  width: 96px;
-  min-width: 96px;
-  overflow: visible;
-}
-
-// The bare letter only has body-text line-height, which squashes the gradient into a
-// stripe; the circle matches the tiny Sandstone Icon footprint of the sibling items.
-.avatar {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: 1.6rem;
-  height: 1.6rem;
+  flex-shrink: 0;
+  width: 80px;
+  margin-right: 16px;
+}
+
+.avatar {
+  display: block;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
-  font-size: 0.85rem;
+  font-size: var(--font-caption);
   font-weight: 600;
-  line-height: 1;
+  line-height: 72px;
+  text-align: center;
   color: white;
 }
 
 .label {
-  margin-left: 12px;
-  font-size: var(--font-body);
   white-space: nowrap;
   pointer-events: none;
 }
 
 .spacer { flex: 1; }
-
-.divider {
-  width: calc(100% - 64px);
-  height: 1px;
-  background: @hairline;
-  margin: 8px 32px 24px;
-}

@@ -2,6 +2,7 @@ import React from 'react';
 import {render, screen} from '@testing-library/react';
 import Spotlight from '@enact/spotlight';
 import type {DayGroup} from '../domain/types';
+import {Page} from '../views/Page';
 import {AssetGridView} from './AssetGridView';
 import {NavigationRail} from './NavigationRail/NavigationRail';
 import type {Timeline} from '../hooks/useTimeline';
@@ -27,17 +28,19 @@ function Album({loaded = [], failed = [], error = null}: {loaded?: string[]; fai
 	return (
 		<>
 			<NavigationRail activeView="albums" onNavigate={() => {}} onOpenAccount={() => {}} accountLetter="Q" accountGradient="#123456" />
-			<AssetGridView
-				title="Album"
-				subtitle=""
-				timeline={timeline}
-				isLoading={false}
-				error={error}
-				isEmpty={!!error}
-				onRetry={jest.fn()}
-				onBack={() => {}}
-				contentWidth={1600}
-			/>
+			<Page spotlightId="page-0" isOnTop>
+				<AssetGridView
+					title="Album"
+					subtitle=""
+					timeline={timeline}
+					isLoading={false}
+					error={error}
+					isEmpty={!!error}
+					onRetry={jest.fn()}
+					onBack={() => {}}
+					contentWidth={1600}
+				/>
+			</Page>
 		</>
 	);
 }
@@ -88,7 +91,7 @@ describe('opening an album whose months answer in any order', () => {
 		const {rerender} = render(<Album />);
 		rail().focus();
 		rerender(<Album error={new Error('HTTP 500')} />);
-		expect(focus.mock.calls).toEqual([[expect.stringMatching(/^grid-/)]]);
+		expect(focus.mock.calls).toEqual([[screen.getByRole('button', {name: 'Try again'})]]);
 	});
 
 	test('focus the user has taken from the view to the rail stays there', () => {

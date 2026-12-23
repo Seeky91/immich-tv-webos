@@ -1,0 +1,66 @@
+@import '../../styles/_theme.less';
+
+.page {
+	height: 100%;
+}
+
+.scroller {
+	position: relative;
+	height: 100%;
+	overflow-x: hidden;
+	overflow-y: auto;
+	overflow-anchor: none;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+.header {
+	position: absolute;
+	top: 44px;
+	left: @page-inset-x;
+	display: flex;
+	align-items: center;
+}
+
+.title {
+	margin: 0;
+	font-size: var(--font-display);
+	font-weight: 600;
+	line-height: 88px;
+	color: @text;
+}
+
+// Placed by a 3D transform, as the days of a timeline are: each row is a layer of its own, which scrolls without being
+// painted again.
+.row {
+	position: absolute;
+	top: 0;
+	left: @page-inset-x;
+	display: flex;
+}
+
+.card {
+	margin-right: 64px;
+}
+
+.unnamed {
+	position: absolute;
+	left: @page-inset-x;
+}
+
+.heading {
+	margin: 24px 0 0;
+	font-size: var(--font-title);
+	font-weight: 600;
+	line-height: 72px;
+	color: @text;
+}
+
+.hint {
+	margin-top: 8px;
+	font-size: var(--font-caption);
+	line-height: 56px;
+	color: @text-muted;
+}
