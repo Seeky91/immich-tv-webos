@@ -354,6 +354,7 @@ describe('the focus', () => {
 		['Albums', 'Italy'],
 		['Favorites', 'photo of favorites'],
 		['Search', 'Search your photos'],
+		['Settings', 'Accounts'],
 	])('%s takes it from its entry of the menu', async (label, first) => {
 		await openApp();
 		await openTab(label);

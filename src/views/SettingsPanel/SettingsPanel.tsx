@@ -2,6 +2,7 @@ import React, {useCallback, useMemo, useState} from 'react';
 import Icon from '@enact/sandstone/Icon';
 import Spotlight from '@enact/spotlight';
 import {spotlightDefaultClass} from '@enact/spotlight/SpotlightContainerDecorator';
+import {useFocusOnVisit} from '../../hooks/useFocusOnVisit';
 import {SLIDESHOW_INTERVALS_S, useSlideshowSettings} from '../../hooks/useSlideshowSettings';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
 import {LANGUAGE_PREFERENCES, LANGUAGES, setLanguagePreference, useLanguagePreference, useT, type LabelKey} from '../../i18n';
@@ -165,6 +166,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({onOpenAccount}) => {
 	const handleOptionsFocus = useCallback(() => setIsInOptions(true), []);
 	const handleOptionsBlur = useCallback(() => setIsInOptions(false), []);
 	useWebOSKeys({onBack: isInOptions ? backToCategories : undefined});
+	useFocusOnVisit(true);
 
 	const hasNote = category !== 'accounts' && category !== 'about';
 	const options = useMemo(() => {
@@ -188,7 +190,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({onOpenAccount}) => {
 
 	return (
 		<div className={css.page}>
-			<div className={css.title}>{t('menuSettings')}</div>
+			<h1 className={css.title}>{t('menuSettings')}</h1>
 			<div className={css.columns}>
 				<CategoryList spotlightId={CATEGORIES_SPOTLIGHT_ID} className={css.categories} role="tablist" aria-orientation="vertical">
 					{CATEGORIES.map((item) => (
