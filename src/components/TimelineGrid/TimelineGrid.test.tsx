@@ -335,6 +335,13 @@ describe('TimelineGrid months that failed to load', () => {
 		expect(focusTimelineViewport).toHaveBeenCalledTimes(1);
 	});
 
+	test('covered by the whole screen, leave the focus alone', () => {
+		const {rerender} = render(<TimelineGrid contentWidth={1920} timeline={makeTimeline()} isCovered />);
+		rerender(<TimelineGrid contentWidth={1920} timeline={makeTimeline(new Map(), ['2026-07-01'])} isCovered />);
+		expect(retryButton()).toBeTruthy();
+		expect(document.activeElement).toBe(document.body);
+	});
+
 	test('back online by itself, the photos take the focus of Try again', () => {
 		const {rerender} = render(<TimelineGrid contentWidth={1920} timeline={makeTimeline(new Map(), ['2026-07-01'])} />);
 		expect(document.activeElement).toBe(retryButton());
