@@ -12,7 +12,7 @@ import {useT} from '../i18n';
 const PlacesPage: React.FC<PageProps & {onOpenDetail: (detail: DetailView) => void}> = ({onBack, onOpenDetail}) => {
 	const t = useT();
 	useWebOSKeys({onBack});
-	const {data: places, isLoading, error, refetch} = usePlaces();
+	const {data: places, isLoading, error, retry} = usePlaces();
 	const handleSelectPlace = useCallback((city: string) => onOpenDetail({kind: 'place', city}), [onOpenDetail]);
 	useFocusOnVisit(!!places?.length);
 
@@ -21,7 +21,7 @@ const PlacesPage: React.FC<PageProps & {onOpenDetail: (detail: DetailView) => vo
 			isLoading={isLoading}
 			error={error}
 			isEmpty={!places?.length}
-			onRetry={refetch}
+			onRetry={retry}
 			contentSpotlightId={places?.[0] && placeCardSpotlightId(places[0].city)}
 			loadingText={t('placesLoading')}
 			emptyText={t('placesNone')}

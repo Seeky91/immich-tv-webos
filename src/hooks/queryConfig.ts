@@ -41,18 +41,19 @@ export const REFRESH_ON_RETURN = {
 export const CHECK_DEADLINE_MS = 30 * 1000;
 
 /**
- * The failure of a query that has nothing to show yet. When the app tries again by itself, the message and its button
- * stay as they are until something comes in; `retry` is for the user, and brings the loading text back.
+ * What a query has to show: its data, or its failure when it has none yet. When the app tries again by itself, the
+ * message and its button stay as they are until the answer comes in, without what stands in for it the first time;
+ * `retry` is for the user, and starts all over.
  */
-export function useLastFailure({data, isLoading, isLoadingError, error, refetch}: UseQueryResult<unknown, unknown>) {
+export function useLastFailure<T>({data, isPlaceholderData, isLoading, isLoadingError, error, refetch}: UseQueryResult<T, unknown>) {
 	const [failure, setFailure] = useState<unknown>(null);
 	if (isLoadingError && error !== failure) setFailure(error);
-	if (data !== undefined && failure) setFailure(null);
+	if (data !== undefined && !isPlaceholderData && failure) setFailure(null);
 	const retry = useCallback(() => {
 		void refetch();
 		setFailure(null);
 	}, [refetch]);
-	return {isLoading: isLoading && !failure, error: failure, retry};
+	return {data: failure ? undefined : data, isLoading: isLoading && !failure, error: failure, retry};
 }
 
 export function useRepositoryQuery<T>(
@@ -74,12 +75,13 @@ export function useRepositoryQuery<T>(
  * For a list that has to follow the server, in a view or a page that stays mounted behind others. `known` gives what to
  * show until the first answer.
  */
-export function useLiveRepositoryQuery<T>(queryKey: QueryKey, fetcher: (r: PhotoRepository) => Promise<T>, known?: () => T | undefined): UseQueryResult<T> {
-	return useRepositoryQuery(queryKey, fetcher, {
+export function useLiveRepositoryQuery<T>(queryKey: QueryKey, fetcher: (r: PhotoRepository) => Promise<T>, known?: () => T | undefined) {
+	const query = useRepositoryQuery(queryKey, fetcher, {
 		...REFRESH_ON_RETURN,
 		placeholderData: known as UseQueryOptions<T>['placeholderData'],
 		staleTime: 0,
 		enabled: useIsOnScreen(),
 		refetchInterval: REFRESH_INTERVAL_MS,
 	});
+	return useLastFailure(query);
 }

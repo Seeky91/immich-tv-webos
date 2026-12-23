@@ -74,7 +74,15 @@ const repository = {
 		await ask();
 		return {id, albumName: server.names[id] ?? id, description: '', albumThumbnailAssetId: null, assetCount: albumPhotos(id).length, createdAt: '', order: server.order, isShared: false};
 	},
-	getPeople: async () => Object.keys(server.people).map((name) => ({id: name, name})),
+	getPeople: async () => {
+		await ask();
+		return Object.keys(server.people).map((name) => ({id: name, name}));
+	},
+	getPlaces: async () => {
+		await ask();
+		return [{city: 'Lyon', country: 'France', thumbnailAssetId: 'x', photoDate: '2026-07-20'}];
+	},
+	canOrderByDateAdded: async () => true,
 	thumbnailUrl: (id: string) => `/thumbnail/${id}`,
 	previewUrl: (id: string) => `/preview/${id}`,
 	faceUrl: (id: string) => `/face/${id}`,
@@ -656,6 +664,11 @@ describe('the photos of partners', () => {
 		await switchPartners(false);
 		expect(card('partner2')).toBeDefined();
 		await settle(20000);
+		for (let i = 0; i < 300; i++) {
+			await settle(1000);
+			expect(card('partner2')).toBeUndefined();
+			expect(document.activeElement!.textContent).toBe('Try again');
+		}
 		server.isDown = false;
 		await choose('Try again');
 		expect(isInView('2026-07-20#0')).toBe(true);
@@ -727,10 +740,15 @@ describe('a server that does not answer', () => {
 		expect(screen.getByText('Loading…')).toBeTruthy();
 	});
 
-	test.each([['Photos', '2026-07-20#0'], ['Albums', 'Italy']])('down since the start: Try again stays still, with the focus, until %s are there', async (view, first) => {
+	test.each([
+		['Photos', [], '2026-07-20#0'],
+		['Albums', ['Albums'], 'Italy'],
+		['people to search for', ['Search'], 'Search your photos'],
+		['the people and places of Explore', ['Explore'], 'Zoe'],
+	])('down since the start: Try again stays still, with the focus, until %s are there', async (_, way, first) => {
 		server.isDown = true;
 		render(<App />);
-		if (view === 'Albums') await choose('Albums');
+		for (const text of way) await choose(text);
 		await settle(5000);
 		const button = screen.getAllByRole('button', {name: 'Try again'}).find((element) => !element.closest('.behind'))!;
 		act(() => void Spotlight.focus(button as never));

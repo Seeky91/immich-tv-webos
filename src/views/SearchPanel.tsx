@@ -28,7 +28,7 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth, openedDetail, onO
 	const [inputValue, setInputValue] = useState('');
 	const [isTyping, setIsTyping] = useState(false);
 
-	const {data: everyone = NO_PEOPLE, isLoading: isPeopleLoading, isLoadingError: havePeopleFailed, error: peopleError, refetch: refetchPeople} = usePeople();
+	const {data: everyone = NO_PEOPLE, isLoading: isPeopleLoading, error: peopleError, retry: retryPeople} = usePeople();
 	const people = useMemo(() => everyone.slice(0, PEOPLE_SHOWN), [everyone]);
 	const {groups, isLoading: isSearchLoading, error: searchError, refetch: refetchSearch} = useSearch(textQuery);
 
@@ -42,11 +42,11 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth, openedDetail, onO
 	useFocusOnVisit(true);
 
 	// An empty ribbon goes without saying when the account has no people, or a key that can't list them.
-	const error = textQuery ? searchError : havePeopleFailed && isServerDown(peopleError) ? peopleError : null;
+	const error = textQuery ? searchError : isServerDown(peopleError) ? peopleError : null;
 	const retry = useCallback(() => {
 		if (textQuery) void refetchSearch();
-		if (havePeopleFailed) void refetchPeople();
-	}, [textQuery, refetchSearch, havePeopleFailed, refetchPeople]);
+		if (peopleError) retryPeople();
+	}, [textQuery, refetchSearch, peopleError, retryPeople]);
 
 	// The focused photo unmounts with the results: move focus first.
 	const leaveResults = useCallback(() => {

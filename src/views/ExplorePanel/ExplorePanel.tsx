@@ -59,8 +59,8 @@ const LibraryTile: React.FC<{kind: LibraryPage; icon: string; labelKey: LabelKey
  */
 const ExplorePanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) => {
 	const t = useT();
-	const {data: people = NO_PEOPLE, isLoading: arePeopleLoading, isLoadingError: havePeopleFailed, error: peopleError, refetch: refetchPeople} = usePeople();
-	const {data: places = NO_PLACES, isLoading: arePlacesLoading, isLoadingError: havePlacesFailed, error: placesError, refetch: refetchPlaces} = usePlaces();
+	const {data: people = NO_PEOPLE, isLoading: arePeopleLoading, error: peopleError, retry: retryPeople} = usePeople();
+	const {data: places = NO_PLACES, isLoading: arePlacesLoading, error: placesError, retry: retryPlaces} = usePlaces();
 	const canOrderByDateAdded = useCanOrderByDateAdded();
 	const visit = useContext(VisitContext);
 
@@ -76,11 +76,11 @@ const ExplorePanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) =
 	const openPlace = useCallback((city: string) => onOpenDetail({kind: 'place', city}), [onOpenDetail]);
 	const openPlaces = useCallback(() => onOpenDetail({kind: 'places'}), [onOpenDetail]);
 
-	const failure = [havePeopleFailed && peopleError, havePlacesFailed && placesError].find(isServerDown);
+	const failure = [peopleError, placesError].find(isServerDown);
 	const retry = useCallback(() => {
-		if (havePeopleFailed) void refetchPeople();
-		if (havePlacesFailed) void refetchPlaces();
-	}, [havePeopleFailed, havePlacesFailed, refetchPeople, refetchPlaces]);
+		if (peopleError) retryPeople();
+		if (placesError) retryPlaces();
+	}, [peopleError, placesError, retryPeople, retryPlaces]);
 
 	useFocusOnReturn(openedDetail && tileSpotlightId(openedDetail), String);
 	// The first tile is known once the people are, or once there are none.

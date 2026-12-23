@@ -139,8 +139,8 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 		enabled: !!scope && isOnScreen,
 		refetchInterval: REFRESH_INTERVAL_MS,
 	});
-	const {data, refetch: check} = query;
-	const {isLoading, error, retry: refetch} = useLastFailure(query);
+	const {refetch: check} = query;
+	const {data, isLoading, error, retry: refetch} = useLastFailure(query);
 	const isError = !!error;
 	const buckets = data?.buckets ?? NO_BUCKETS;
 	const loaded = data?.loaded ?? NO_LOADED_MONTHS;

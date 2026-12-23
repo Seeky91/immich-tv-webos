@@ -58,7 +58,7 @@ Row.displayName = 'Row';
 const PeoplePage: React.FC<PageProps & {onOpenDetail: (detail: DetailView) => void}> = ({onBack, onOpenDetail}) => {
 	const t = useT();
 	useWebOSKeys({onBack});
-	const {data = NO_PEOPLE, isLoading, isLoadingError, error, refetch} = useAllPeople();
+	const {data = NO_PEOPLE, isLoading, error, retry} = useAllPeople();
 	const people = useMemo(() => namedFirst(data), [data]);
 	const {rows, unnamedTop, height} = useMemo(
 		() => layoutPeople(people, {top: ri.scale(FIRST_ROW_TOP), namedPitch: ri.scale(NAMED_PITCH), unnamedPitch: ri.scale(UNNAMED_PITCH), unnamedHeading: ri.scale(UNNAMED_HEADING)}),
@@ -148,9 +148,9 @@ const PeoplePage: React.FC<PageProps & {onOpenDetail: (detail: DetailView) => vo
 				</div>
 				<QueryStateView
 					isLoading={isLoading}
-					error={isLoadingError ? error : null}
+					error={error}
 					isEmpty={!people.length}
-					onRetry={refetch}
+					onRetry={retry}
 					contentSpotlightId={people[0] && cardSpotlightId(people[0])}
 					loadingText={t('peopleLoading')}
 					emptyText={t('peopleNone')}
