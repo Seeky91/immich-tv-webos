@@ -15,6 +15,8 @@ interface VideoPlayerProps {
 	// Fired by Sandstone when its media controls show/hide. Documented as ({available}),
 	// but forwardCustom drops the payload — read `areControlsVisible()` instead.
 	onControlsAvailable?: (ev: {available?: boolean}) => void;
+	// The source can't be loaded, or playback breaks down.
+	onError?: () => void;
 	// Not Sandstone's `playerRef` prop (that one exposes the DOM node, not the API).
 	apiRef?: React.Ref<VideoPlayerApi>;
 }
@@ -41,11 +43,12 @@ const PLAYER_PROPS = {
 	backButtonAriaLabel: HIDDEN_BACK_LABEL,
 };
 
-export const VideoPlayer: React.FC<VideoPlayerProps> = ({src, onControlsAvailable, apiRef}) => {
-	const playerProps = {...PLAYER_PROPS, onControlsAvailable, ref: apiRef};
+export const VideoPlayer: React.FC<VideoPlayerProps> = ({src, onControlsAvailable, onError, apiRef}) => {
+	const playerProps = {...PLAYER_PROPS, onControlsAvailable, onError, ref: apiRef};
 	return (
 		<SandstoneVideoPlayer {...(playerProps as any)} className={css.viewerMedia}>
-			<source src={src} type="video/mp4" />
+			{/* Keyed: an error still on its way for the previous video leaves with its element. */}
+			<source key={src} src={src} type="video/mp4" />
 		</SandstoneVideoPlayer>
 	);
 };

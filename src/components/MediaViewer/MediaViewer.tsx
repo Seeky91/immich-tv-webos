@@ -44,6 +44,12 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 	}, [onNavigate, currentIndex, totalCount]);
 
 	const isVideo = asset?.type === 'VIDEO';
+	// The app can't tell why: file missing, no permission, format the TV doesn't read, network down.
+	const [failedAssetId, setFailedAssetId] = useState<string | null>(null);
+	const hasFailed = !!asset && failedAssetId === asset.id;
+	const handleMediaError = useCallback(() => setFailedAssetId(asset?.id ?? null), [asset?.id]);
+	// A failed video leaves no player behind: its message is handled like a photo.
+	const hasPlayer = isVideo && !hasFailed;
 
 	const [actionBarFocused, setActionBarFocused] = useState(false);
 	const [rotation, rotate] = useAssetRotation(isVideo ? undefined : asset?.id);
@@ -51,8 +57,8 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 
 	// Auto-hide is for still images only. Video keeps its always-visible MediaControls and
 	// relies on Sandstone VideoPlayer's own auto-hide (OK/Select is play/pause there).
-	const {visible: controlsVisible, show: showControls, hide: hideControls} = useAutoHideControls({enabled: !isVideo, controlsRef});
-	const inActionBar = !isVideo && controlsVisible && actionBarFocused;
+	const {visible: controlsVisible, show: showControls, hide: hideControls} = useAutoHideControls({enabled: !hasPlayer, controlsRef});
+	const inActionBar = !hasPlayer && controlsVisible && actionBarFocused;
 
 	// The bar faded out under an idle focus: hand it back to the stage rather than leave it on
 	// a hidden button.
@@ -76,11 +82,13 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 	const [prevAssetId, setPrevAssetId] = useState(asset?.id);
 	if (asset?.id !== prevAssetId) {
 		setPrevAssetId(asset?.id);
+		// Coming back to a media is a new attempt.
+		setFailedAssetId(null);
 		setVideoControlsVisible(false);
 		// The bar may unmount (photo → video) without a blur reaching us.
 		setActionBarFocused(false);
 	}
-	const videoControlsOpen = isVideo && videoControlsVisible;
+	const videoControlsOpen = hasPlayer && videoControlsVisible;
 
 	// Back closes the transport bar if open, the viewer otherwise. Our Back bridge
 	// (capture + stopImmediatePropagation) preempts Sandstone's Cancelable, so the
@@ -102,15 +110,15 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 		// Up/down must never reach Spotlight unhandled, or it leaks focus to the grid behind the
 		// overlay. Unassigned here, they are reveal keys (useAutoHideControls) or belong to the
 		// Sandstone video bar.
-		onArrowUp: isVideo ? (videoControlsOpen ? undefined : swallowKey) : inActionBar ? focusStage : controlsVisible ? swallowKey : undefined,
-		onArrowDown: isVideo ? undefined : inActionBar ? swallowKey : controlsVisible ? focusActionBar : undefined,
+		onArrowUp: hasPlayer ? (videoControlsOpen ? undefined : swallowKey) : inActionBar ? focusStage : controlsVisible ? swallowKey : undefined,
+		onArrowDown: hasPlayer ? undefined : inActionBar ? swallowKey : controlsVisible ? focusActionBar : undefined,
 	});
 
 	// Photos rest focus on the stage; forcing it also pulls focus off the grid card behind the
 	// overlay when the viewer was opened with the pointer.
 	useEffect(() => {
-		forceFocus(isVideo ? VIEWER_SPOTLIGHT_ID : STAGE_SPOTLIGHT_ID);
-	}, [isVideo]);
+		forceFocus(hasPlayer ? VIEWER_SPOTLIGHT_ID : STAGE_SPOTLIGHT_ID);
+	}, [hasPlayer]);
 
 	const handleStageClick = controlsVisible ? hideControls : showControls;
 
@@ -132,23 +140,26 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 	return (
 		<ViewerContainer spotlightId={VIEWER_SPOTLIGHT_ID} spotlightRestrict="self-only" className={css.viewerOverlay}>
 			<div className={css.viewerContent}>
-				{isVideo ? (
-					<VideoPlayer src={mediaUrl} onControlsAvailable={handleVideoControlsAvailable} apiRef={playerApiRef} />
+				{hasFailed ? (
+					<div className={css.message}>{isVideo ? 'This video can’t be played.' : 'This photo can’t be displayed.'}</div>
+				) : isVideo ? (
+					<VideoPlayer src={mediaUrl} onControlsAvailable={handleVideoControlsAvailable} onError={handleMediaError} apiRef={playerApiRef} />
 				) : (
 					<img
 						src={mediaUrl}
 						alt=""
 						className={rotation % 180 ? `${css.photo} ${css.quarterTurn}` : css.photo}
 						style={rotation ? {transform: `rotate(${rotation}deg)`} : undefined}
+						onError={handleMediaError}
 					/>
 				)}
 			</div>
-			{!isVideo && <SpottableDiv spotlightId={STAGE_SPOTLIGHT_ID} className={css.stage} onClick={handleStageClick} />}
+			{!hasPlayer && <SpottableDiv spotlightId={STAGE_SPOTLIGHT_ID} className={css.stage} onClick={handleStageClick} />}
 			<MediaControls
 				rootRef={controlsRef}
 				asset={asset}
 				position={position}
-				isVideo={isVideo}
+				isVideo={hasPlayer}
 				controlsVisible={controlsVisible}
 				canGoPrev={currentIndex > 0}
 				canGoNext={currentIndex < totalCount - 1}
