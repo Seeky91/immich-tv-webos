@@ -117,6 +117,36 @@ describe('switchTo', () => {
 	});
 });
 
+describe('a stored account the server no longer accepts', () => {
+	test('explains why the account list is back', async () => {
+		mockValidate.mockResolvedValue(false);
+		seed([{id: 'a', baseUrl: 'http://a', method: AuthMethod.USER_CREDENTIALS, email: 'a@b.c', accessToken: 'old', addedAt: 1}]);
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.validationError).toMatch(/session has ended/));
+	});
+});
+
+describe('adding an account without an active one', () => {
+	test('never reports a boot validation, which would unmount the form', async () => {
+		mockValidate.mockRejectedValueOnce(new Error('server down'));
+		seed([{id: 'a', baseUrl: 'http://a', method: AuthMethod.API_KEY, apiKey: 'k', addedAt: 1}]);
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.isValidating).toBe(false));
+		let release: (ok: boolean) => void = () => {};
+		mockValidate.mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+		let submission: Promise<unknown> = Promise.resolve();
+		act(() => {
+			submission = result.current.addPairedAccount({baseUrl: 'http://b', email: 'q@e.fr', accessToken: 't'});
+		});
+		expect(result.current.isValidating).toBe(false);
+		await act(async () => {
+			release(false);
+			await submission;
+		});
+		expect(await submission).toMatchObject({success: false});
+	});
+});
+
 describe('addPairedAccount', () => {
 	const paired = {baseUrl: 'http://immich.local', email: 'q@e.fr', accessToken: 'tok123'};
 

@@ -69,6 +69,11 @@ export const useAccounts = () => {
 			const client = new APIClient(accountToConfig(account));
 			const ok = await validateAuth(client);
 			if (!ok) {
+				setValidationError(
+					account.method === AuthMethod.API_KEY
+						? 'The server no longer accepts this API key. Add the account again with a new key.'
+						: 'Your session has ended. Add the account again to sign in.',
+				);
 				setRepository(null);
 				setActiveAccountId(id);
 				return;
@@ -91,9 +96,10 @@ export const useAccounts = () => {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
+	// isValidating stays untouched below: it swaps the account panel for a loading screen, and the
+	// form that is submitting must stay mounted to show its error and keep its inputs.
 	const addAccount = useCallback(
 		async (input: AuthFormPayload): Promise<AuthSubmitResult> => {
-			setIsValidating(true);
 			setValidationError('');
 			try {
 				let account: Account;
@@ -140,8 +146,6 @@ export const useAccounts = () => {
 			} catch (error) {
 				console.error('[useAccounts] addAccount failed', error);
 				return {success: false, errorMessage: makeAuthErrorMessage(error, input.method)};
-			} finally {
-				setIsValidating(false);
 			}
 		},
 		[persist, store],
@@ -151,7 +155,6 @@ export const useAccounts = () => {
 	// only validates it and reuses the regular persist → repository tail.
 	const addPairedAccount = useCallback(
 		async (input: PairedAccountResult): Promise<AuthSubmitResult> => {
-			setIsValidating(true);
 			setValidationError('');
 			try {
 				const client = new APIClient({
@@ -180,8 +183,6 @@ export const useAccounts = () => {
 			} catch (error) {
 				console.error('[useAccounts] addPairedAccount failed', error);
 				return {success: false, errorMessage: makeAuthErrorMessage(error, AuthMethod.USER_CREDENTIALS)};
-			} finally {
-				setIsValidating(false);
 			}
 		},
 		[persist, store],
