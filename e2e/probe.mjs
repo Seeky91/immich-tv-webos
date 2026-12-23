@@ -8,8 +8,15 @@ export function installProbe() {
 	window.__probe = probe;
 	window.addEventListener('error', (event) => event.message && probe.errors.push(event.message));
 	window.addEventListener('unhandledrejection', (event) => probe.errors.push(String((event.reason && event.reason.stack) || event.reason)));
+	// The language of the TV, if a journey gave it one.
+	let locale;
+	try {
+		locale = JSON.parse(localStorage.getItem('e2e_tv_language')) || undefined;
+	} catch (error) {
+		// about:blank has no storage.
+	}
 	// platformBack asks the system to leave the app: it is what Back does at a root view.
-	window.webOSSystem = window.PalmSystem = {identifier: 'e2e', deviceInfo: '{}', platformBack: () => probe.exits++, activate: () => {}, stageReady: () => {}};
+	window.webOSSystem = window.PalmSystem = {identifier: 'e2e', locale, deviceInfo: '{}', platformBack: () => probe.exits++, activate: () => {}, stageReady: () => {}};
 
 	const all = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 	const isVisible = (element) => {

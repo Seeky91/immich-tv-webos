@@ -433,6 +433,39 @@ export const journeys = {
 		await expectBackToLeave(tv, 'the welcome screen');
 	},
 
+	async 'a TV in French'(tv, server) {
+		await tv.launch({e2e_tv_language: 'fr-FR'});
+		await tv.wait(DOUBLE_PRESS_MS);
+		await tv.choose('Ajouter un compte');
+		await tv.choose('Clé API', 'vertically');
+		await tv.fill('Adresse du serveur', server.apiUrl);
+		await tv.fill('Clé API', 'wrong-key');
+		await tv.choose('Se connecter');
+		await tv.expectText('Clé API incorrecte');
+		await tv.choose('Effacer la clé API');
+		await tv.fill('Clé API', alice.key);
+		await tv.choose('Se connecter');
+		await expectPhoto(tv, 0);
+
+		await openView(tv, 'Lieux');
+		await tv.expectText('3 lieux');
+		await tv.expectText('Japon');
+
+		const [first] = album('Autumn walk');
+		await openAlbum(tv, 'Autumn walk');
+		await tv.expectText('12 éléments');
+		await tv.press('ok');
+		await tv.expectText('mardi 14 octobre 2025');
+		await tv.expectText('Kyoto, Japon');
+		await tv.press('down');
+		await tv.chooseIcon('Fermer');
+		await tv.expectFocusOnPhoto(first);
+		await tv.press('up');
+		await tv.expectFocus('Retour');
+		await tv.press('ok');
+		await tv.expectFocus('Autumn walk');
+	},
+
 	async 'Back held down'(tv, server) {
 		await openPhotos(tv, server);
 		await openAlbum(tv, 'Garden');
