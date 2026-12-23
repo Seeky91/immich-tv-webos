@@ -12,6 +12,12 @@ export const ACTION_BAR_SPOTLIGHT_ID = 'media-viewer-actions';
 
 const ActionBar = createSpotlightContainer({enterTo: 'last-focused'});
 
+export interface MediaAction {
+	icon: string;
+	label: string;
+	onClick: () => void;
+}
+
 interface MediaControlsProps {
 	rootRef: React.Ref<HTMLDivElement>;
 	asset: TimelineAsset;
@@ -23,13 +29,13 @@ interface MediaControlsProps {
 	onPrev: () => void;
 	onNext: () => void;
 	onClose: () => void;
-	onRotate: () => void;
-	onStartSlideshow: () => void;
+	/** The buttons of the bottom bar, in their order. */
+	actions: MediaAction[];
 	onActionBarFocusChange: (focused: boolean) => void;
 }
 
 export const MediaControls: React.FC<MediaControlsProps> = React.memo(
-	({rootRef, asset, position, isVideo, controlsVisible, canGoPrev, canGoNext, onPrev, onNext, onClose, onRotate, onStartSlideshow, onActionBarFocusChange}) => {
+	({rootRef, asset, position, isVideo, controlsVisible, canGoPrev, canGoNext, onPrev, onNext, onClose, actions, onActionBarFocusChange}) => {
 		const handleBarFocus = useCallback(() => onActionBarFocusChange(true), [onActionBarFocusChange]);
 		const handleBarBlur = useCallback(
 			(event: React.FocusEvent<HTMLDivElement>) => {
@@ -60,9 +66,9 @@ export const MediaControls: React.FC<MediaControlsProps> = React.memo(
 				{!isVideo && (
 					<div className={chrome.bottomBar}>
 						<ActionBar spotlightId={ACTION_BAR_SPOTLIGHT_ID} className={chrome.actionBar} onFocus={handleBarFocus} onBlur={handleBarBlur}>
-							<RoundButton icon="rotate" tooltipText="Rotate" onClick={onRotate} />
-							<RoundButton icon="play" tooltipText="Slideshow" onClick={onStartSlideshow} />
-							<RoundButton icon="closex" tooltipText="Close" onClick={onClose} />
+							{actions.map(({icon, label, onClick}) => (
+								<RoundButton key={icon} icon={icon} tooltipText={label} onClick={onClick} />
+							))}
 						</ActionBar>
 					</div>
 				)}

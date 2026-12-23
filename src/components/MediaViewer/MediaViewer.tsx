@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
 import {useAutoHideControls} from '../../hooks/useAutoHideControls';
 import {useAssetRotation} from '../../hooks/useAssetRotation';
@@ -6,7 +6,7 @@ import {useRepository} from '../../domain/RepositoryContext';
 import {createSpotlightContainer, forceFocus, SpottableDiv} from '../../utils/spotlight';
 import type {Rotation} from '../../utils/rotationStore';
 import type {TimelineAsset} from '../../domain/types';
-import {MediaControls, ACTION_BAR_SPOTLIGHT_ID} from './MediaControls';
+import {MediaControls, ACTION_BAR_SPOTLIGHT_ID, type MediaAction} from './MediaControls';
 import {VideoPlayer, type VideoPlayerApi} from './VideoPlayer';
 import css from './MediaViewer.module.less';
 
@@ -169,6 +169,15 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 		forceFocus(hasPlayer ? VIEWER_SPOTLIGHT_ID : STAGE_SPOTLIGHT_ID);
 	}, [hasPlayer]);
 
+	const actions = useMemo<MediaAction[]>(
+		() => [
+			{icon: 'rotate', label: 'Rotate', onClick: rotate},
+			{icon: 'play', label: 'Slideshow', onClick: onStartSlideshow},
+			{icon: 'closex', label: 'Close', onClick: onClose},
+		],
+		[rotate, onStartSlideshow, onClose]
+	);
+
 	const handleStageClick = controlsVisible ? hideControls : showControls;
 
 	useEffect(() => {
@@ -209,8 +218,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 				onPrev={handlePrev}
 				onNext={handleNext}
 				onClose={onClose}
-				onRotate={rotate}
-				onStartSlideshow={onStartSlideshow}
+				actions={actions}
 				onActionBarFocusChange={setActionBarFocused}
 			/>
 		</ViewerContainer>
