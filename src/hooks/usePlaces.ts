@@ -1,3 +1,3 @@
-import {useRepositoryQuery} from './queryConfig';
+import {useLiveRepositoryQuery} from './queryConfig';
 
-export const usePlaces = () => useRepositoryQuery(['places'], (r) => r.getPlaces());
+export const usePlaces = () => useLiveRepositoryQuery(['places'], (r) => r.getPlaces());

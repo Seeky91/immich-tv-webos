@@ -1,5 +1,6 @@
 import {useCallback, useState} from 'react';
 import {useQuery, useQueryClient, type QueryKey, type UseQueryOptions, type UseQueryResult} from '@tanstack/react-query';
+import {useIsOnScreen} from './useIsOnScreen';
 import {APIError} from '../api/client';
 import {useRepository} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
@@ -66,5 +67,19 @@ export function useRepositoryQuery<T>(
 		queryFn: () => (queryClient.getQueryData(queryKey) === undefined ? fetcher(repository) : withDeadline(CHECK_DEADLINE_MS, () => fetcher(repository))),
 		...ASSETS_QUERY_CONFIG,
 		...options,
+	});
+}
+
+/**
+ * For a list that has to follow the server, in a view or a page that stays mounted behind others. `known` gives what to
+ * show until the first answer.
+ */
+export function useLiveRepositoryQuery<T>(queryKey: QueryKey, fetcher: (r: PhotoRepository) => Promise<T>, known?: () => T | undefined): UseQueryResult<T> {
+	return useRepositoryQuery(queryKey, fetcher, {
+		...REFRESH_ON_RETURN,
+		placeholderData: known as UseQueryOptions<T>['placeholderData'],
+		staleTime: 0,
+		enabled: useIsOnScreen(),
+		refetchInterval: REFRESH_INTERVAL_MS,
 	});
 }
