@@ -8,6 +8,7 @@ import {filterAlbums, sortAlbums, type AlbumSort} from '../domain/albumList';
 import {useAlbums} from '../hooks/useAlbums';
 import {useAlbumSections} from '../hooks/useAlbumSections';
 import {useAlbumSort} from '../hooks/useAlbumSort';
+import {useFocusOnRemoval} from '../hooks/useFocusOnRemoval';
 import {useFocusOnReturn} from '../hooks/useFocusOnReturn';
 import {useFocusOnVisit} from '../hooks/useFocusOnVisit';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
@@ -35,6 +36,7 @@ const AlbumsPanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) =>
 	const handleSelectAlbum = useCallback((albumId: string) => onOpenDetail({kind: 'album', albumId}), [onOpenDetail]);
 	useFocusOnReturn(openedDetail?.kind === 'album' ? openedDetail.albumId : null, albumCardSpotlightId);
 	useFocusOnVisit(visibleAlbums.length > 0);
+	useFocusOnRemoval(visibleIds, albumCardSpotlightId, ALBUM_FILTER_SPOTLIGHT_ID);
 
 	// The list comes back without a mount, which is all useAlbums sees.
 	const wasCoveredRef = useRef(isCovered);

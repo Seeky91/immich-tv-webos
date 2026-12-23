@@ -5,6 +5,7 @@ import Spotlight from '@enact/spotlight';
 import {spottableClass} from '@enact/spotlight/Spottable';
 import {FloatingLayerDecorator} from '@enact/ui/FloatingLayer';
 import {APIError} from '../api/client';
+import {albumCardSpotlightId} from '../components/AlbumCard';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import {MAIN_TIMELINE, type TimelineAsset, type TimelineScope} from '../domain/types';
@@ -40,9 +41,13 @@ const addPhoto = (id: string, day: string, hour?: number) => {
 const deletePhotos = (...ids: string[]) => {
 	server.photos = server.photos.filter(({id}) => !ids.includes(id));
 };
+const albumPhotos = (id: string) => {
+	if (!server.albums[id]) throw new APIError('Not found or no album.read access', 400);
+	return server.albums[id]!;
+};
 const photosOf = (scope: TimelineScope = MAIN_TIMELINE) => {
 	if (scope.kind === 'main') return server.photos.filter(({id}) => scope.withPartners || !id.startsWith('partner'));
-	const ids = scope.kind === 'album' ? server.albums[scope.albumId]! : scope.kind === 'person' ? server.people[scope.personId]! : [];
+	const ids = scope.kind === 'album' ? albumPhotos(scope.albumId) : scope.kind === 'person' ? server.people[scope.personId]! : [];
 	const photos = server.photos.filter(({id}) => ids.includes(id));
 	return scope.kind === 'album' && scope.order === 'asc' ? photos.reverse() : photos;
 };
@@ -67,7 +72,7 @@ const repository = {
 	},
 	getAlbum: async (id: string) => {
 		await ask();
-		return {id, albumName: server.names[id] ?? id, description: '', albumThumbnailAssetId: null, assetCount: server.albums[id]!.length, createdAt: '', order: server.order, isShared: false};
+		return {id, albumName: server.names[id] ?? id, description: '', albumThumbnailAssetId: null, assetCount: albumPhotos(id).length, createdAt: '', order: server.order, isShared: false};
 	},
 	getPeople: async () => Object.keys(server.people).map((name) => ({id: name, name})),
 	thumbnailUrl: (id: string) => `/thumbnail/${id}`,
@@ -254,6 +259,51 @@ describe('photos added and deleted on the server', () => {
 		server.albums.Italy = ['2026-07-20#0'];
 		await comeBack();
 		expect(isInView('2026-07-20#0')).toBe(true);
+	});
+});
+
+describe('an album is deleted on the server', () => {
+	const ALBUMS = ['Italy', 'Japan', 'Kenya'];
+	const focusedCard = () => document.activeElement!.getAttribute('data-spotlight-id');
+	const openAlbums = async (...names: string[]) => {
+		for (const name of names) server.albums[name] = ['2026-07-20#0'];
+		await openPhotos();
+		await choose('Albums');
+	};
+
+	test.each([
+		['the next one', 'Japan', 'Kenya'],
+		['the last one left, after the last', 'Kenya', 'Japan'],
+	])('while it was open: on the way back, %s takes the focus', async (_, deleted, heir) => {
+		await openAlbums(...ALBUMS);
+		await choose(deleted);
+		delete server.albums[deleted];
+		await settle(TWO_MINUTES);
+		await press('GoBack');
+		await settle();
+		expect(screen.queryByText(deleted)).toBeNull();
+		expect(focusedCard()).toBe(albumCardSpotlightId(heir));
+	});
+
+	test('while the list is on screen: the focus moves only if it was on it', async () => {
+		await openAlbums(...ALBUMS);
+		act(() => void Spotlight.focus(albumCardSpotlightId('Kenya')));
+		delete server.albums.Italy;
+		await comeBack();
+		expect(screen.queryByText('Italy')).toBeNull();
+		expect(focusedCard()).toBe(albumCardSpotlightId('Kenya'));
+		delete server.albums.Kenya;
+		await comeBack();
+		expect(focusedCard()).toBe(albumCardSpotlightId('Japan'));
+	});
+
+	test('the only one: the menu takes the focus', async () => {
+		await openAlbums();
+		await choose('Italy');
+		delete server.albums.Italy;
+		await press('GoBack');
+		await settle();
+		expect(document.activeElement!.closest('[aria-current="page"]')!.textContent).toContain('Albums');
 	});
 });
 

@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {act, fireEvent, render, screen} from '@testing-library/react';
+import Spotlight from '@enact/spotlight';
 import {platformBack} from '@enact/webos/application';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
@@ -298,6 +299,20 @@ describe('AlbumsPanel list tools', () => {
 		await wait();
 		expect(shownAlbums()).toEqual(['Noël 2026', 'Noël 2016', 'Noël 2012']);
 		expect(screen.getByText('3 of 5 albums')).toBeTruthy();
+	});
+
+	test('the album that has the focus goes: to the next one shown, not one the filter hides, then to the filter', async () => {
+		const focus = jest.spyOn(Spotlight, 'focus');
+		const {server} = await openWith(family);
+		filterBy('noel');
+		for (const [gone, heir] of [['Noël 2016', 'Noël 2012'], ['Noël 2012', 'album-filter']]) {
+			server.albums = server.albums.filter((entry) => (entry as Album).id !== gone);
+			focus.mockClear();
+			returnToApp();
+			await wait();
+			expect(focus.mock.calls[0]).toEqual([heir]);
+		}
+		focus.mockRestore();
 	});
 
 	describe('jump rail', () => {
