@@ -7,7 +7,7 @@ import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import type {TimelineAsset, TimelineBucket, TimelineScope} from '../domain/types';
 import {simulateScreen} from '../testing/simulatedScreen';
-import {partnerPhotos} from '../utils/settings';
+import {partnerPhotos, thumbnailSize} from '../utils/settings';
 import {DetailPage} from './DetailPage';
 import FavoritesPanel from './FavoritesPanel/FavoritesPanel';
 import {Page} from './Page';
@@ -93,6 +93,22 @@ test('recently added: without the photos of partners once Photos goes without th
 	partnerPhotos.set(false);
 	expect(await open(detail('recent'), [month('2026-03-01', 1)], [photo('a')])).toEqual({kind: 'recent', withPartners: false});
 	partnerPhotos.set(true);
+});
+
+test.each([
+	['the videos', detail('videos')],
+	['the last ones added', detail('recent')],
+	['the archive', detail('archive')],
+	['a person', person('Zoe')],
+	['the favorites', <FavoritesPanel key="favorites" contentWidth={1700} openedDetail={null} onOpenDetail={() => {}} onOpenAccount={() => {}} />],
+])('the size chosen for the thumbnails is that of %s too', async (_, page) => {
+	const height = () => document.querySelector<HTMLElement>('[data-asset-id="a"]')!.getBoundingClientRect().height;
+	await open(page, [month('2026-03-01', 1)], [photo('a')]);
+	const medium = height();
+	act(() => thumbnailSize.set('large'));
+	expect(height()).toBeGreaterThan(medium * 1.2);
+	act(() => thumbnailSize.set('medium'));
+	expect(height()).toBe(medium);
 });
 
 test('an empty archive gives the focus to the arrow', async () => {
