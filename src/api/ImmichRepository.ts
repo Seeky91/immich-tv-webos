@@ -160,10 +160,12 @@ export class ImmichRepository implements PhotoRepository {
 			.sort((a, b) => a.city.localeCompare(b.city));
 	}
 
+	// Archived photos stay out of both searches, as in the web client: Immich v3 and later return them
+	// unless a visibility is given.
 	public async searchSmart(query: string): Promise<TimelineAsset[]> {
 		const response = await this.client.fetch<ImmichSearchResponse>('/search/smart', {
 			method: 'POST',
-			body: JSON.stringify({query, size: SEARCH_PAGE_SIZE}),
+			body: JSON.stringify({query, size: SEARCH_PAGE_SIZE, visibility: 'timeline'}),
 		});
 		return this.searchItemsToAssets(response);
 	}
@@ -174,7 +176,7 @@ export class ImmichRepository implements PhotoRepository {
 		for (let i = 0; page && i < METADATA_SEARCH_MAX_PAGES; i++) {
 			const response: ImmichSearchResponse = await this.client.fetch<ImmichSearchResponse>('/search/metadata', {
 				method: 'POST',
-				body: JSON.stringify({city, page: Number(page), size: METADATA_SEARCH_PAGE_SIZE}),
+				body: JSON.stringify({city, page: Number(page), size: METADATA_SEARCH_PAGE_SIZE, visibility: 'timeline'}),
 			});
 			assets.push(...this.searchItemsToAssets(response));
 			page = response.assets?.nextPage;

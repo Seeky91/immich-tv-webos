@@ -173,7 +173,7 @@ describe('ImmichRepository.searchByCity', () => {
 			.mockResolvedValueOnce({assets: {items: [item('b')], nextPage: null}});
 		const assets = await repoWithFetch(fetch).searchByCity('Paris');
 		expect(assets.map((a) => a.id)).toEqual(['a', 'b']);
-		expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({city: 'Paris', page: 2, size: 1000});
+		expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({city: 'Paris', page: 2, size: 1000, visibility: 'timeline'});
 	});
 
 	test('POSTs a city metadata search and maps items to timeline assets', async () => {
@@ -189,12 +189,21 @@ describe('ImmichRepository.searchByCity', () => {
 		const assets = await repoWithFetch(fetch).searchByCity('Paris');
 		expect(fetch).toHaveBeenCalledWith('/search/metadata', {
 			method: 'POST',
-			body: JSON.stringify({city: 'Paris', page: 1, size: 1000}),
+			body: JSON.stringify({city: 'Paris', page: 1, size: 1000, visibility: 'timeline'}),
 		});
 		expect(assets).toEqual([
 			{id: 'a1', type: 'IMAGE', ratio: 2, localDateTime: '2025-09-19T11:18:30.838Z', durationSeconds: null},
 			{id: 'a2', type: 'VIDEO', ratio: 0.5, localDateTime: '2025-09-19T11:20:00.000Z', durationSeconds: 4},
 		]);
+	});
+});
+
+describe('ImmichRepository.searchSmart', () => {
+	test('leaves archived photos out, which Immich v3 and later return by default', async () => {
+		const fetch = jest.fn().mockResolvedValue({assets: {items: []}});
+		await repoWithFetch(fetch).searchSmart('beach');
+		expect(fetch.mock.calls[0][0]).toBe('/search/smart');
+		expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({query: 'beach', size: 500, visibility: 'timeline'});
 	});
 });
 
