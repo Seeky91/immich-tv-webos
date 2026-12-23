@@ -34,6 +34,7 @@
 - ▶️ **Videos** — playback with TV-friendly controls.
 - 📱 **Sign in with your phone** — scan a QR code and type your credentials on your phone instead of with the remote. Pairing stays on your home network, and your password is used for one login and never stored.
 - 👥 **Several accounts** — add servers or family members and switch between them.
+- 🌐 **English and French** — the app speaks your TV's language, or English if it doesn't know it.
 - 🎮 **Made for the remote** — every screen works with the arrow keys; the Magic Remote pointer and scroll wheel work too.
 
 ## 📸 Screenshots
