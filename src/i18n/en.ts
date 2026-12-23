@@ -156,8 +156,6 @@ export const messages = {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const formatDate: LanguagePack['formatDate'] = ({weekday, day, month, year}) => `${WEEKDAYS[weekday]}, ${MONTHS[month]} ${day}, ${year}`;
-
 export const en: LanguagePack = {
 	name: 'English',
 	locale: 'en-US',
@@ -165,8 +163,8 @@ export const en: LanguagePack = {
 	isSingular: (count) => count === 1,
 	thousandsSeparator: ',',
 	months: MONTHS,
-	formatDate,
-	formatDay: formatDate,
+	formatDate: ({weekday, day, month, year}) => `${WEEKDAYS[weekday]}, ${MONTHS[month]} ${day}, ${year}`,
+	formatDay: ({weekday, day, month, year}, isThisYear) => `${WEEKDAYS[weekday]!.slice(0, 3)}, ${MONTHS[month]} ${day}${isThisYear ? '' : `, ${year}`}`,
 	countries: {},
 	sandstone: {},
 };

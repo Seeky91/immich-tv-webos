@@ -29,7 +29,7 @@ const textOf = (node: Element) => node.textContent!.replace(/\u00A0/g, ' ');
 
 // Each of them is memoized: nothing but the language changes here.
 test.each([
-	['DateHeader', <DateHeader key="0" timeBucket="2020-11-01" />, 'Sunday, Nov 1, 2020', 'dim. 1er nov. 2020'],
+	['DateHeader', <DateHeader key="0" timeBucket="2020-11-01" />, 'Sun, Nov 1, 2020', 'dim. 1er nov. 2020'],
 	['AlbumCard', <AlbumCard key="0" album={album} />, 'May – Aug 2016', 'mai – août 2016'],
 	['AlbumCard', <AlbumCard key="0" album={album} />, '1,248 items', '1 248 éléments'],
 	['PlaceCard', <PlaceCard key="0" place={{city: 'Munich', country: 'Germany', thumbnailAssetId: 'a'}} />, 'Germany', 'Allemagne'],

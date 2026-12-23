@@ -34,14 +34,14 @@ describe('formatDuration', () => {
 	});
 });
 
-// What Intl gave until 1.7.3, on every day of a leap year and the next.
+// On every day of a leap year and the next.
 describe('English dates', () => {
-	it('are the same to the letter as those of Intl', () => {
+	it('are the same to the letter as those of Intl, in short above a day', () => {
 		jest.useFakeTimers({now: new Date(2030, 0, 15)});
 		for (let day = 1; day <= 731; day++) {
 			const local = new Date(2024, 0, day);
 			const bucket = [local.getFullYear(), local.getMonth() + 1, local.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
-			expect(formatBucketDate(bucket)).toBe(local.toLocaleDateString('en-US', {weekday: 'long', year: 'numeric', month: 'short', day: 'numeric'}));
+			expect(formatBucketDate(bucket)).toBe(local.toLocaleDateString('en-US', {weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'}));
 			expect(formatBucketMonth(bucket)).toBe(local.toLocaleDateString('en-US', {month: 'short', year: 'numeric'}));
 			const instant = new Date(Date.UTC(2024, 0, day, day % 24, day % 60));
 			expect(formatAssetDateTime(instant.toISOString())).toEqual({
@@ -50,6 +50,11 @@ describe('English dates', () => {
 			});
 		}
 	});
+});
+
+it('an English day of this year goes without it', () => {
+	jest.useFakeTimers({now: new Date(2026, 11, 23, 9)});
+	expect(['2026-12-19', '2020-12-19'].map(formatBucketDate)).toEqual(['Sat, Dec 19', 'Sat, Dec 19, 2020']);
 });
 
 describe('French dates', () => {
@@ -79,7 +84,7 @@ describe('French dates', () => {
 describe('formatBucketDate', () => {
 	it('knows yesterday across a year', () => {
 		jest.useFakeTimers({now: new Date(2026, 0, 1, 0, 5)});
-		expect(['2026-01-01', '2025-12-31', '2025-12-30'].map(formatBucketDate)).toEqual(['Today', 'Yesterday', 'Tuesday, Dec 30, 2025']);
+		expect(['2026-01-01', '2025-12-31', '2025-12-30'].map(formatBucketDate)).toEqual(['Today', 'Yesterday', 'Tue, Dec 30, 2025']);
 	});
 });
 
