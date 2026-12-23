@@ -19,6 +19,8 @@ interface AccountGridProps {
 	problem?: string;
 	recoverLabel: string;
 	onRecover: () => void;
+	// Given when `onRecover` is not already another try.
+	onRetry?: () => void;
 	isSwitching: boolean;
 	onSwitch: (id: string) => void;
 	onSetDefault: (id: string | null) => void;
@@ -39,6 +41,7 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 	problem,
 	recoverLabel,
 	onRecover,
+	onRetry,
 	isSwitching,
 	onSwitch,
 	onSetDefault,
@@ -139,6 +142,11 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 					<Button size="small" backgroundOpacity="opaque" onClick={onRecover}>
 						{recoverLabel}
 					</Button>
+					{onRetry ? (
+						<Button size="small" backgroundOpacity="opaque" onClick={onRetry}>
+							Try again
+						</Button>
+					) : null}
 				</div>
 			) : null}
 			<div className={css.grid}>

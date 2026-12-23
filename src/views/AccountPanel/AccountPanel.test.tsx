@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {render, screen, fireEvent} from '@testing-library/react';
+import {act, render, screen, fireEvent} from '@testing-library/react';
 import Spotlight from '@enact/spotlight';
 import {AuthMethod} from '../../api/types';
 import type {Account} from '../../utils/accountsStore';
@@ -336,6 +336,14 @@ describe('AccountPanel', () => {
 			expect(onSwitch).not.toHaveBeenCalled();
 		});
 
+		test('refused session: the stored one can be tried again, for a refusal that was not from Immich', () => {
+			const onSwitch = jest.fn();
+			renderPanel({problem: 'Your session has ended.', isRefused: true, onSwitch});
+			fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+			expect(onSwitch.mock.calls).toEqual([['a']]);
+			expect(screen.getAllByRole('button', {name: /again/})).toHaveLength(2);
+		});
+
 		test('adding another account does not start from that email', () => {
 			renderPanel({problem: 'Your session has ended.', isRefused: true});
 			fireEvent.click(screen.getByText(/Add account/i).closest('[role="button"]')!);
@@ -370,6 +378,23 @@ describe('AccountPanel', () => {
 			fireEvent.click(screen.getByText(/Add account/i).closest('[role="button"]')!);
 			submitKey();
 			expect(onAddAccount).toHaveBeenLastCalledWith(payload, null);
+		});
+
+		test('so does the phone sign-in started from it', async () => {
+			jest.useFakeTimers();
+			const result = {baseUrl: 'http://x', email: 'me@example.com', accessToken: 'new'};
+			const pairingDriver = {
+				start: async () => ({url: 'http://tv', code: '1234'}),
+				status: async () => ({state: 'approved' as const, result}),
+				cancel: async () => {},
+			};
+			const onAddPairedAccount = jest.fn(async () => ({success: true as const}));
+			renderPanel({problem: 'Your session has ended.', isRefused: true, pairingDriver, onAddPairedAccount});
+			fireEvent.click(screen.getByRole('button', {name: 'Sign in again'}));
+			fireEvent.click(screen.getByRole('tab', {name: 'Phone'}));
+			await act(async () => { await jest.advanceTimersByTimeAsync(10000); });
+			jest.useRealTimers();
+			expect(onAddPairedAccount).toHaveBeenCalledWith(result, 'a');
 		});
 	});
 

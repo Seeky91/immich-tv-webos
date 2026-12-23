@@ -25,7 +25,8 @@ interface AccountPanelProps {
 	defaultAccountId: string | null;
 	// Why the active account is not open, if it is not.
 	problem?: string;
-	// Its server answered, but no longer accepts its session or key: trying again is pointless.
+	// Its server answered, but no longer accepts its session or key. Trying again remains possible: the
+	// refusal may come from a proxy in front of Immich, for a moment.
 	isRefused?: boolean;
 	// Another account is being opened behind the panel.
 	isSwitching?: boolean;
@@ -202,6 +203,7 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 						problem={problem}
 						recoverLabel={isRefused ? signInLabel : 'Try again'}
 						onRecover={isRefused ? signInAgain : retry}
+						onRetry={isRefused ? retry : undefined}
 						isSwitching={isSwitching}
 						onSwitch={onSwitch}
 						onSetDefault={onSetDefault}
