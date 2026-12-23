@@ -12,7 +12,7 @@ test('a face blocked by the server policy is retried with CORS, then left as a p
 			<PeopleRibbon people={[{id: 'p1', name: 'Alice', assetCount: 0}]} selectedPersonId={null} onSelectPerson={() => {}} isLoading={false} />
 		</RepositoryProvider>,
 	);
-	const face = () => container.querySelector('img');
+	const face = () => document.querySelector('img');
 	expect(face()?.getAttribute('crossorigin')).toBeNull();
 	fireEvent.error(face()!);
 	expect(face()?.getAttribute('crossorigin')).toBe('anonymous');
