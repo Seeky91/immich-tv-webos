@@ -2,6 +2,7 @@ import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import Spotlight from '@enact/spotlight';
 import {spottableClass} from '@enact/spotlight/Spottable';
+import {slideshowSettings} from '../hooks/useSlideshowSettings';
 import type {AccountPanel} from '../views/AccountPanel/AccountPanel';
 import {simulateScreen} from '../testing/simulatedScreen';
 import App from './App';
@@ -66,7 +67,7 @@ beforeEach(() => {
 	simulateScreen();
 	jest.spyOn(console, 'error').mockImplementation(() => {});
 	Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'});
-	localStorage.setItem('immich_slideshow', JSON.stringify({intervalSeconds: 10, order: 'shuffle'}));
+	slideshowSettings.set({intervalSeconds: 10, order: 'shuffle'});
 	localStorage.setItem('immich_accounts', JSON.stringify({version: 2, accounts: [account('mum', 1), account('dad', 2)], defaultAccountId: null, lastActiveAccountId: 'mum'}));
 	status = 200;
 	asked = [];

@@ -8,6 +8,7 @@ import {APIError} from '../api/client';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import type {TimelineAsset, TimelineScope} from '../domain/types';
+import {slideshowSettings} from '../hooks/useSlideshowSettings';
 import {SCREEN, simulateScreen} from '../testing/simulatedScreen';
 import AlbumView from './AlbumView';
 import MainPanel from './MainPanel';
@@ -109,7 +110,7 @@ const choose = async (id: string) => {
 
 beforeEach(() => {
 	jest.useFakeTimers();
-	localStorage.clear();
+	slideshowSettings.set({intervalSeconds: 10, order: 'sequential'});
 	onBack.mockClear();
 	server = {late: new Map(), failing: new Set(), random: [], asked: []};
 	simulateScreen();
@@ -288,7 +289,7 @@ describe('a slideshow', () => {
 
 	describe('left on a photo of a month never loaded', () => {
 		const leaveOn = async (photo: TimelineAsset) => {
-			localStorage.setItem('immich_slideshow', JSON.stringify({intervalSeconds: 10, order: 'shuffle'}));
+			slideshowSettings.set({intervalSeconds: 10, order: 'shuffle'});
 			server.random = [photo];
 			await openPhotos();
 			await choose('2026-07#1');

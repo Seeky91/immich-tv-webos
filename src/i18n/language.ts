@@ -1,3 +1,4 @@
+import {createChoice} from '../utils/preference';
 import {createValueStore, useStoreValue} from '../utils/valueStore';
 import {en} from './en';
 import {fr} from './fr';
@@ -7,8 +8,8 @@ export const LANGUAGES = {en, fr};
 export type Language = keyof typeof LANGUAGES;
 /** 'tv' follows the TV. */
 export type LanguagePreference = 'tv' | Language;
+export const LANGUAGE_PREFERENCES: readonly LanguagePreference[] = ['tv', ...(Object.keys(LANGUAGES) as Language[])];
 
-const STORAGE_KEY = 'immich_language';
 const isLanguage = (value: string | null | undefined): value is Language => !!value && Object.prototype.hasOwnProperty.call(LANGUAGES, value);
 
 /** The app's language for a tag such as "fr-CA": English when it has no translation. */
@@ -30,18 +31,9 @@ function tvLanguage(): Language {
 	return languageFor((tag as string | undefined) ?? '');
 }
 
-function readPreference(): LanguagePreference {
-	try {
-		const saved = localStorage.getItem(STORAGE_KEY);
-		return isLanguage(saved) ? saved : 'tv';
-	} catch {
-		return 'tv';
-	}
-}
-
 const resolve = (preference: LanguagePreference): Language => (preference === 'tv' ? tvLanguage() : preference);
 
-const preferenceStore = createValueStore(readPreference());
+const preferenceStore = createChoice('immich_language', LANGUAGE_PREFERENCES, 'tv');
 const languageStore = createValueStore(resolve(preferenceStore.get()));
 
 const apply = () => {
@@ -55,11 +47,6 @@ document.addEventListener('webOSLocaleChange', apply);
 
 /** Applies at once: whatever uses `useT` or `useLanguage` renders again, nothing is mounted anew. */
 export function setLanguagePreference(preference: LanguagePreference): void {
-	try {
-		localStorage.setItem(STORAGE_KEY, preference);
-	} catch {
-		// Storage unavailable: the choice still applies for this session.
-	}
 	preferenceStore.set(preference);
 	apply();
 }

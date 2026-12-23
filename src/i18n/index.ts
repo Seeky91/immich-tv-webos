@@ -1,7 +1,7 @@
 import {currentPack, LANGUAGES, useLanguage, type Language} from './language';
 import type {LanguagePack, MessageKey, Translate} from './types';
 
-export {LANGUAGES, getLanguage, setLanguagePreference, useLanguage, useLanguagePreference} from './language';
+export {LANGUAGES, LANGUAGE_PREFERENCES, getLanguage, setLanguagePreference, useLanguage, useLanguagePreference} from './language';
 export type {Language, LanguagePreference} from './language';
 export type {LabelKey, MessageKey, Translate} from './types';
 

@@ -5,6 +5,7 @@ import {platformBack} from '@enact/webos/application';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import type {Album} from '../domain/types';
+import {albumSort} from '../hooks/useAlbumSort';
 import type {DetailView} from '../types/navigation';
 import {forceFocus} from '../utils/spotlight';
 import AlbumsPanel from './AlbumsPanel';
@@ -210,7 +211,7 @@ describe('AlbumsPanel list tools', () => {
 
 	beforeEach(() => {
 		jest.useFakeTimers();
-		localStorage.clear();
+		albumSort.set('latest');
 		(forceFocus as jest.Mock).mockClear();
 		(platformBack as jest.Mock).mockClear();
 	});

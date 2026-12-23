@@ -4,6 +4,7 @@ import {RepositoryProvider} from '../../domain/RepositoryContext';
 import type {PhotoRepository} from '../../domain/PhotoRepository';
 import {createSlideshowPlaylist, SlideshowPlaylist} from '../../domain/slideshow';
 import type {TimelineAsset} from '../../domain/types';
+import {slideshowSettings} from '../../hooks/useSlideshowSettings';
 import {Slideshow} from './Slideshow';
 
 jest.mock('../../domain/slideshow', () => ({...jest.requireActual('../../domain/slideshow'), createSlideshowPlaylist: jest.fn()}));
@@ -46,7 +47,7 @@ const failPending = async (from: number) => {
 
 beforeEach(() => {
 	jest.useFakeTimers();
-	localStorage.clear();
+	slideshowSettings.set({intervalSeconds: 10, order: 'sequential'});
 	mockIsOsdVisible = true;
 	playlist = makePlaylist();
 	(createSlideshowPlaylist as jest.Mock).mockReset().mockReturnValue(playlist);

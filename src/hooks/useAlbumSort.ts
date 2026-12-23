@@ -1,29 +1,7 @@
-import {useCallback, useState} from 'react';
-import {ALBUM_SORTS, type AlbumSort} from '../domain/albumList';
+import {ALBUM_SORTS} from '../domain/albumList';
+import {createChoice} from '../utils/preference';
+import {useStoreValue} from '../utils/valueStore';
 
-const STORAGE_KEY = 'immich_album_sort';
-const DEFAULT_SORT: AlbumSort = 'latest';
+export const albumSort = createChoice('immich_album_sort', ALBUM_SORTS, 'latest');
 
-function readSort(): AlbumSort {
-	try {
-		const saved = localStorage.getItem(STORAGE_KEY);
-		return ALBUM_SORTS.find((sort) => sort === saved) ?? DEFAULT_SORT;
-	} catch {
-		return DEFAULT_SORT;
-	}
-}
-
-export const useAlbumSort = () => {
-	const [sort, setSort] = useState(readSort);
-
-	const updateSort = useCallback((next: AlbumSort) => {
-		try {
-			localStorage.setItem(STORAGE_KEY, next);
-		} catch {
-			// Storage unavailable: the choice still applies for this session.
-		}
-		setSort(next);
-	}, []);
-
-	return [sort, updateSort] as const;
-};
+export const useAlbumSort = () => [useStoreValue(albumSort), albumSort.set] as const;
