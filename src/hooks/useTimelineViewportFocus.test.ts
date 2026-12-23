@@ -171,6 +171,23 @@ describe('useTimelineViewportFocus', () => {
 		expect(event.defaultPrevented).toBe(true);
 	});
 
+	// A month that loads between the two would be placed around where the page was.
+	test('the page is already where it will stay when the next photo gets the focus', () => {
+		const {viewport, cards} = makeViewport(makeRect(240, 500, 200, 150), makeRect(240, 900, 200, 150));
+		viewport.scrollTop = 1000;
+		jest.spyOn(Spotlight, 'getCurrent').mockReturnValue(cards[0] as never);
+		const focus = jest.spyOn(Spotlight, 'focus').mockImplementation(() => {
+			expect(viewport.scrollTop).toBe(1346);
+			return true;
+		});
+
+		renderHook(() => useTimelineViewportFocus({enabled: true, viewportRef: {current: viewport}}));
+		pressKey('ArrowDown', 40);
+
+		expect(focus).toHaveBeenCalledWith(cards[1]);
+		expect(viewport.scrollTop).toBe(1346);
+	});
+
 	test('keeps Down inside the grid when no row below is there yet', () => {
 		const {viewport, cards} = makeViewport(makeRect(240, 500, 200, 150));
 		viewport.scrollTop = 5000;

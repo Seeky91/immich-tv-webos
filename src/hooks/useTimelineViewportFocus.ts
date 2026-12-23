@@ -234,9 +234,10 @@ function scrollCardIntoView(el: HTMLElement, viewport: HTMLElement): void {
 }
 
 // Spotlight refuses programmatic focus while the pointer is visible (also on desktop): enter
-// 5-way first.
+// 5-way first. The scroll comes before the focus: the grid notes where it is as a photo gets the
+// focus, and keeps that place if a month loads right then.
 function focusCard(el: HTMLElement, viewport: HTMLElement): void {
+	scrollCardIntoView(el, viewport);
 	spotlight.setPointerMode(false);
 	spotlight.focus(el);
-	scrollCardIntoView(el, viewport);
 }
