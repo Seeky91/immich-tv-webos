@@ -43,7 +43,8 @@ function findTexts(node: ts.Node): string[] {
 	return [...texts.map((text) => text.trim()).filter((text) => HAS_WORD.test(text) && !UNTRANSLATED.includes(text)), ...childrenOf(node).flatMap(findTexts)];
 }
 
-const findHardCodedTexts = (code: string): string[] => [...new Set(findTexts(ts.createSourceFile('file.tsx', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)))];
+// The extension matters: `<T>(a: T) => a` is a component to a .tsx file.
+const findHardCodedTexts = (code: string, path = 'file.tsx'): string[] => [...new Set(findTexts(ts.createSourceFile(path, code, ts.ScriptTarget.Latest, true)))];
 
 const sourcesIn = (dir: string): string[] =>
 	readdirSync(dir).flatMap((name) => {
@@ -70,6 +71,6 @@ test.each([
 test('every text of the app is in src/i18n', () => {
 	const found = sourcesIn('src')
 		.filter((path) => !path.startsWith(join('src', 'i18n')))
-		.flatMap((path) => findHardCodedTexts(readFileSync(path, 'utf8')).map((text) => `${path}: ${text}`));
+		.flatMap((path) => findHardCodedTexts(readFileSync(path, 'utf8'), path).map((text) => `${path}: ${text}`));
 	expect(found).toEqual([]);
 });
