@@ -10,6 +10,8 @@ export interface TimelineAsset {
 	durationSeconds: number | null;
 	city?: string | null;
 	country?: string | null;
+	// Just sent to the server, which has not made its thumbnail yet.
+	isThumbnailPending?: boolean;
 }
 
 export interface TimelineBucket {

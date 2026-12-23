@@ -91,6 +91,7 @@ function transformColumnarResponse(columnar: ColumnarAssetResponse): TimelineAss
 		durationSeconds: toDurationSeconds(columnar.duration[i]),
 		city: columnar.city?.[i],
 		country: columnar.country?.[i],
+		isThumbnailPending: columnar.thumbhash?.[i] === null,
 	}));
 }
 

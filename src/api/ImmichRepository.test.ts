@@ -56,8 +56,21 @@ describe('ImmichRepository timeline endpoints', () => {
 			signal: controller.signal,
 		});
 		expect(assets).toEqual([
-			{id: 'march', type: 'IMAGE', ratio: 1.5, localDateTime: '2026-03-14T10:00:00.000Z', durationSeconds: null},
+			{id: 'march', type: 'IMAGE', ratio: 1.5, localDateTime: '2026-03-14T10:00:00.000Z', durationSeconds: null, isThumbnailPending: false},
 		]);
+	});
+
+	test('getBucketAssets tells the photos whose thumbnail the server has not made yet', async () => {
+		const fetch = jest.fn().mockResolvedValue({
+			id: ['received', 'ready'],
+			isImage: [true, true],
+			ratio: [1, 1],
+			fileCreatedAt: ['2026-03-14T10:00:00.000Z', '2026-03-14T09:00:00.000Z'],
+			duration: [null, null],
+			thumbhash: [null, 'abc'],
+		});
+		const assets = await repoWithFetch(fetch).getBucketAssets('2026-03-01');
+		expect(assets.map((a) => a.isThumbnailPending)).toEqual([true, false]);
 	});
 
 	// Same filters as the web client on each page. Albums stay unfiltered (archived assets show inside
@@ -122,7 +135,7 @@ describe('ImmichRepository timeline endpoints', () => {
 
 		const assets = await repoWithFetch(fetch).getBucketAssets('2026-03-01');
 
-		expect(assets[0]).toEqual({id: 'legacy', type: 'VIDEO', ratio: 1.78, localDateTime: '2026-03-01T00:30:00.000Z', durationSeconds: 4});
+		expect(assets[0]).toEqual({id: 'legacy', type: 'VIDEO', ratio: 1.78, localDateTime: '2026-03-01T00:30:00.000Z', durationSeconds: 4, isThumbnailPending: false});
 	});
 
 	test('reconstructs localDateTime byte-identically to toISOString across offset kinds', async () => {

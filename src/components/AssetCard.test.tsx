@@ -57,6 +57,15 @@ describe('AssetCard image failures', () => {
 		expect(screen.getByAltText('').getAttribute('src')).toBe('/other-account/next');
 	});
 
+	test('tries again once the server has made the thumbnail of a photo it has just received', () => {
+		const {rerender} = render(card({...asset, isThumbnailPending: true}));
+		fireEvent.error(screen.getByAltText(''));
+		fireEvent.error(screen.getByAltText(''));
+		expect(screen.getByLabelText('Preview unavailable')).toBeTruthy();
+		rerender(card({...asset, isThumbnailPending: false}));
+		expect(screen.getByAltText('').getAttribute('src')).toBe('/thumbnail/video');
+	});
+
 	test('cancels a thumbnail still downloading when its card unmounts, keeps a loaded one', () => {
 		const {unmount} = render(card());
 		const pending = screen.getByAltText('');

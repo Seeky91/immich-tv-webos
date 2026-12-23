@@ -23,8 +23,9 @@ const UnavailablePreview: React.FC = () => {
 	);
 };
 
-// Mounted by URL so a recycled card or an account switch gets a fresh attempt. Only request
-// the larger preview after a thumbnail fails; never loop retries for missing server media.
+// Mounted by URL so a recycled card or an account switch gets a fresh attempt, as does a photo just
+// sent to the server once its thumbnail is there. Only request the larger preview after a thumbnail
+// fails; never loop retries for missing server media.
 const AssetThumbnail: React.FC<{thumbnailUrl: string; assetId: string}> = ({thumbnailUrl, assetId}) => {
 	const repository = useRepository();
 	const [attempt, setAttempt] = useState<'thumbnail' | 'preview' | 'unavailable'>('thumbnail');
@@ -68,7 +69,7 @@ export const AssetCard: React.FC<AssetCardProps> = React.memo(({asset, onSelect,
 
 	return (
 		<SpottableDiv className={css.assetCard} style={style} onClick={handleClick} data-asset-id={asset.id}>
-			<AssetThumbnail key={thumbnailUrl} thumbnailUrl={thumbnailUrl} assetId={asset.id} />
+			<AssetThumbnail key={`${thumbnailUrl}${asset.isThumbnailPending ? '#pending' : ''}`} thumbnailUrl={thumbnailUrl} assetId={asset.id} />
 
 			{isVideo && (
 				<div className={css.videoBadge}>
