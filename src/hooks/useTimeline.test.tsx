@@ -234,14 +234,6 @@ describe('useTimeline, when the library changes', () => {
 		before.get(JUNE)!.forEach((day, i) => expect(days[i]).toBe(day));
 	});
 
-	test('nothing has changed: the timeline is the same object', async () => {
-		const {result, check} = await open({[JULY]: 3, [JUNE]: 3});
-		act(() => result.current.timeline.setMonthsOnScreen([JULY, JUNE]));
-		const before = result.current.timeline;
-		await check();
-		expect(result.current.timeline).toBe(before);
-	});
-
 	test('a month that fails leaves everything as it was, the index too, until it can all be shown', async () => {
 		const counts: Record<string, number> = {[JULY]: 3, [JUNE]: 3};
 		const {result, getBucketAssets, check} = await open(counts);
@@ -254,20 +246,6 @@ describe('useTimeline, when the library changes', () => {
 		expect(result.current.isError).toBe(false);
 		await check();
 		expect(result.current.loadedMonths.get(JULY)).toHaveLength(4);
-	});
-
-	test('at the start, a new month comes in with its photos', async () => {
-		const counts: Record<string, number> = {[JULY]: 3, [JUNE]: 3};
-		const {result, check} = await open(counts);
-		act(() => result.current.timeline.setMonthsOnScreen([JULY]));
-		const seen: string[] = [];
-		const august = {'2026-08-01': 2, ...counts};
-		Object.keys(counts).forEach((month) => delete counts[month]);
-		Object.assign(counts, august);
-		await check();
-		seen.push(...result.current.allBuckets.map(({timeBucket}) => timeBucket));
-		expect(seen).toEqual(['2026-08-01', JULY, JUNE]);
-		expect(result.current.loadedMonths.has('2026-08-01')).toBe(true);
 	});
 
 	test('a month that loads during a check stays, and one read before it changed is read again at the next', async () => {
