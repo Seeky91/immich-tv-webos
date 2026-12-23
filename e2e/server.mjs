@@ -4,7 +4,7 @@ import {Buffer} from 'node:buffer';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {extname, join, normalize} from 'node:path';
-import {albums, numberOf, people, photos, SEARCHES, users, VIDEO_SECONDS} from './library.mjs';
+import {albums, numberOf, partners, people, photos, SEARCHES, users, VIDEO_SECONDS} from './library.mjs';
 
 const LATENCY_MS = 15;
 const CONTENT_TYPES = {
@@ -26,6 +26,9 @@ const CORS = {
 };
 // The permissions the README asks for an API key. Asking for more would lock out the keys already in use.
 const KEY_PERMISSIONS = new Set(['user.read', 'asset.read', 'asset.view', 'album.read', 'person.read']);
+
+const PUBLIC = null;
+const VERSIONS = {2: {major: 2, minor: 7, patch: 5}, 3: {major: 3, minor: 4, patch: 3}, 4: {major: 4, minor: 0, patch: 1}};
 
 const clip = await readFile(new URL('./clip.mp4', import.meta.url));
 
@@ -56,8 +59,6 @@ function drawPhoto(photo, size) {
 	const [width, height] = photo.ratio >= 1 ? [short * photo.ratio, short] : [short, short / photo.ratio];
 	return drawPicture(photo.number, Math.round(width), Math.round(height), (photo.number * 47) % 360);
 }
-
-const VERSIONS = {2: {major: 2, minor: 7, patch: 5}, 3: {major: 3, minor: 4, patch: 3}, 4: {major: 4, minor: 0, patch: 1}};
 
 /** The API of one major version, for one signed-in user. Each route: method, path, permission a key needs, answer. */
 function createRoutes(version) {
@@ -104,8 +105,9 @@ function createRoutes(version) {
 		const album = query.get('albumId') && findAlbum(user, query.get('albumId'));
 		const person = people.find(({id}) => id === query.get('personId'));
 		const [visibility, isFavorite] = [query.get('visibility'), query.has('isFavorite')];
-		if (query.get('withPartners') === 'true' && (visibility !== 'timeline' || isFavorite)) throw new HttpError(400, 'withPartners is only supported for non-archived, non-trashed, non-favorited assets');
-		const found = (album?.photos ?? person?.photos ?? photos.filter(({owner}) => owner === user)).filter(
+		const withPartners = query.get('withPartners') === 'true';
+		if (withPartners && (visibility !== 'timeline' || isFavorite)) throw new HttpError(400, 'withPartners is only supported for non-archived, non-trashed, non-favorited assets');
+		const found = (album?.photos ?? person?.photos ?? photos.filter(({owner}) => owner === user || (withPartners && owner === partners.get(user)))).filter(
 			(photo) => (!visibility || photo.isArchived === (visibility === 'archive')) && (!isFavorite || photo.isFavorite)
 		);
 		if (isByDateAdded(query)) return found.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
@@ -116,6 +118,7 @@ function createRoutes(version) {
 	const searchResults = (found) => ({assets: {count: found.length, items: found.map((photo) => describePhoto(photo)), nextPage: null}});
 
 	return [
+		['GET', '/server/version', PUBLIC, () => VERSIONS[version]],
 		['GET', '/users/me', 'user.read', ({user}) => ({id: user.id, name: user.name, email: user.email})],
 		['GET', '/timeline/buckets', 'asset.read', (request) => {
 			const counts = new Map();
@@ -177,11 +180,12 @@ function createRoutes(version) {
 			return searchResults(searched(photos.filter((photo) => (city === undefined || photo.place?.city === city) && (type !== 'VIDEO' || photo.isVideo)), request));
 		}],
 		['POST', '/search/smart', 'asset.read', (request) => searchResults(searched(SEARCHES[request.body.query] ?? [], request))],
-		// Only draws among the user's own photos, even in a shared album. Always in the same order here.
+		// Only draws among the photos of the user and of their partners, even in a shared album. Always in the same order here.
 		['POST', '/search/random', 'asset.read', (request) => {
 			const {albumIds, personIds, size, type} = request.body;
 			const source = albumIds ? findAlbum(request.user, albumIds[0]).photos : personIds ? people.find(({id}) => id === personIds[0]).photos : photos;
-			const drawn = searched(source, request).filter((photo) => type !== 'IMAGE' || isImage(photo));
+			const owners = [request.user, partners.get(request.user)];
+			const drawn = owners.flatMap((user) => searched(source, {...request, user})).filter((photo) => type !== 'IMAGE' || isImage(photo));
 			return drawn.slice().sort((a, b) => ((a.number * 7919) % 1009) - ((b.number * 7919) % 1009)).slice(0, size).map((photo) => describePhoto(photo));
 		}],
 		['GET', '/assets/:id/thumbnail', 'asset.view', ({id, query}) => {
@@ -249,17 +253,13 @@ function createApi(version, problems, delays, outages) {
 				sendJson(201, signIn(body));
 				return;
 			}
-			if (`${request.method} ${pathname}` === 'GET /api/server/version') {
-				sendJson(200, VERSIONS[version]);
-				return;
-			}
 			const {user, hasKey} = authenticate(request.headers, query);
 			const route = routes.find(({method, pattern}) => method === request.method && pattern.test(pathname));
 			if (!route) {
 				problems.push(`the fake server doesn't know ${request.method} ${pathname}: add it to e2e/server.mjs`);
 				throw new HttpError(404, `Cannot ${request.method} ${pathname}`);
 			}
-			if (hasKey && !KEY_PERMISSIONS.has(route.permission)) throw new HttpError(403, `Missing required permission: ${route.permission}`);
+			if (hasKey && route.permission !== PUBLIC && !KEY_PERMISSIONS.has(route.permission)) throw new HttpError(403, `Missing required permission: ${route.permission}`);
 			const result = route.answer({user, query, body, id: route.pattern.exec(pathname)[1]});
 			if (!result.content) {
 				sendJson(200, result);

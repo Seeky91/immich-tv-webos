@@ -92,6 +92,9 @@ export const albums = [
 // What the smart search knows: any other text finds nothing.
 export const SEARCHES = {beach: alicePhotos.filter(({number}) => number % 10 === ARCHIVED)};
 
+// Whose photos each user also sees among their own.
+export const partners = new Map();
+
 const lists = [photos, ...albums.map((album) => album.photos), ...people.map((person) => person.photos), ...Object.values(SEARCHES)];
 const atFirst = lists.map((list) => list.slice());
 const FIRST_NEW_NUMBER = 9000;
@@ -116,8 +119,13 @@ export const changes = {
 	sort(name, order) {
 		albums.find((album) => album.name === name).order = order;
 	},
+	/** `owner` shares every photo with `user`, as a partner. */
+	sharePhotos(owner, user) {
+		partners.set(user, owner);
+	},
 	undo() {
 		for (const album of albums) delete album.order;
+		partners.clear();
 		lists.forEach((list, i) => list.splice(0, list.length, ...atFirst[i]));
 		newNumber = FIRST_NEW_NUMBER;
 	},

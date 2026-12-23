@@ -56,6 +56,7 @@ export function installProbe() {
 			label: element.getAttribute('aria-label') || textsIn(element).join(' '),
 			role: element.getAttribute('role') || element.tagName.toLowerCase(),
 			value: element.getAttribute('aria-valuetext'),
+			isChecked: element.getAttribute('aria-checked') === 'true',
 			isVisible: isVisible(element),
 			hasPicture: images.length > 0 && images.every((image) => image.naturalWidth > 0),
 			box: {left, top, right, bottom},
@@ -71,6 +72,8 @@ export function installProbe() {
 	probe.photos = () => all('[data-asset-id]').filter(isVisible).map(describe);
 	/** The control on screen that shows this text, or null. */
 	probe.control = (name) => controls().filter(isNamed(name)).map(describe)[0] || null;
+	/** The date rail on screen, or null. */
+	probe.monthRail = () => controls().filter((element) => element.getAttribute('role') === 'scrollbar').map(describe)[0] || null;
 	/** The input under this label. */
 	probe.field = (name) => all('label').filter((label) => isVisible(label) && clean(label.textContent) === name).map((label) => describe(label.parentElement.querySelector('.spottable')))[0] || null;
 	/** Every text on screen, in the order of the page. */

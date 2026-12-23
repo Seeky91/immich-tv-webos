@@ -41,6 +41,12 @@ async function openView(tv, name) {
 	});
 }
 
+/** Opens Settings on a category. The focus stays on it. */
+async function openSettings(tv, category) {
+	await openView(tv, 'Settings');
+	await tv.goTo(category, 'vertically');
+}
+
 async function openAlbum(tv, name) {
 	await openView(tv, 'Albums');
 	await tv.choose(name);
@@ -787,6 +793,281 @@ export const journeys = {
 		const {accounts} = await tv.stored('immich_accounts');
 		if (accounts.length) throw new Error(`${accounts.length} account still stored`);
 		await expectBackToLeave(tv, 'the welcome screen');
+	},
+
+	async 'around the settings'(tv, server) {
+		await openPhotos(tv, server);
+		await openView(tv, 'Settings');
+		await tv.press('right');
+		await tv.expectFocus('Accounts');
+		await tv.expectText('Manage accounts');
+		// Each category shows its options as the focus goes by.
+		for (const [category, option] of [['Display', 'Thumbnail size'], ['Slideshow', 'Time per photo'], ['Language and region', 'Time format'], ['About and help', 'Test the connection']]) {
+			await tv.press('down');
+			await tv.expectFocus(category);
+			await tv.expectText(option);
+		}
+		await tv.press('down');
+		await tv.expectFocus('About and help');
+		await tv.press('up up up');
+		await tv.expectFocus('Display');
+
+		// Right goes in, on the choice made. Down and up stay among the options, left and Back return to the category.
+		await tv.press('right');
+		await tv.expectFocus('Thumbnail size Medium');
+		await tv.press('up');
+		await tv.expectFocus('Thumbnail size Medium');
+		for (const option of ['Photos from partners', 'Date and place on the photo', 'Play videos Auto', 'Reduce motion', 'Reduce motion']) {
+			await tv.press('down');
+			await tv.expectFocus(option);
+		}
+		await tv.press('left');
+		await tv.expectFocus('Display');
+		await tv.press('ok');
+		await tv.expectFocus('Reduce motion');
+		await tv.press('back');
+		await tv.expectFocus('Display');
+		await expectBackToLeave(tv, 'the settings');
+		await tv.press('left');
+		await tv.expectFocus('Settings');
+
+		await tv.press('right');
+		await tv.goTo('Accounts', 'vertically');
+		await tv.press('right ok');
+		await tv.expectText('Add account');
+		await tv.press('back');
+		await tv.expectFocus('Manage accounts');
+	},
+
+	async 'thumbnails of another size'(tv, server) {
+		await openPhotos(tv, server);
+		await tv.hold('down', 2500);
+		await tv.wait(1500);
+		const monthInRail = async () => (await tv.monthRail()).value;
+		const isRailRight = async () => {
+			const [top] = await tv.photos();
+			return (await monthInRail()) === monthOf(top.photo) || `${await monthInRail()}, not ${monthOf(top.photo)}`;
+		};
+		/** Goes to the menu, and answers the last photo in focus on the way. */
+		const leavePhotos = async () => {
+			let last = null;
+			for (let focus = await tv.settle(); focus.photo !== null; focus = await tv.settle()) {
+				last = focus.photo;
+				await tv.press('left');
+			}
+			return (await tv.photos()).find(({photo}) => photo === last);
+		};
+		const heights = {};
+		const counts = {};
+		for (const size of ['Small', 'Large', 'Medium']) {
+			const {photo, box} = await leavePhotos();
+			await openSettings(tv, 'Display');
+			await tv.press('right');
+			await tv.goTo(size);
+			await tv.press('ok');
+			await tv.expect(`${size} as the size chosen`, async () => (await tv.focus()).isChecked);
+			await openView(tv, 'Photos');
+			await expectPhoto(tv, photo);
+			const now = (await tv.photos()).find((candidate) => candidate.photo === photo).box;
+			if (Math.abs(now.top - box.top) > 2) throw new Error(`${size}: photo ${photo} went from ${box.top} to ${now.top}`);
+			heights[size] = now.bottom - now.top;
+			counts[size] = (await tv.photos()).length;
+			await tv.expect('the date rail on the month on screen', isRailRight);
+			await tv.expect('every photo on screen to load', async () => (await tv.photos()).every(({hasPicture}) => hasPicture));
+			await tv.press('right');
+			await tv.expectFocusOnPhoto(photo);
+			await tv.hold('down', 1000);
+			await tv.settle();
+			await tv.expect('the date rail to follow', isRailRight);
+			await tv.expectFocusOnPhoto((await tv.focus()).photo);
+		}
+		if (!(heights.Small < heights.Medium && heights.Medium < heights.Large)) throw new Error(`heights: ${JSON.stringify(heights)}`);
+		if (!(counts.Small > counts.Medium && counts.Medium > counts.Large)) throw new Error(`photos on screen: ${JSON.stringify(counts)}`);
+		await tv.relaunch();
+		await expectPhoto(tv, 0);
+		await openSettings(tv, 'Display');
+		await tv.press('right');
+		await tv.expectFocus('Thumbnail size Medium');
+	},
+
+	async 'photos of a partner'(tv, server) {
+		changes.sharePhotos(bob, alice);
+		const [first] = photos.filter(({owner}) => owner === bob);
+		await openPhotos(tv, server, {immich_slideshow: {intervalSeconds: 5, order: 'shuffle'}});
+		const goToJune = async () => {
+			for (let i = 0; i < 10 && (await tv.settle()).role !== 'scrollbar'; i++) await tv.press('right');
+			for (let i = 0; i < 36 && (await tv.focus()).value !== 'Jun 2024'; i++) await tv.press((await tv.focus()).value > '' ? 'down' : 'up');
+			await tv.press('ok left');
+			await tv.expect('the photos of June 2024', async () => (await tv.photos()).some(({photo}) => monthOf(photo) === 'Jun 2024'));
+		};
+		await goToJune();
+		await tv.expect('photos of both', async () => {
+			const numbers = numbersIn(await tv.photos());
+			return numbers.some(isBobs) && numbers.some(isAlices);
+		});
+		await openSettings(tv, 'Display');
+		await tv.press('right');
+		await tv.choose('Photos from partners', 'vertically');
+		await tv.expect('the switch off', async () => !(await tv.focus()).isChecked);
+		await openView(tv, 'Photos');
+		await tv.expect('the photos of June 2024', async () => (await tv.photos()).some(({photo}) => monthOf(photo) === 'Jun 2024'));
+		await expectPhotosOf(tv, isAlices, 'Alice');
+
+		// The slideshow at random too: the server would draw among those of Bob.
+		await tv.press('right ok');
+		await tv.expect('a photo on the whole screen', async () => !!(await tv.picture()));
+		await tv.press('down');
+		await tv.chooseIcon('Slideshow');
+		await tv.expectText('Pause');
+		// Once the controls have faded out, right goes to the next photo.
+		await tv.expectNoText('Pause');
+		const shown = new Set();
+		for (let i = 0; i < 12; i++) {
+			await tv.wait(400);
+			const picture = await tv.picture();
+			if (picture) shown.add(picture.photo);
+			await tv.press('right');
+		}
+		if (shown.size < 3 || [...shown].some(isBobs)) throw new Error(`the slideshow showed ${[...shown].join(', ')}`);
+		await tv.press('back back');
+
+		await tv.relaunch();
+		await expectPhoto(tv, 0);
+		await openSettings(tv, 'Display');
+		await tv.press('right');
+		await tv.choose('Photos from partners', 'vertically');
+		await openView(tv, 'Photos');
+		await expectPhoto(tv, 0);
+		await tv.press('right');
+		await goToJune();
+		await expectPhoto(tv, first.number);
+	},
+
+	async 'settings of the viewer'(tv, server) {
+		const [photo, video] = album('Concert');
+		const time = `${Number(photoOf(photo).takenAt.slice(11, 13)) - 12}:00 PM`;
+		await openPhotos(tv, server);
+		await openSettings(tv, 'Display');
+		await tv.press('right');
+		await tv.goTo('On OK', 'vertically');
+		await tv.press('ok');
+		await openSettings(tv, 'Language and region');
+		await tv.press('right');
+		await tv.goTo('12 h', 'vertically');
+		await tv.press('ok');
+
+		await openAlbum(tv, 'Concert');
+		await tv.press('ok');
+		await tv.expectText(time);
+		await tv.press('right');
+		await tv.expectPicture(video);
+		// The controls fade out: OK plays the video all the same, at the first press.
+		await tv.wait(5000);
+		if (await tv.video()) throw new Error('the video did not wait');
+		await tv.press('ok');
+		await tv.expect('the video to play', async () => {
+			const seen = await tv.video();
+			return !!seen && seen.photo === video && !seen.isPaused && seen.time > 0.3;
+		});
+		await tv.press('ok ok');
+		await tv.expect('the video to pause', async () => (await tv.video()).isPaused);
+		await tv.press('back back');
+		await tv.expectFocusOnPhoto(video);
+		await tv.press('back');
+
+		await openSettings(tv, 'Display');
+		await tv.press('right');
+		await tv.choose('Date and place on the photo', 'vertically');
+		await openAlbum(tv, 'Concert');
+		await tv.press('ok');
+		await tv.expectText('1 / 3');
+		await tv.expectNoText(time);
+	},
+
+	async 'settings of the slideshow'(tv, server) {
+		const [first, second] = album('Lighthouse');
+		await openPhotos(tv, server);
+		await openSettings(tv, 'Slideshow');
+		await tv.press('right');
+		await tv.expectFocus('Time per photo 10 s');
+		await tv.choose('5 s');
+		await openAlbum(tv, 'Lighthouse');
+		await tv.choose('Slideshow', 'vertically');
+		await tv.expectPicture(first);
+		await tv.expectText('5 s');
+		await tv.expect('the next photo by itself', async () => (await tv.picture())?.photo === second, 8000);
+		// Its own buttons still change them.
+		await tv.press('ok');
+		await tv.chooseIcon('Shuffle off');
+		await tv.expect('the order in the storage', async () => (await tv.stored('immich_slideshow')).order === 'shuffle');
+		await tv.press('back back');
+		await openSettings(tv, 'Slideshow');
+		await tv.press('right down');
+		await tv.expectFocus('Order Shuffle');
+		await tv.expect('the order chosen', async () => (await tv.focus()).isChecked);
+	},
+
+	async 'another language'(tv, server) {
+		await openPhotos(tv, server);
+		await openSettings(tv, 'Language and region');
+		await tv.press('right');
+		await tv.expectFocus('Language TV language');
+		await tv.choose('Français');
+		await tv.expectText('Réglages');
+		await tv.expectText('Langue et région');
+		await tv.expectFocus('Langue Français');
+		await tv.relaunch();
+		await tv.expectText('Recherche');
+		await openView(tv, 'Réglages');
+		await tv.goTo('Langue et région', 'vertically');
+		await tv.press('right');
+		await tv.expectFocus('Langue Français');
+		await tv.choose('Langue de la TV');
+		await tv.expectText('Settings');
+	},
+
+	async 'less motion'(tv, server) {
+		await openPhotos(tv, server);
+		const widthOf = async (number) => {
+			const {box} = (await tv.photos()).find(({photo}) => photo === number);
+			return Math.round(box.right - box.left);
+		};
+		const growth = async () => {
+			await tv.wait(400);
+			const inFocus = await widthOf(0);
+			await tv.press('right');
+			await tv.wait(400);
+			const before = inFocus - (await widthOf(0));
+			await tv.press('left');
+			await tv.expectFocusOnPhoto(0);
+			return before;
+		};
+		if (!((await growth()) > 0)) throw new Error('the photo in focus does not grow');
+		await openSettings(tv, 'Display');
+		await tv.press('right');
+		await tv.choose('Reduce motion', 'vertically');
+		await openView(tv, 'Photos');
+		await tv.press('right');
+		await tv.expectFocusOnPhoto(0);
+		if ((await growth()) !== 0) throw new Error('the photo in focus still grows');
+	},
+
+	async 'connection test'(tv, server) {
+		await openPhotos(tv, server);
+		await openSettings(tv, 'About and help');
+		await tv.expect('the version of the server', async () => (await tv.texts()).some((text) => /^[234]\.\d+\.\d+$/.test(text)));
+		await tv.expect('its answer', async () => (await tv.texts()).some((text) => /^The server answers in \d+ ms$/.test(text)));
+		await tv.press('right');
+		await tv.expectFocus('Test the connection');
+		server.outages.add('/server/version');
+		await tv.press('ok');
+		await tv.expectText('Server unavailable. Please try again later.');
+		server.outages.clear();
+		server.delays.set('/server/version', 700);
+		await tv.press('ok');
+		await tv.expectText('Testing…');
+		await tv.expect('its answer', async () => (await tv.texts()).some((text) => /^The server answers in [789]\d\d ms$/.test(text)));
+		await tv.expectFocus('Test the connection');
 	},
 
 	async 'a TV in French'(tv, server) {

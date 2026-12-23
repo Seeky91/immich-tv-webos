@@ -154,6 +154,8 @@ export function createRemote(send, {appUrl}) {
 		control: (name) => look('control', name),
 		exits: () => evaluate('window.__probe.exits'),
 		errors: () => evaluate('window.__probe.errors'),
+		/** Where the date rail is, whatever has the focus. */
+		monthRail: () => look('monthRail'),
 		stored: async (key) => JSON.parse(await evaluate(`localStorage.getItem(${JSON.stringify(key)})`)),
 
 		/** Starts the app on a TV that remembers only this. */
