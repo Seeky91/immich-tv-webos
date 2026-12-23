@@ -357,6 +357,14 @@ describe('nothing moves under the eyes of the user', () => {
 		expect(focusedPhoto()).toBe('2026-04-20#0');
 	});
 
+	test('the last photos of the library deleted, more than a screen of them: the last one left takes the focus', async () => {
+		await openPhotos();
+		await goTo('2026-02-10');
+		deletePhotos(...['2026-02', '2026-03', '2026-04'].flatMap((month) => takePhotos(month).map(({id}) => id)));
+		await comeBack();
+		expect(focusedPhoto()).toBe('2026-05-10#4');
+	});
+
 	test('the focus stays where the user has put it, out of the photos', async () => {
 		await openPhotos();
 		const menu = screen.getByText('Search').closest<HTMLElement>(`.${spottableClass}`)!;

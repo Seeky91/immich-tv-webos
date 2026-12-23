@@ -187,7 +187,9 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 	const headerHeight = ri.scale(BUCKET_HEADER_HEIGHT_PX);
 	const scrollTop = useMemo(() => {
 		if (scroll.geometry === geometry || isNewStart(scroll.geometry, geometry, scroll.top, headerHeight)) return scroll.top;
-		return anchoredScrollTop(scroll.geometry, geometry, scroll.top, viewportHeight, scroll.focusedDay);
+		const anchored = anchoredScrollTop(scroll.geometry, geometry, scroll.top, viewportHeight, scroll.focusedDay);
+		// No further than the end, where the browser stops: photos may have gone from there.
+		return Math.min(anchored, Math.max(0, geometry.totalHeight - viewportHeight));
 	}, [scroll, geometry, viewportHeight, headerHeight]);
 	const setFocusedDay = useCallback((day: string | null) => {
 		const node = scrollRef.current;

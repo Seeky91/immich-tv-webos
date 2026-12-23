@@ -19,11 +19,17 @@ export function simulateScreen(): void {
 	jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) { return boxOf(this); });
 	jest.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(SCREEN.height);
 	const offsets = new WeakMap<Element, number>();
-	jest.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(function (this: Element) { return offsets.get(this) ?? 0; });
-	jest.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(function (this: Element, value: number) {
-		offsets.set(this, Math.max(0, Math.floor(value)));
-		window.setTimeout(() => this.dispatchEvent(new Event('scroll')), 5);
-	});
+	const scrollTo = (element: Element, offset: number) => {
+		const content = element.querySelector<HTMLElement>('.content');
+		const end = content ? parseFloat(content.style.height) - SCREEN.height : Infinity;
+		const next = Math.max(0, Math.floor(Math.min(offset, end)));
+		if (next !== (offsets.get(element) ?? 0)) window.setTimeout(() => element.dispatchEvent(new Event('scroll')), 5);
+		offsets.set(element, next);
+		return next;
+	};
+	// Read again after the content has become shorter, it is no further than its end.
+	jest.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(function (this: Element) { return scrollTo(this, offsets.get(this) ?? 0); });
+	jest.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(function (this: Element, value: number) { scrollTo(this, value); });
 	jest.spyOn(window, 'Image').mockImplementation(() => {
 		const image = document.createElement('img');
 		window.setTimeout(() => image.onload?.(new Event('load')), 1);
