@@ -45,10 +45,11 @@ interface PhotoProps {
 
 // Chromium shrinks a picture at least twice as large as its place on screen on the CPU: a 9:16
 // portrait stalled the page turn for 0.7 s. On a layer of its own, the GPU does it (measured on
-// webOS 11, Chromium 132; Chromium 79 still halves it on the CPU). Not for every photo: a layer
+// webOS 11, Chromium 132; Chromium 79 still halves it on the CPU), except at twice exactly, where the
+// layer changes nothing: a 2:3 portrait, give or take a rounded pixel. Not for every photo: a layer
 // costs the others about one frame. Nor beyond three times, where the GPU skips too many pixels to
-// keep fine detail clean. (1.99: servers round the ratio.)
-const needsOwnLayer = (reduction: number) => reduction >= 1.99 && reduction <= 3;
+// keep fine detail clean.
+const needsOwnLayer = (reduction: number) => reduction > 2.01 && reduction <= 3;
 
 const Photo: React.FC<PhotoProps> = ({src, ratio, rotation, onError}) => {
 	const imgRef = useRef<HTMLImageElement>(null);

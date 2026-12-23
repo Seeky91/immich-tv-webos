@@ -271,7 +271,8 @@ describe('layer of its own for the photos Chromium would shrink on the CPU', () 
 
 	test.each([
 		['9:16 portrait', 0.5625, true],
-		['2:3 portrait, ratio rounded', 0.667, true],
+		['2:3 portrait', 0.667, false],
+		['2:3 portrait, ratio rounded down', 0.666, false],
 		['3:4 portrait', 0.75, false],
 		['16:9 landscape', 1.778, false],
 		['panorama', 3, true],
@@ -284,6 +285,7 @@ describe('layer of its own for the photos Chromium would shrink on the CPU', () 
 	test.each<[string, number, [number, number], boolean]>([
 		['3:4 portrait from a server set to larger previews', 0.75, [2160, 2880], true],
 		['9:16 portrait from a server set to smaller previews', 0.5625, [720, 1280], false],
+		['2:3 portrait whose ratio is that of the uncropped photo, height rounded up', 0.5625, [1440, 2161], false],
 		['portrait whose ratio comes before its orientation', 1.778, [1440, 2560], true],
 	])('once it is loaded, its size decides: %s', (_, ratio, size, expected) => {
 		openWithRatio(ratio);
