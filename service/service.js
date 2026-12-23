@@ -83,7 +83,7 @@ service.register('start', function (message) {
 			var url = serverLib.buildPairingUrl(serverLib.lanIp(), port, session);
 			if (!url) {
 				teardown();
-				message.respond({returnValue: false, errorText: 'TV has no network address'});
+				message.respond({returnValue: false, errorText: 'no_network'});
 				return;
 			}
 			holdActivity();

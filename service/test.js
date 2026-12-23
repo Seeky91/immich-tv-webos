@@ -1,13 +1,16 @@
 'use strict';
 /* eslint-disable no-var -- runs on webOS 4.x's Node 0.12.2 (see lib/pairing.js) */
+/* global __dirname */
 
 // Plain-node test suite for the pairing service (no Jest: this code targets
 // the TV's Node, down to 0.12.2 on webOS 4.x, and must stay runnable there).
 // Run: node service/test.js
 
 var assert = require('assert');
+var fs = require('fs');
 var http = require('http');
 var url = require('url');
+var vm = require('vm');
 var compat = require('./lib/compat');
 var pairing = require('./lib/pairing');
 var immich = require('./lib/immich');
@@ -83,7 +86,7 @@ test('apiUrl mirrors APIClient normalization', function () {
 test('login rejects non-http URLs without a network call', function () {
 	return immich.login('ftp://x', 'a', 'b').then(function (res) {
 		assert.strictEqual(res.ok, false);
-		assert.ok(/http/.test(res.error));
+		assert.strictEqual(res.error, 'url_scheme');
 	});
 });
 
@@ -99,12 +102,12 @@ test('login tells a server without password sign-in from a wrong password', func
 		var address = 'http://127.0.0.1:' + stub.address().port;
 		return immich.login(address, 'a@b.c', 'p').then(function (res) {
 			assert.strictEqual(res.ok, false);
-			assert.ok(/API key/.test(res.error));
+			assert.strictEqual(res.error, 'no_passwords');
 			message = 'Incorrect email or password';
 			return immich.login(address, 'a@b.c', 'p');
 		});
 	}).then(function (res) {
-		assert.strictEqual(res.error, 'Invalid email or password');
+		assert.strictEqual(res.error, 'bad_password');
 		stub.close();
 	});
 });
@@ -212,7 +215,7 @@ test('approve: the phone is not told it worked when the TV left meanwhile, or th
 					password: 'secret'
 				}).then(function (res) {
 					assert.strictEqual(res.json.ok, false);
-					assert.ok(/Start again on the TV/.test(res.json.error));
+					assert.strictEqual(res.json.error, 'expired');
 					assert.strictEqual(session.result, null);
 				});
 			}
@@ -239,7 +242,7 @@ test('approve: wrong password leaves the session pending for a retry', function 
 				password: 'nope'
 			}).then(function (res) {
 				assert.strictEqual(res.status, 401);
-				assert.ok(/Invalid email or password/.test(res.json.error));
+				assert.strictEqual(res.json.error, 'bad_password');
 				assert.strictEqual(pairing.statusOf(session, Date.now()), 'pending');
 			});
 		}
@@ -261,7 +264,7 @@ test('approve: wrong code never reaches Immich', function () {
 				password: 'x'
 			}).then(function (res) {
 				assert.strictEqual(res.status, 400);
-				assert.ok(/doesn't match/.test(res.json.error));
+				assert.strictEqual(res.json.error, 'bad_code');
 			});
 		}
 	);
@@ -301,6 +304,113 @@ test('GET / serves the sign-in page', function () {
 			});
 		}
 	);
+});
+
+test('approve: the status of a server in trouble reaches the phone', function () {
+	return withServers(
+		function (req, res) {
+			res.writeHead(502);
+			res.end('<html>Bad gateway</html>');
+		},
+		function (ctx) {
+			var session = pairing.createSession(Date.now());
+			ctx.setSession(session);
+			return postJson(ctx.pairingPort, '/approve', {
+				code: session.code,
+				serverUrl: 'http://127.0.0.1:' + ctx.stubPort,
+				email: 'q@e.fr',
+				password: 'x'
+			}).then(function (res) {
+				assert.deepEqual(res.json, {ok: false, error: 'status', status: 502});
+			});
+		}
+	);
+});
+
+/* ── verify.html ── */
+
+var page = fs.readFileSync(__dirname + '/verify.html', 'utf8');
+
+function namesOf(attribute) {
+	return page.match(new RegExp(attribute + '="\\w+"', 'g')).map(function (found) {
+		return found.split('"')[1];
+	});
+}
+
+// Runs the page's script in just enough of a browser. `send` submits the form and gives the message shown.
+function openPage(languages, answer) {
+	var byId = {};
+	function getElementById(id) {
+		byId[id] = byId[id] || {style: {}, addEventListener: function (type, listener) { byId[id][type] = listener; }};
+		return byId[id];
+	}
+	var filled = {'[data-text]': [], '[data-placeholder]': []};
+	Object.keys(filled).forEach(function (selector) {
+		filled[selector] = namesOf(selector.slice(1, -1)).map(function (name) {
+			return {name: name, getAttribute: function () { return name; }};
+		});
+	});
+	var fakeDocument = {documentElement: {}, getElementById: getElementById, querySelectorAll: function (selector) { return filled[selector]; }};
+	vm.runInNewContext(/<script>([\s\S]*)<\/script>/.exec(page)[1], {
+		document: fakeDocument,
+		navigator: {languages: languages, language: languages[0]},
+		window: {location: {search: '?c=ABCD2345'}},
+		fetch: function () { return Promise.resolve({json: function () { return answer; }}); }
+	});
+	return {
+		language: fakeDocument.documentElement.lang,
+		title: fakeDocument.title,
+		texts: filled['[data-text]'].map(function (node) { return node.textContent; }),
+		placeholders: filled['[data-placeholder]'].map(function (node) { return node.placeholder; }),
+		send: function () {
+			byId.form.submit({preventDefault: function () {}});
+			return new Promise(function (resolve) { setTimeout(resolve, 0); }).then(function () { return byId.error.textContent; });
+		}
+	};
+}
+
+test('the page speaks the first of the phone\'s languages it knows, English otherwise', function () {
+	assert.strictEqual(openPage(['fr-CA', 'en']).language, 'fr');
+	assert.strictEqual(openPage(['de-DE', 'fr', 'en']).language, 'fr');
+	assert.strictEqual(openPage(['en-GB', 'fr']).language, 'en');
+	assert.strictEqual(openPage(['de-DE']).language, 'en');
+	assert.strictEqual(openPage([]).language, 'en');
+	assert.strictEqual(openPage(['en']).title, 'Immich TV — Sign in');
+	assert.strictEqual(openPage(['en']).texts[0], 'Sign in to your TV');
+	assert.strictEqual(openPage(['fr']).texts[0], 'Connexion à votre TV');
+});
+
+test('the page leaves nothing blank, in either language', function () {
+	['en', 'fr'].forEach(function (language) {
+		var shown = openPage([language]);
+		shown.texts.concat(shown.placeholders, shown.title).forEach(function (text) { assert.ok(text, language); });
+	});
+});
+
+test('the page has words for each error the service sends, in either language', function () {
+	var codes = {};
+	['server.js', 'immich.js'].forEach(function (file) {
+		fs.readFileSync(__dirname + '/lib/' + file, 'utf8').split('\n').forEach(function (line) {
+			if (line.indexOf('error: ') === -1) return;
+			(line.match(/'[a-z_]+'/g) || []).forEach(function (code) { codes[code.slice(1, -1)] = true; });
+		});
+	});
+	assert.ok(Object.keys(codes).length > 10);
+	return Promise.all(['en', 'fr'].map(function (language) {
+		return openPage([language], {ok: false, error: 'no_such_code'}).send().then(function (fallback) {
+			assert.ok(fallback);
+			return Promise.all(Object.keys(codes).map(function (code) {
+				return openPage([language], {ok: false, error: code, status: 502}).send().then(function (message) {
+					assert.ok(message && message !== fallback, language + ' ' + code);
+					assert.ok(message.indexOf('{') === -1, message);
+				});
+			}));
+		});
+	})).then(function () {
+		return openPage(['fr'], {ok: false, error: 'status', status: 502}).send();
+	}).then(function (message) {
+		assert.strictEqual(message, 'Le serveur Immich a répondu 502');
+	});
 });
 
 /* ── compat.js ── */

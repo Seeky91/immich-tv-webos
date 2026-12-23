@@ -121,6 +121,9 @@ export const messages = {
 	pairingExpired: 'The code expired. Start again.',
 	pairingLost: 'Lost contact with the pairing service.',
 	pairingNotStarted: 'Could not start phone sign-in',
+	// {detail} is technical, in English: the service, or the TV's bus, says what went wrong.
+	pairingNotStartedDetail: '{detail}',
+	pairingNoNetwork: 'TV has no network address',
 	pairingRefused: 'The server rejected the phone sign-in session. Try again.',
 
 	// What a refused or failed sign-in says

@@ -1,5 +1,6 @@
 import {act, renderHook} from '@testing-library/react';
 import {usePhonePairing} from './usePhonePairing';
+import {setLanguagePreference} from '../i18n';
 import type {PairingDriver, PairingPollResult} from '../pairing/types';
 
 const INFO = {url: 'http://192.168.1.42:8788/?c=ABCD2345', code: 'ABCD2345'};
@@ -93,6 +94,21 @@ test('start failure reports an atStart error; restart tries again', async () => 
 	await flush();
 	expect(result.current.state).toEqual({phase: 'waiting', ...INFO});
 	expect(driver.startCalls).toBe(2);
+});
+
+test('a TV off the network is told so; any other failure at the start keeps its technical detail', async () => {
+	const messageFor = async (reason: string) => {
+		const driver = new FakeDriver();
+		driver.startError = new Error(reason);
+		const {result} = renderHook(() => usePhonePairing(driver, '', jest.fn()));
+		await flush();
+		return result.current.state;
+	};
+	expect(await messageFor('no_network')).toMatchObject({message: 'TV has no network address'});
+	setLanguagePreference('fr');
+	expect(await messageFor('no_network')).toMatchObject({message: 'Cette TV n’est pas connectée au réseau'});
+	expect(await messageFor('no service')).toMatchObject({message: 'Impossible de lancer la connexion par téléphone\u00A0: no service'});
+	setLanguagePreference('tv');
 });
 
 test('expired session becomes a retryable error', async () => {

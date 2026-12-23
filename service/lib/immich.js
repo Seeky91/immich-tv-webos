@@ -72,36 +72,36 @@ function postJson(urlString, body) {
 	});
 }
 
-// Failures resolve to user-facing errors; the password is never retained.
+// Failures resolve to an error code, put into words by verify.html; the password is never retained.
 function login(serverUrl, email, password) {
 	var base = normalizeBaseUrl(serverUrl);
 	// Phone keyboards capitalise the first letter.
 	if (!/^https?:\/\//i.test(base)) {
-		return Promise.resolve({ok: false, error: 'Server URL must start with http:// or https://'});
+		return Promise.resolve({ok: false, error: 'url_scheme'});
 	}
 	return postJson(apiUrl(base) + '/auth/login', {email: email, password: password}).then(
 		function (res) {
 			if (res.status === 200 || res.status === 201) {
 				var token = res.json && res.json.accessToken;
 				if (token) return {ok: true, accessToken: token};
-				return {ok: false, error: 'Unexpected response from the Immich server'};
+				return {ok: false, error: 'not_immich'};
 			}
 			if (res.status === 401) {
 				if (/password login/i.test(res.json && res.json.message)) {
-					return {ok: false, error: "This server doesn't accept passwords. Create an API key in Immich, then use the API Key tab on the TV."};
+					return {ok: false, error: 'no_passwords'};
 				}
-				return {ok: false, error: 'Invalid email or password'};
+				return {ok: false, error: 'bad_password'};
 			}
-			return {ok: false, error: 'Immich server returned ' + res.status};
+			return {ok: false, error: 'status', status: res.status};
 		},
 		function (err) {
 			if (err && err.message === 'timeout') {
-				return {ok: false, error: 'The Immich server did not respond in time'};
+				return {ok: false, error: 'timeout'};
 			}
 			if (err && err.message === 'invalid_url') {
-				return {ok: false, error: 'Invalid server URL'};
+				return {ok: false, error: 'bad_url'};
 			}
-			return {ok: false, error: "Couldn't reach the Immich server from the TV. Check the URL."};
+			return {ok: false, error: 'unreachable'};
 		}
 	);
 }

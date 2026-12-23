@@ -3,6 +3,7 @@
 
 // Session control stays on the TV's Luna bus; the phone-facing server exposes
 // only sign-in and approval. dev.js adds desktop-only control routes.
+// Errors go out as codes: verify.html puts them into words, in the phone's language.
 
 /* global __dirname */
 var http = require('http');
@@ -14,7 +15,6 @@ var pairing = require('./pairing');
 var immich = require('./immich');
 
 var MAX_BODY_BYTES = 16 * 1024;
-var EXPIRED = 'This pairing session has expired. Start again on the TV.';
 
 var pageCache = null;
 function verifyPage() {
@@ -88,20 +88,19 @@ function createPairingServer(context) {
 					// Invalid JSON is handled by the request validation below.
 				}
 				if (!body || !body.serverUrl || !body.email || !body.password) {
-					sendJson(res, 400, {ok: false, error: 'Fill in every field'});
+					sendJson(res, 400, {ok: false, error: 'fields_missing'});
 					return;
 				}
 				var session = context.getSession();
 				var codeStatus = pairing.checkCode(session, now(), body.code);
 				if (codeStatus !== 'ok') {
-					var message = codeStatus === 'bad_code' ? "That code doesn't match the one on the TV" : EXPIRED;
-					sendJson(res, 400, {ok: false, error: message});
+					sendJson(res, 400, {ok: false, error: codeStatus === 'bad_code' ? 'bad_code' : 'expired'});
 					return;
 				}
 				// Authenticate before approval so a bad password leaves the session retryable.
 				immich.login(body.serverUrl, body.email, body.password).then(function (login) {
 					if (!login.ok) {
-						sendJson(res, 401, {ok: false, error: login.error});
+						sendJson(res, 401, {ok: false, error: login.error, status: login.status});
 						return;
 					}
 					// The TV may have left its sign-in screen, or the code run out, while Immich was answering.
@@ -110,11 +109,11 @@ function createPairingServer(context) {
 						email: String(body.email),
 						accessToken: login.accessToken
 					});
-					sendJson(res, isDelivered ? 200 : 400, isDelivered ? {ok: true} : {ok: false, error: EXPIRED});
+					sendJson(res, isDelivered ? 200 : 400, isDelivered ? {ok: true} : {ok: false, error: 'expired'});
 				});
 			})
 			.catch(function () {
-				sendJson(res, 400, {ok: false, error: 'Invalid request'});
+				sendJson(res, 400, {ok: false, error: 'bad_request'});
 			});
 	}
 
@@ -130,7 +129,7 @@ function createPairingServer(context) {
 			handleApprove(req, res);
 			return;
 		}
-		sendJson(res, 404, {ok: false, error: 'Not found'});
+		sendJson(res, 404, {ok: false, error: 'not_found'});
 	});
 
 	return server;

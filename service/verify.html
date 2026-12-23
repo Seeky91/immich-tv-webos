@@ -72,30 +72,122 @@
 <body>
 <div class="card">
 	<form id="form" autocomplete="on">
-		<h1>Sign in to your TV</h1>
-		<p class="sub">Immich TV — your credentials go straight to your TV over your home network. Nothing leaves it.</p>
-		<label for="url">Immich server URL</label>
+		<h1 data-text="heading"></h1>
+		<p class="sub" data-text="intro"></p>
+		<label for="url" data-text="url"></label>
 		<input id="url" type="url" placeholder="https://immich.example.com" autocapitalize="off" autocorrect="off" required>
-		<label for="email">Email</label>
-		<input id="email" type="email" placeholder="you@example.com" autocapitalize="off" required>
-		<label for="password">Password</label>
-		<input id="password" type="password" placeholder="Password" required>
+		<label for="email" data-text="email"></label>
+		<input id="email" type="email" data-placeholder="emailExample" autocapitalize="off" required>
+		<label for="password" data-text="password"></label>
+		<input id="password" type="password" data-placeholder="password" required>
 		<div id="codeField" style="display:none">
-			<label for="code">Code shown on the TV</label>
-			<input id="code" placeholder="8-character code" autocapitalize="characters" autocorrect="off">
+			<label for="code" data-text="code"></label>
+			<input id="code" data-placeholder="codeHint" autocapitalize="characters" autocorrect="off">
 		</div>
-		<button id="submit" type="submit">Connect TV</button>
+		<button id="submit" type="submit" data-text="connect"></button>
 		<div id="error" class="error"></div>
-		<p class="hint">Your password is used once to sign in and is never stored.</p>
+		<p class="hint" data-text="privacy"></p>
 	</form>
 	<div id="success" class="success">
 		<div class="check">✓</div>
-		<h1>You're all set</h1>
-		<p class="sub">Head back to your TV — it's signing in now.</p>
+		<h1 data-text="done"></h1>
+		<p class="sub" data-text="doneHint"></p>
 	</div>
 </div>
 <script>
 (function () {
+	// `errors` are the codes sent by the service (lib/server.js, lib/immich.js).
+	var LANGUAGES = {
+		en: {
+			title: 'Immich TV — Sign in',
+			heading: 'Sign in to your TV',
+			intro: 'Immich TV — your credentials go straight to your TV over your home network. Nothing leaves it.',
+			url: 'Immich server URL',
+			email: 'Email',
+			emailExample: 'you@example.com',
+			password: 'Password',
+			code: 'Code shown on the TV',
+			codeHint: '8-character code',
+			connect: 'Connect TV',
+			connecting: 'Connecting…',
+			privacy: 'Your password is used once to sign in and is never stored.',
+			done: "You're all set",
+			doneHint: "Head back to your TV — it's signing in now.",
+			unknownError: 'Something went wrong. Try again.',
+			noTv: "Couldn't reach the TV. Make sure you're on the same Wi-Fi network.",
+			errors: {
+				fields_missing: 'Fill in every field',
+				bad_code: "That code doesn't match the one on the TV",
+				expired: 'This pairing session has expired. Start again on the TV.',
+				bad_request: 'Invalid request',
+				not_found: 'Not found',
+				url_scheme: 'Server URL must start with http:// or https://',
+				bad_url: 'Invalid server URL',
+				bad_password: 'Invalid email or password',
+				no_passwords: "This server doesn't accept passwords. Create an API key in Immich, then use the API Key tab on the TV.",
+				not_immich: 'Unexpected response from the Immich server',
+				status: 'Immich server returned {status}',
+				timeout: 'The Immich server did not respond in time',
+				unreachable: "Couldn't reach the Immich server from the TV. Check the URL."
+			}
+		},
+		fr: {
+			title: 'Immich TV — Connexion',
+			heading: 'Connexion à votre TV',
+			intro: 'Immich TV — vos identifiants vont directement à votre TV, par votre réseau. Ils n’en sortent pas.',
+			url: 'Adresse du serveur Immich',
+			email: 'E-mail',
+			emailExample: 'vous@example.com',
+			password: 'Mot de passe',
+			code: 'Code affiché sur la TV',
+			codeHint: 'Code à 8 caractères',
+			connect: 'Connecter la TV',
+			connecting: 'Connexion…',
+			privacy: 'Votre mot de passe ne sert qu’à cette connexion. Il n’est jamais enregistré.',
+			done: 'C’est fait',
+			doneHint: 'Revenez à votre TV, la connexion est en cours.',
+			unknownError: 'Un problème est survenu. Réessayez.',
+			noTv: 'TV injoignable. Vérifiez que ce téléphone est sur le même réseau Wi-Fi.',
+			errors: {
+				fields_missing: 'Remplissez tous les champs',
+				bad_code: 'Ce code n’est pas celui affiché sur la TV',
+				expired: 'Le code a expiré. Recommencez sur la TV.',
+				bad_request: 'Requête incorrecte',
+				not_found: 'Page introuvable',
+				url_scheme: 'L’adresse du serveur doit commencer par http:// ou https://',
+				bad_url: 'Adresse du serveur incorrecte',
+				bad_password: 'E-mail ou mot de passe incorrect',
+				no_passwords: 'Ce serveur n’accepte pas les mots de passe. Créez une clé API dans Immich, puis utilisez l’onglet Clé API sur la TV.',
+				not_immich: 'Réponse inattendue du serveur Immich',
+				status: 'Le serveur Immich a répondu {status}',
+				timeout: 'Le serveur Immich n’a pas répondu à temps',
+				unreachable: 'La TV ne joint pas le serveur Immich. Vérifiez l’adresse.'
+			}
+		}
+	};
+
+	// The first of the phone's languages that the page speaks.
+	function pickLanguage() {
+		var wanted = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+		for (var i = 0; i < wanted.length; i++) {
+			var base = String(wanted[i]).toLowerCase().split('-')[0];
+			if (LANGUAGES.hasOwnProperty(base)) return base;
+		}
+		return 'en';
+	}
+
+	var language = pickLanguage();
+	var texts = LANGUAGES[language];
+
+	function eachWith(attribute, act) {
+		var nodes = document.querySelectorAll('[' + attribute + ']');
+		for (var i = 0; i < nodes.length; i++) act(nodes[i], texts[nodes[i].getAttribute(attribute)]);
+	}
+	document.documentElement.lang = language;
+	document.title = texts.title;
+	eachWith('data-text', function (node, text) { node.textContent = text; });
+	eachWith('data-placeholder', function (node, text) { node.placeholder = text; });
+
 	var params = {};
 	window.location.search.replace(/^\?/, '').split('&').forEach(function (pair) {
 		var kv = pair.split('=');
@@ -113,7 +205,7 @@
 		event.preventDefault();
 		errorBox.style.display = 'none';
 		button.disabled = true;
-		button.textContent = 'Connecting…';
+		button.textContent = texts.connecting;
 		fetch('/approve', {
 			method: 'POST',
 			headers: {'Content-Type': 'application/json'},
@@ -131,10 +223,10 @@
 					document.getElementById('success').style.display = 'block';
 					return;
 				}
-				showError(body.error || 'Something went wrong. Try again.');
+				showError((texts.errors[body.error] || texts.unknownError).replace('{status}', body.status));
 			})
 			.catch(function () {
-				showError("Couldn't reach the TV. Make sure you're on the same Wi-Fi network.");
+				showError(texts.noTv);
 			});
 	});
 
@@ -142,7 +234,7 @@
 		errorBox.textContent = message;
 		errorBox.style.display = 'block';
 		button.disabled = false;
-		button.textContent = 'Connect TV';
+		button.textContent = texts.connect;
 	}
 })();
 </script>

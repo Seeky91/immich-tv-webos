@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {PairingDriver, PairedAccountResult} from '../pairing/types';
 import type {AuthSubmitResult} from '../api/types';
+import {translate} from '../i18n';
 
 export type PhonePairingState =
 	| {phase: 'starting'}
@@ -10,6 +11,12 @@ export type PhonePairingState =
 
 const POLL_INTERVAL_MS = 2000;
 const MAX_CONSECUTIVE_POLL_FAILURES = 5;
+
+function startFailureMessage(error: unknown): string {
+	if (!(error instanceof Error)) return translate('pairingNotStarted');
+	// The one reason the service gives as a code (service/service.js).
+	return error.message === 'no_network' ? translate('pairingNoNetwork') : translate('pairingNotStartedDetail', {detail: error.message});
+}
 
 const STARTING: PhonePairingState = {phase: 'starting'};
 
@@ -60,7 +67,7 @@ export const usePhonePairing = (
 							return;
 						}
 						if (res.state === 'expired') {
-							update({phase: 'error', message: 'The code expired. Start again.', atStart: false});
+							update({phase: 'error', message: translate('pairingExpired'), atStart: false});
 							return;
 						}
 						update({phase: 'finalizing'});
@@ -75,7 +82,7 @@ export const usePhonePairing = (
 						if (disposed) return;
 						pollFailures += 1;
 						if (pollFailures >= MAX_CONSECUTIVE_POLL_FAILURES) {
-							update({phase: 'error', message: 'Lost contact with the pairing service.', atStart: false});
+							update({phase: 'error', message: translate('pairingLost'), atStart: false});
 							return;
 						}
 						poll();
@@ -93,7 +100,7 @@ export const usePhonePairing = (
 			error => {
 				update({
 					phase: 'error',
-					message: error instanceof Error ? error.message : 'Could not start phone sign-in',
+					message: startFailureMessage(error),
 					atStart: true,
 				});
 			},

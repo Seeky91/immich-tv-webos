@@ -120,6 +120,8 @@ const messages: Messages = {
 	pairingExpired: 'Le code a expiré. Recommencez.',
 	pairingLost: 'La connexion par téléphone s’est interrompue.',
 	pairingNotStarted: 'Impossible de lancer la connexion par téléphone',
+	pairingNotStartedDetail: 'Impossible de lancer la connexion par téléphone\u00A0: {detail}',
+	pairingNoNetwork: 'Cette TV n’est pas connectée au réseau',
 	pairingRefused: 'Le serveur a refusé la connexion par téléphone. Réessayez.',
 
 	// What a refused or failed sign-in says
