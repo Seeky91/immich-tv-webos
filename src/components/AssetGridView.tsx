@@ -13,6 +13,8 @@ import css from './AssetGridView.module.less';
 const Container = createSpotlightContainer({enterTo: 'last-focused'});
 const GridContainer = createSpotlightContainer({enterTo: 'last-focused'});
 
+const spotlightSelector = (spotlightId: string): string => `[data-spotlight-id="${spotlightId}"]`;
+
 interface AssetGridViewProps {
 	title: string;
 	subtitle: string;
@@ -66,6 +68,7 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 
 	// Empty or failed collections have no grid to land on: rest focus on the back button.
 	const backSpotlightId = `${spotlightId}-back`;
+	const slideshowSpotlightId = `${spotlightId}-slideshow`;
 	const hasNothingToShow = !isLoading && isEmpty;
 	useEffect(() => {
 		if (!hasNothingToShow) return;
@@ -75,16 +78,32 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 
 	return (
 		<Container className={css.view}>
+			{/* The two buttons name each other as neighbours: left to its geometry, Spotlight goes from the
+			    arrow down to the photos when the first row does not reach across the page. */}
 			<div className={css.header} style={{paddingLeft: ri.scale(GRID_INSET_LEFT_PX)}}>
 				<div className={css.back}>
-					<Button icon="arrowlargeleft" size="small" backgroundOpacity="transparent" spotlightId={backSpotlightId} onClick={onBack} />
+					<Button
+						icon="arrowlargeleft"
+						size="small"
+						backgroundOpacity="transparent"
+						spotlightId={backSpotlightId}
+						data-spot-right={hasContent ? spotlightSelector(slideshowSpotlightId) : undefined}
+						onClick={onBack}
+					/>
 				</div>
 				<div className={css.heading}>
 					<span className={css.title}>{title}</span>
 					{subtitle && !isLoading && <span className={css.count}>{subtitle}</span>}
 				</div>
 				{hasContent && (
-					<Button icon="play" size="small" backgroundOpacity="transparent" onClick={startSlideshow}>
+					<Button
+						icon="play"
+						size="small"
+						backgroundOpacity="transparent"
+						spotlightId={slideshowSpotlightId}
+						data-spot-left={spotlightSelector(backSpotlightId)}
+						onClick={startSlideshow}
+					>
 						Slideshow
 					</Button>
 				)}
