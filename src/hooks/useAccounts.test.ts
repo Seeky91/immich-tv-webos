@@ -317,6 +317,100 @@ describe('a server that never answers', () => {
 		expect(result.current).toMatchObject({isValidating: false, repository: null, activeAccountId: 'a', refusedAccountId: null});
 		expect(result.current.validationError).toMatch(/^Couldn't reach the server/);
 	});
+
+	test('does not close an account opened in time', async () => {
+		jest.useFakeTimers();
+		seed([{id: 'a', baseUrl: 'http://a', method: AuthMethod.API_KEY, apiKey: 'k', addedAt: 1}]);
+		const {result} = renderHook(() => useAccounts());
+		await act(async () => { await jest.advanceTimersByTimeAsync(1000); });
+		const {repository} = result.current;
+		expect(repository).not.toBeNull();
+		await act(async () => { await jest.advanceTimersByTimeAsync(60000); });
+		jest.useRealTimers();
+		expect(result.current.repository).toBe(repository);
+	});
+
+	const waitForSilentServer = async (accounts: Account[]) => {
+		jest.useFakeTimers();
+		jest.spyOn(console, 'error').mockImplementationOnce(() => {});
+		let answer: (user: AuthenticatedUser | null) => void = () => {};
+		mockValidate.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+		seed(accounts);
+		const {result} = renderHook(() => useAccounts());
+		await act(async () => { await jest.advanceTimersByTimeAsync(31000); });
+		jest.useRealTimers();
+		expect(result.current).toMatchObject({isValidating: false, repository: null});
+		return {result, answer: (user: AuthenticatedUser | null) => act(async () => answer(user))};
+	};
+	const [slow, other] = ['slow', 'other'].map((id): Account => ({id, baseUrl: `http://${id}`, method: AuthMethod.API_KEY, apiKey: id, addedAt: 1})) as [Account, Account];
+
+	test('an account answered later still opens, when nothing was done meanwhile', async () => {
+		const {result, answer} = await waitForSilentServer([slow]);
+		await answer({});
+		expect(result.current).toMatchObject({activeAccountId: 'slow', validationError: '', isValidating: false});
+		expect(result.current.repository).not.toBeNull();
+	});
+
+	test('or says that it was refused', async () => {
+		const {result, answer} = await waitForSilentServer([slow]);
+		await answer(null);
+		expect(result.current).toMatchObject({repository: null, refusedAccountId: 'slow', validationError: 'The server no longer accepts this API key.'});
+	});
+
+	test.each<[string, (hook: ReturnType<typeof useAccounts>) => void, string | null]>([
+		['the sign-in form was opened', (hook) => hook.giveUpWaiting(), null],
+		['another account was opened', (hook) => hook.switchTo('other'), 'other'],
+	])('it no longer does once %s', async (_, act1, openId) => {
+		const {result, answer} = await waitForSilentServer([slow, other]);
+		await act(async () => act1(result.current));
+		await answer({});
+		expect(result.current.repository === null ? null : result.current.activeAccountId).toBe(openId);
+	});
+
+	test('does not close the account on screen while another one is awaited, nor when it is asked again', async () => {
+		seed([other, slow]);
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.repository).not.toBeNull());
+		const {repository} = result.current;
+		jest.useFakeTimers();
+		mockValidate.mockReturnValue(new Promise(() => {}));
+		act(() => result.current.switchTo('slow'));
+		await act(async () => { await jest.advanceTimersByTimeAsync(60000); });
+		expect(result.current).toMatchObject({activeAccountId: 'other', isSwitching: true, validationError: ''});
+		act(() => result.current.removeAccount('slow'));
+		await act(async () => { await jest.advanceTimersByTimeAsync(60000); });
+		jest.useRealTimers();
+		expect(result.current).toMatchObject({activeAccountId: 'other', validationError: ''});
+		expect(result.current.repository).toBe(repository);
+	});
+
+	const login = (id: string, accessToken: string): Account => ({id, baseUrl: 'http://home', method: AuthMethod.USER_CREDENTIALS, email: 'me@x', accessToken, addedAt: 1});
+	const copies = [login('mine', 'dead'), login('copy1', 't1'), login('copy2', 't2'), login('copy3', 't3')];
+
+	test('gives it back after the same while when only the copies of the account are left without an answer', async () => {
+		jest.useFakeTimers();
+		jest.spyOn(console, 'error').mockImplementationOnce(() => {});
+		mockValidate.mockImplementation(() => new Promise(() => {}));
+		mockValidate.mockResolvedValueOnce(null);
+		seed(copies);
+		const {result} = renderHook(() => useAccounts());
+		await act(async () => { await jest.advanceTimersByTimeAsync(31000); });
+		jest.useRealTimers();
+		// Its own session has ended, but one of the copies may still open it: not known.
+		expect(result.current).toMatchObject({isValidating: false, repository: null, activeAccountId: 'mine', refusedAccountId: null});
+		expect(result.current.validationError).toMatch(/^Couldn't reach the server/);
+	});
+
+	test('nor is the session said to have ended when the check of a copy fails', async () => {
+		jest.spyOn(console, 'error').mockImplementationOnce(() => {});
+		mockValidate.mockRejectedValue(new Error('offline'));
+		mockValidate.mockResolvedValueOnce(null);
+		seed(copies);
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.isValidating).toBe(false));
+		expect(result.current).toMatchObject({repository: null, refusedAccountId: null});
+		expect(result.current.validationError).toMatch(/^Couldn't reach the server/);
+	});
 });
 
 describe('adding an account without an active one', () => {
@@ -464,7 +558,6 @@ describe('signing in again', () => {
 			await waitFor(() => expect(result.current.isValidating).toBe(false));
 			await act(async () => { await result.current.addAccount({method: AuthMethod.API_KEY, baseUrl: SERVER, apiKey: 'new'}, account.id); });
 			expect(result.current.repository).not.toBeNull();
-			expect(result.current.defaultAccountId).toBe(account.id);
 			return result.current;
 		};
 
@@ -472,8 +565,9 @@ describe('signing in again', () => {
 			['key of the same user', key('card', 'dead', 'mum-id'), {apiKey: 'new', userId: 'mum-id'}],
 			['password account of the same user, not opened since 1.7.3', {...expired, id: 'card', email: 'mum@x'}, {email: 'mum@x', apiKey: 'new', userId: 'mum-id'}],
 		])('%s: takes the place of the dead sign-in', async (_, account, expected) => {
-			const {accounts, activeAccountId} = await enterKeyFor(account, mum);
+			const {accounts, activeAccountId, defaultAccountId} = await enterKeyFor(account, mum);
 			expect(accounts).toHaveLength(1);
+			expect(defaultAccountId).toBe('card');
 			expect(accounts[0]).toMatchObject({id: 'card', method: AuthMethod.API_KEY, ...expected});
 			expect(activeAccountId).toBe('card');
 		});

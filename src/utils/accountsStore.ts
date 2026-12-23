@@ -152,7 +152,7 @@ export function storeSignIn(store: AccountsStore, account: Account, renewedId: s
 	};
 }
 
-export function setUserInStore(store: AccountsStore, id: string, userId: string): AccountsStore {
+export function setUserInStore(store: AccountsStore, id: string, userId?: string): AccountsStore {
 	return {...store, accounts: store.accounts.map(a => (a.id === id ? {...a, userId} : a))};
 }
 

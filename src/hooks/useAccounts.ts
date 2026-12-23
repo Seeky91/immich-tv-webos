@@ -1,7 +1,7 @@
 import {useState, useEffect, useCallback, useMemo, useRef} from 'react';
 import {APIClient, unexpectedAnswer} from '../api/client';
 import {ImmichRepository, fetchCurrentUser, validateAuth} from '../api/ImmichRepository';
-import {AuthMethod, type ApiKeyConfig, type UserCredentialsConfig, type AuthSubmitResult, type AuthFormPayload, type AuthenticatedUser} from '../api/types';
+import {AuthMethod, type ApiKeyConfig, type UserCredentialsConfig, type AuthSubmitResult, type AuthFormPayload} from '../api/types';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import {
 	readAccountsStore,
@@ -38,26 +38,20 @@ const resolveActiveId = (store: AccountsStore): string | null =>
 	store.defaultAccountId ?? store.lastActiveAccountId ?? store.accounts[0]?.id ?? null;
 
 // Some servers take the connection and never answer: the browser would wait without end, on a loading
-// screen with no way out. Long enough for one whose disks have to spin up.
+// screen with no way out. Long enough for most of those whose disks have to spin up.
 const OPENING_DEADLINE_MS = 30000;
-const checkStored = (account: Account): Promise<AuthenticatedUser | null> =>
-	Promise.race([
-		validateAuth(new APIClient(accountToConfig(account))),
-		new Promise<never>((_, reject) => {
-			setTimeout(() => reject(new Error('No answer from the server')), OPENING_DEADLINE_MS);
-		}),
-	]);
 
+// The account with a session its server accepts and its user, or null once the server has refused them all.
 // Versions before 1.7.3 added a copy of the account at each new sign-in, and left the default on the
-// first one: look for a copy whose session is still alive, the latest first.
-const findLiveCopy = async (account: Account, accounts: Account[]): Promise<Account | undefined> => {
+// first one: a copy may hold a session still alive, the latest first.
+const findSession = async (account: Account, accounts: Account[]): Promise<Account | null> => {
 	const copies = accounts.filter(a => isSameLogin(a, account) && a.accessToken !== account.accessToken);
-	for (const copy of copies.reverse()) {
-		const user = await checkStored(copy).catch(() => null);
-		const found = {...copy, userId: user?.id ?? copy.userId};
-		if (user && !isSomebodyElse(found, account)) return found;
+	for (const candidate of [account, ...copies.reverse()]) {
+		const user = await validateAuth(new APIClient(accountToConfig(candidate)));
+		const found = {...account, accessToken: candidate.accessToken, userId: user?.id ?? account.userId};
+		if (user && (candidate === account || !isSomebodyElse(found, account))) return found;
 	}
-	return undefined;
+	return null;
 };
 
 // What a sign-in given up answers: no success, which would close the screen opened since, nor any message.
@@ -77,7 +71,8 @@ export const useAccounts = () => {
 	const [validationError, setValidationError] = useState('');
 	// Numbers the openings: the answer of a server that is slow, or down, must not undo a later choice.
 	const openingRef = useRef(0);
-	// Same for the sign-ins: only the last one counts, as long as its form is on screen.
+	// Same for the sign-ins, and for the form opening or closing: only the last sign-in counts, as long as
+	// its form is on screen.
 	const signInRef = useRef(0);
 	const giveUpWaiting = useCallback(() => {
 		signInRef.current++;
@@ -125,13 +120,8 @@ export const useAccounts = () => {
 		[refuse],
 	);
 
-	// Lets a later sign-in tell whether it is the same person.
-	const rememberUser = useCallback((id: string, userId?: string) => {
-		if (!userId || storeRef.current.accounts.find(a => a.id === id)?.userId === userId) return;
-		persist(setUserInStore(storeRef.current, id, userId));
-	}, [persist]);
-
-	const activate = useCallback(async (id: string | null) => {
+	// With an account on screen (`isAppShown`), the wait has no end: it hides nothing.
+	const activate = useCallback(async (id: string | null, isAppShown: boolean) => {
 		const opening = ++openingRef.current;
 		const account = storeRef.current.accounts.find(a => a.id === id);
 		if (!id || !account) {
@@ -140,37 +130,49 @@ export const useAccounts = () => {
 			setOpeningId(null);
 			return;
 		}
+		// Past the deadline, a slow server still opens its account, unless the form was opened since.
+		let formAtDeadline: number | undefined;
 		// The account may also be removed while its server is being asked.
-		const isStillWanted = () => opening === openingRef.current && storeRef.current.accounts.some(a => a.id === id);
-		setOpeningId(id);
-		setValidationError('');
-		setRefusedAccountId(null);
-		try {
-			const user = await checkStored(account);
-			if (!isStillWanted()) return;
-			if (user) {
-				open(account, opening);
-				rememberUser(id, user.id);
-				return;
-			}
-			const liveCopy = await findLiveCopy(account, storeRef.current.accounts);
-			if (!isStillWanted()) return;
-			if (liveCopy) {
-				persist(storeSignIn(storeRef.current, liveCopy, id));
-				open({...account, accessToken: liveCopy.accessToken}, opening);
-			} else {
-				refuse(account);
-			}
-		} catch (error) {
+		const isStillWanted = () =>
+			opening === openingRef.current &&
+			(formAtDeadline ?? signInRef.current) === signInRef.current &&
+			storeRef.current.accounts.some(a => a.id === id);
+		const showFailure = (error: unknown) => {
 			console.error('[useAccounts] validation failed', error);
 			if (!isStillWanted()) return;
 			setValidationError(makeAuthErrorMessage(error, {...account, isStored: true}));
 			setRepository(null);
 			setActiveAccountId(id);
+			setOpeningId(null);
+		};
+		const deadline = isAppShown ? undefined : setTimeout(() => {
+			showFailure(new Error('No answer from the server'));
+			formAtDeadline = signInRef.current;
+		}, OPENING_DEADLINE_MS);
+		setOpeningId(id);
+		setValidationError('');
+		setRefusedAccountId(null);
+		try {
+			const session = await findSession(account, storeRef.current.accounts);
+			if (!isStillWanted()) return;
+			if (!session) {
+				refuse(account);
+				return;
+			}
+			if (session.accessToken !== account.accessToken) {
+				persist(storeSignIn(storeRef.current, session, id));
+			} else if (session.userId !== account.userId) {
+				// Lets a later sign-in tell whether it is the same person.
+				persist(setUserInStore(storeRef.current, id, session.userId));
+			}
+			open(session, opening);
+		} catch (error) {
+			showFailure(error);
 		} finally {
+			clearTimeout(deadline);
 			if (opening === openingRef.current) setOpeningId(null);
 		}
-	}, [open, persist, refuse, rememberUser]);
+	}, [open, persist, refuse]);
 
 	const openSignIn = useCallback(
 		(account: Account, renewedId: string | null, email?: string) => {
@@ -184,7 +186,7 @@ export const useAccounts = () => {
 	useEffect(() => {
 		// Changes nothing before the server answers.
 		// eslint-disable-next-line react-hooks/set-state-in-effect
-		void activate(activeAccountId);
+		void activate(activeAccountId, false);
 		// Mount only — subsequent activations are explicit (switchTo, removeAccount).
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
@@ -293,25 +295,25 @@ export const useAccounts = () => {
 				// Its photos leave the screen now: the next server may take its time, or never answer.
 				setRepository(null);
 				setActiveAccountId(next.lastActiveAccountId);
-				void activate(next.lastActiveAccountId);
+				void activate(next.lastActiveAccountId, false);
 			} else if (id === openingId && activeAccountId) {
 				// Back to the account still on screen.
 				persist(setLastActiveInStore(next, activeAccountId));
-				void activate(activeAccountId);
+				void activate(activeAccountId, repository !== null);
 			} else {
 				persist(next);
 			}
 		},
-		[activate, activeAccountId, giveUpWaiting, openingId, persist],
+		[activate, activeAccountId, giveUpWaiting, openingId, persist, repository],
 	);
 
 	const switchTo = useCallback(
 		(id: string) => {
 			giveUpWaiting();
 			persist(setLastActiveInStore(storeRef.current, id));
-			void activate(id);
+			void activate(id, repository !== null);
 		},
-		[activate, giveUpWaiting, persist],
+		[activate, giveUpWaiting, persist, repository],
 	);
 
 	const setAsDefault = useCallback(
