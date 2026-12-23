@@ -55,7 +55,8 @@ export const useAccounts = () => {
 	// Changes each time an account is opened, the same one included: what was loaded before is out of date.
 	const [sessionId, setSessionId] = useState(0);
 	const [refusedAccountId, setRefusedAccountId] = useState<string | null>(null);
-	const [isValidating, setIsValidating] = useState<boolean>(() => resolveActiveId(getInitial()) !== null);
+	// The account whose server is being asked. The active one stays on screen until the answer.
+	const [openingId, setOpeningId] = useState<string | null>(() => resolveActiveId(getInitial()));
 	const [validationError, setValidationError] = useState('');
 	// Numbers the openings: the answer of a server that is slow, or down, must not undo a later choice.
 	const openingRef = useRef(0);
@@ -91,29 +92,23 @@ export const useAccounts = () => {
 			setSessionId(opening);
 			setValidationError('');
 			setRefusedAccountId(null);
-			setIsValidating(false);
+			setOpeningId(null);
 		},
 		[refuse],
 	);
 
 	const activate = useCallback(async (id: string | null) => {
 		const opening = ++openingRef.current;
-		if (!id) {
-			setRepository(null);
-			setActiveAccountId(null);
-			setIsValidating(false);
-			return;
-		}
 		const account = readAccountsStore().accounts.find(a => a.id === id);
-		if (!account) {
+		if (!id || !account) {
 			setRepository(null);
 			setActiveAccountId(null);
-			setIsValidating(false);
+			setOpeningId(null);
 			return;
 		}
 		// The account may also be removed while its server is being asked.
 		const isStillWanted = () => opening === openingRef.current && readAccountsStore().accounts.some(a => a.id === id);
-		setIsValidating(true);
+		setOpeningId(id);
 		setValidationError('');
 		setRefusedAccountId(null);
 		try {
@@ -138,7 +133,7 @@ export const useAccounts = () => {
 			setRepository(null);
 			setActiveAccountId(id);
 		} finally {
-			if (opening === openingRef.current) setIsValidating(false);
+			if (opening === openingRef.current) setOpeningId(null);
 		}
 	}, [open, persist, refuse]);
 
@@ -166,7 +161,7 @@ export const useAccounts = () => {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
-	// isValidating stays untouched below: it swaps the account panel for a loading screen, and the
+	// openingId stays untouched below: it swaps the account panel for a loading screen, and the
 	// form that is submitting must stay mounted to show its error and keep its inputs.
 	const addAccount = useCallback(
 		async (input: AuthFormPayload, renewedId: string | null = null): Promise<AuthSubmitResult> => {
@@ -255,12 +250,21 @@ export const useAccounts = () => {
 	const removeAccount = useCallback(
 		(id: string) => {
 			const next = removeAccountFromStore(store, id);
-			persist(next);
 			if (id === activeAccountId) {
+				persist(next);
+				// Its photos leave the screen now: the next server may take its time, or never answer.
+				setRepository(null);
+				setActiveAccountId(next.lastActiveAccountId);
 				void activate(next.lastActiveAccountId);
+			} else if (id === openingId && activeAccountId) {
+				// Back to the account still on screen.
+				persist(setLastActiveInStore(next, activeAccountId));
+				void activate(activeAccountId);
+			} else {
+				persist(next);
 			}
 		},
-		[activate, activeAccountId, persist, store],
+		[activate, activeAccountId, openingId, persist, store],
 	);
 
 	const switchTo = useCallback(
@@ -279,6 +283,8 @@ export const useAccounts = () => {
 		[persist, store],
 	);
 
+	const isValidating = openingId !== null;
+	const isSwitching = isValidating && openingId !== activeAccountId;
 	const value = useMemo(
 		() => ({
 			accounts: store.accounts,
@@ -288,6 +294,7 @@ export const useAccounts = () => {
 			sessionId,
 			refusedAccountId,
 			isValidating,
+			isSwitching,
 			validationError,
 			addAccount,
 			addPairedAccount,
@@ -302,6 +309,7 @@ export const useAccounts = () => {
 			sessionId,
 			refusedAccountId,
 			isValidating,
+			isSwitching,
 			validationError,
 			addAccount,
 			addPairedAccount,

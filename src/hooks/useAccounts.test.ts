@@ -183,6 +183,32 @@ describe('answers arriving out of order', () => {
 		await act(async () => slow.resolve(true));
 		expect(result.current.activeAccountId).toBe('a');
 		expect(result.current.isValidating).toBe(false);
+		expect(JSON.parse(localStorage.getItem('immich_accounts')!).lastActiveAccountId).toBe('a');
+	});
+
+	test('an old answer does not end the wait for the account picked since', async () => {
+		const result = await openOn([a, b, c]);
+		const [first, second] = [pendingValidation(), pendingValidation()];
+		act(() => result.current.switchTo('b'));
+		act(() => result.current.switchTo('c'));
+		await act(async () => first.resolve(true));
+		expect(result.current).toMatchObject({activeAccountId: 'a', isValidating: true, isSwitching: true});
+		await act(async () => second.resolve(true));
+		expect(result.current).toMatchObject({activeAccountId: 'c', isValidating: false, isSwitching: false});
+	});
+
+	test('signing out closes the account at once, before the next server answers', async () => {
+		const result = await openOn([a, b, c]);
+		const slow = pendingValidation();
+		act(() => result.current.removeAccount('a'));
+		expect(result.current).toMatchObject({repository: null, activeAccountId: 'c', isValidating: true, isSwitching: false});
+		// The next one is removed too, before it opens: on to the last.
+		await act(async () => result.current.removeAccount('c'));
+		expect(result.current.activeAccountId).toBe('b');
+		const {repository} = result.current;
+		expect(repository).not.toBeNull();
+		await act(async () => slow.resolve(true));
+		expect(result.current.repository).toBe(repository);
 	});
 
 	test('an account removed while another one signs in stays removed', async () => {

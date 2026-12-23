@@ -27,6 +27,7 @@ const AppBase: React.FC = () => {
 		sessionId,
 		refusedAccountId,
 		isValidating,
+		isSwitching,
 		validationError,
 		addAccount,
 		addPairedAccount,
@@ -132,14 +133,14 @@ const AppBase: React.FC = () => {
 					defaultAccountId={defaultAccountId}
 					problem={repository ? undefined : validationError}
 					isRefused={!!refusedAccountId && refusedAccountId === activeAccountId}
-					isSwitching={isValidating}
+					isSwitching={isSwitching}
 					onSwitch={handleSwitch}
 					onSetDefault={setAsDefault}
 					onRemove={removeAccount}
 					onAddAccount={handleAddAccount}
 					onAddPairedAccount={handleAddPairedAccount}
 					pairingDriver={pairingDriver}
-					onCloseOverlay={repository ? closeOverlay : undefined}
+					onCloseOverlay={repository || isValidating ? closeOverlay : undefined}
 				/>
 			)}
 		</div>
