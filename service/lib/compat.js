@@ -15,6 +15,11 @@ function parseUrl(text) {
 			return null;
 		}
 	}
+	// url.parse() never rejects: it cuts the host at the first character it dislikes and drops a
+	// malformed port, which would send the credentials to another host or port.
+	var authority = /^[a-z][a-z0-9+.-]*:\/\/([^\/?#\\]*)/i.exec(String(text));
+	var hostAndPort = authority && /^(?:[^@]*@)*(\[[0-9a-f:.]+\]|[^\s:@\[\]"'`<>^|{},;%\u0000-\u001f]+)(?::(\d*))?$/i.exec(authority[1]);
+	if (!hostAndPort || Number(hostAndPort[2] || 0) > 65535) return null;
 	var parsed = url.parse(String(text));
 	if (!parsed.protocol || !parsed.hostname) return null;
 	return {

@@ -7,6 +7,7 @@
 
 var assert = require('assert');
 var http = require('http');
+var compat = require('./lib/compat');
 var pairing = require('./lib/pairing');
 var immich = require('./lib/immich');
 var serverLib = require('./lib/server');
@@ -227,6 +228,43 @@ test('GET / serves the sign-in page', function () {
 			});
 		}
 	);
+});
+
+/* ── compat.js ── */
+
+// Must hold on every Node: with url.parse (webOS 4) these used to reach another host or port.
+test('parseUrl refuses a malformed authority instead of guessing a host or a port', function () {
+	['http://immich.test:abc', 'http://immich.test:2283x', 'http://immich.test:22 83', 'http://immich.test:99999',
+		'http://192.168.1.10:2283:2283', 'http://ex ample.com', 'http://192.168.1.10 :2283', 'http://[fd00::1'].forEach(function (text) {
+		assert.strictEqual(compat.parseUrl(text), null, text);
+	});
+});
+
+test('parseUrl keeps valid servers', function () {
+	[
+		['http://immich.test', 'immich.test', ''],
+		['http://192.168.1.10:2283/photos', '192.168.1.10', '2283'],
+		['https://immich_nas:8443', 'immich_nas', '8443'],
+		['http://user:pw@immich.test:2283', 'immich.test', '2283'],
+	].forEach(function (c) {
+		var u = compat.parseUrl(c[0]);
+		assert.strictEqual(u.hostname, c[1], c[0]);
+		assert.strictEqual(String(u.port || ''), c[2], c[0]);
+	});
+});
+
+test('login reaches an IPv6 server', function () {
+	var server = http.createServer(function (req, res) {
+		res.writeHead(201, {'Content-Type': 'application/json'});
+		res.end('{"accessToken":"t"}');
+	});
+	return new Promise(function (resolve, reject) {
+		server.on('error', function (err) { return err.code === 'EADDRNOTAVAIL' ? resolve(null) : reject(err); });
+		server.listen(0, '::1', function () { resolve(server.address().port); });
+	}).then(function (port) {
+		if (port === null) return;
+		return immich.postJson('http://[::1]:' + port + '/x', {}).then(function () { server.close(); });
+	});
 });
 
 /* ── runner ── */

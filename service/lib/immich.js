@@ -35,7 +35,8 @@ function postJson(urlString, body) {
 		}
 		var payload = JSON.stringify(body);
 		var options = {
-			hostname: u.hostname,
+			// URL keeps the brackets of an IPv6 host, http.request() doesn't want them.
+			hostname: u.hostname.replace(/^\[|\]$/g, ''),
 			port: u.port ? Number(u.port) : isHttps ? 443 : 80,
 			path: u.pathname + u.search,
 			method: 'POST',
