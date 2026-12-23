@@ -37,7 +37,6 @@ class HttpError extends Error {
 }
 
 const isImage = (photo) => !photo.isVideo;
-const bucketOf = (photo) => `${photo.takenAt.slice(0, 7)}-01`;
 const canSee = (user, album) => album.owner === user || album.sharedWith.includes(user);
 
 function findAlbum(user, id) {
@@ -58,6 +57,8 @@ function drawPhoto(photo, size) {
 	return drawPicture(photo.number, Math.round(width), Math.round(height), (photo.number * 47) % 360);
 }
 
+const VERSIONS = {2: {major: 2, minor: 7, patch: 5}, 3: {major: 3, minor: 4, patch: 3}, 4: {major: 4, minor: 0, patch: 1}};
+
 /** The API of one major version, for one signed-in user. Each route: method, path, permission a key needs, answer. */
 function createRoutes(version) {
 	const isV2 = version === 2;
@@ -75,7 +76,8 @@ function createRoutes(version) {
 		duration: durationOf(photo) ?? (isV2 ? '0:00:00.00000' : null),
 		width: Math.round(photo.ratio * 1000),
 		height: 1000,
-		isFavorite: false,
+		createdAt: `${photo.addedAt}.000Z`,
+		isFavorite: photo.isFavorite,
 		isArchived: photo.isArchived,
 		visibility: photo.isArchived ? 'archive' : 'timeline',
 		...(withExif && {exifInfo: {...photo.place, exifImageWidth: Math.round(photo.ratio * 1000), exifImageHeight: 1000}}),
@@ -95,11 +97,18 @@ function createRoutes(version) {
 			...(isV2 ? {ownerId: album.owner.id, assets: [], albumUsers: guests} : {albumUsers: [{user: {id: album.owner.id, name: album.owner.name}, role: 'owner'}, ...guests]}),
 		};
 	};
+	// Unknown to v2, which goes on by date taken without a word.
+	const isByDateAdded = (query) => !isV2 && query.get('orderBy') === 'createdAt';
+	const bucketOf = (photo, query) => `${(isByDateAdded(query) ? photo.addedAt : photo.takenAt).slice(0, 7)}-01`;
 	const timeline = ({user, query}) => {
 		const album = query.get('albumId') && findAlbum(user, query.get('albumId'));
 		const person = people.find(({id}) => id === query.get('personId'));
-		const source = album?.photos ?? person?.photos ?? photos.filter(({owner}) => owner === user);
-		const found = source.filter((photo) => query.get('visibility') !== 'timeline' || !photo.isArchived);
+		const [visibility, isFavorite] = [query.get('visibility'), query.has('isFavorite')];
+		if (query.get('withPartners') === 'true' && (visibility !== 'timeline' || isFavorite)) throw new HttpError(400, 'withPartners is only supported for non-archived, non-trashed, non-favorited assets');
+		const found = (album?.photos ?? person?.photos ?? photos.filter(({owner}) => owner === user)).filter(
+			(photo) => (!visibility || photo.isArchived === (visibility === 'archive')) && (!isFavorite || photo.isFavorite)
+		);
+		if (isByDateAdded(query)) return found.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
 		return query.get('order') === 'asc' ? found.reverse() : found;
 	};
 	// From v3 on, a search that names no visibility also finds the archived photos.
@@ -110,11 +119,14 @@ function createRoutes(version) {
 		['GET', '/users/me', 'user.read', ({user}) => ({id: user.id, name: user.name, email: user.email})],
 		['GET', '/timeline/buckets', 'asset.read', (request) => {
 			const counts = new Map();
-			for (const photo of timeline(request)) counts.set(bucketOf(photo), (counts.get(bucketOf(photo)) ?? 0) + 1);
+			for (const photo of timeline(request)) {
+				const month = bucketOf(photo, request.query);
+				counts.set(month, (counts.get(month) ?? 0) + 1);
+			}
 			return [...counts].map(([timeBucket, count]) => ({timeBucket, count}));
 		}],
 		['GET', '/timeline/bucket', 'asset.read', (request) => {
-			const month = timeline(request).filter((photo) => bucketOf(photo) === request.query.get('timeBucket'));
+			const month = timeline(request).filter((photo) => bucketOf(photo, request.query) === request.query.get('timeBucket'));
 			return {
 				id: month.map(({id}) => id),
 				ownerId: month.map(({owner}) => owner.id),
@@ -126,7 +138,8 @@ function createRoutes(version) {
 				localOffsetHours: month.map(() => 0),
 				city: month.map(({place}) => place?.city ?? null),
 				country: month.map(({place}) => place?.country ?? null),
-				isFavorite: month.map(() => false),
+				isFavorite: month.map((photo) => photo.isFavorite),
+				...(!isV2 && {createdAt: month.map(({addedAt}) => addedAt)}),
 				isTrashed: month.map(() => false),
 				livePhotoVideoId: month.map(() => null),
 				// Null while the server has not made the thumbnail yet.
@@ -140,20 +153,29 @@ function createRoutes(version) {
 			return seen.filter((album) => (query.has('shared') ? album.sharedWith.length > 0 : album.owner === user)).map(describeAlbum);
 		}],
 		['GET', '/albums/:id', 'album.read', ({user, id}) => describeAlbum(findAlbum(user, id))],
-		['GET', '/people', 'person.read', ({user}) => {
-			const known = people.filter(({owner}) => owner === user).map(({id, name, isHidden}) => ({id, name, isHidden, birthDate: null, thumbnailPath: 'face.jpeg'}));
-			return {total: known.length, hidden: known.filter(({isHidden}) => isHidden).length, hasNextPage: false, people: known};
+		['GET', '/people', 'person.read', ({user, query}) => {
+			const known = people.filter(({owner, isHidden}) => owner === user && !isHidden);
+			const [page, size] = [Number(query.get('page') ?? 1), Number(query.get('size') ?? 500)];
+			return {
+				total: known.length + 1,
+				hidden: 1,
+				hasNextPage: known.length > page * size,
+				people: known.slice((page - 1) * size, page * size).map(({id, name}) => ({id, name, isHidden: false, birthDate: null, thumbnailPath: 'face.jpeg'})),
+			};
 		}],
 		['GET', '/people/:id/thumbnail', 'person.read', ({id}) => {
 			const person = people.find((candidate) => candidate.id === id);
-			return {type: 'image/svg+xml', content: drawPicture(person.name[0], 250, 250, numberOf(id) * 90)};
+			return {type: 'image/svg+xml', content: drawPicture(person.name[0] ?? '?', 250, 250, numberOf(id) * 90)};
 		}],
 		['GET', '/search/cities', 'asset.read', ({user}) => {
 			const byCity = new Map();
 			for (const photo of photos) if (photo.owner === user && photo.place && !byCity.has(photo.place.city)) byCity.set(photo.place.city, photo);
 			return [...byCity.values()].map((photo) => describePhoto(photo, true));
 		}],
-		['POST', '/search/metadata', 'asset.read', (request) => searchResults(searched(photos.filter(({place}) => place?.city === request.body.city), request))],
+		['POST', '/search/metadata', 'asset.read', (request) => {
+			const {city, type} = request.body;
+			return searchResults(searched(photos.filter((photo) => (city === undefined || photo.place?.city === city) && (type !== 'VIDEO' || photo.isVideo)), request));
+		}],
 		['POST', '/search/smart', 'asset.read', (request) => searchResults(searched(SEARCHES[request.body.query] ?? [], request))],
 		// Only draws among the user's own photos, even in a shared album. Always in the same order here.
 		['POST', '/search/random', 'asset.read', (request) => {
@@ -227,6 +249,10 @@ function createApi(version, problems, delays, outages) {
 				sendJson(201, signIn(body));
 				return;
 			}
+			if (`${request.method} ${pathname}` === 'GET /api/server/version') {
+				sendJson(200, VERSIONS[version]);
+				return;
+			}
 			const {user, hasKey} = authenticate(request.headers, query);
 			const route = routes.find(({method, pattern}) => method === request.method && pattern.test(pathname));
 			if (!route) {
@@ -297,6 +323,7 @@ export async function startServer({dist, port, version}) {
 	return {
 		appUrl: `http://127.0.0.1:${port}/index.html`,
 		apiUrl: `http://127.0.0.1:${port + 1}`,
+		version,
 		problems,
 		delays,
 		outages,

@@ -12,7 +12,9 @@ export const photoId = (number) => uuid(PHOTO, number);
 
 export const alice = {id: uuid(USER, 1), name: 'Alice', email: 'alice@example.com', password: 'alice-password', key: 'alice-key', session: 'alice-session'};
 export const bob = {id: uuid(USER, 2), name: 'Bob', email: 'bob@example.com', password: 'bob-password', key: 'bob-key', session: 'bob-session'};
-export const users = [alice, bob];
+/** Has a lot of people, most of them without a name. */
+export const carol = {id: uuid(USER, 3), name: 'Carol', email: 'carol@example.com', password: 'carol-password', key: 'carol-key', session: 'carol-session'};
+export const users = [alice, bob, carol];
 
 const RATIOS = [1.5, 0.75, 1.333, 1.5, 1];
 const PHOTOS_PER_DAY = [9, 6, 4, 2];
@@ -39,14 +41,17 @@ function takePhotos(owner, firstNumber, months) {
 			isVideo,
 			ratio: isVideo ? VIDEO_RATIO : RATIOS[i % RATIOS.length],
 			isArchived: false,
+			isFavorite: false,
+			addedAt: `${date}T23:00:00`,
 		};
 	});
 }
 
-// Three years for Alice, enough to scroll and jump through; two months for Bob.
+// Three years for Alice, enough to scroll and jump through; two months for Bob and for Carol.
 const alicePhotos = takePhotos(alice, 0, monthsBefore(2025, 12, 36));
 const bobPhotos = takePhotos(bob, 5000, monthsBefore(2024, 6, 2));
-export const photos = [...alicePhotos, ...bobPhotos];
+const carolPhotos = takePhotos(carol, 7000, monthsBefore(2024, 6, 2));
+export const photos = [...alicePhotos, ...bobPhotos, ...carolPhotos];
 
 export const LISBON = {city: 'Lisbon', country: 'Portugal'};
 export const KYOTO = {city: 'Kyoto', country: 'Japan'};
@@ -57,12 +62,20 @@ for (const photo of alicePhotos) photo.place = placeOf(photo.number);
 // Must never show up outside its album.
 export const ARCHIVED = 5;
 photos[ARCHIVED].isArchived = true;
+// Months apart, one of them archived.
+export const FAVORITES = [ARCHIVED, 9, 10, 130, 131, 420];
+for (const number of FAVORITES) photos[number].isFavorite = true;
+// An old photo, imported after all the others.
+export const JUST_ADDED = 600;
+photos[JUST_ADDED].addedAt = '2025-12-30T10:00:00';
 
 export const people = [
 	{id: uuid(PERSON, 1), name: 'Zoe', isHidden: false, every: 3},
 	{id: uuid(PERSON, 2), name: 'Max', isHidden: false, every: 7},
 	{id: uuid(PERSON, 3), name: 'Stranger', isHidden: true, every: 50},
-].map(({every, ...person}) => ({...person, owner: alice, photos: alicePhotos.filter(({number}) => number % every === 1)}));
+	{id: uuid(PERSON, 4), name: '', isHidden: false, every: 60},
+	...Array.from({length: 650}, (_, i) => ({id: uuid(PERSON, 1000 + i), name: i < 20 ? `Guest ${i + 1}` : '', isHidden: false, owner: carol, every: 20})),
+].map(({every, owner = alice, ...person}) => ({...person, owner, photos: photos.filter((photo) => photo.owner === owner && photo.number % every === 1)}));
 
 const range = (first, count) => photos.slice(first, first + count);
 export const albums = [
@@ -89,7 +102,7 @@ export const changes = {
 	/** A new photo of Alice, taken at "2025-12-28T21:00:00", in these albums and of these people. Answers its number. */
 	add(takenAt, ...collections) {
 		const number = newNumber++;
-		const photo = {id: photoId(number), number, owner: alice, takenAt, isVideo: false, ratio: RATIOS[0], isArchived: false, place: null};
+		const photo = {id: photoId(number), number, owner: alice, takenAt, isVideo: false, ratio: RATIOS[0], isArchived: false, isFavorite: false, addedAt: takenAt, place: null};
 		for (const list of [photos, ...collections.map((collection) => collection.photos)]) {
 			const index = list.findIndex((other) => other.takenAt < takenAt);
 			list.splice(index < 0 ? list.length : index, 0, photo);
