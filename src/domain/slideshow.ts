@@ -1,6 +1,6 @@
-import {monthKey} from './transforms';
+import {monthKey, timelineDate} from './transforms';
 import type {PhotoRepository} from './PhotoRepository';
-import type {DayGroup, TimelineAsset, TimelineBucket, TimelineScope} from './types';
+import type {DayGroup, RandomScope, TimelineAsset, TimelineBucket, TimelineScope} from './types';
 
 export type SlideshowOrder = 'sequential' | 'shuffle';
 
@@ -121,7 +121,7 @@ function listSource(assets: TimelineAsset[], startIndex: number, order: Slidesho
 }
 
 function timelineSource(buckets: TimelineBucket[], fetchMonth: (timeBucket: string) => Promise<DayGroup[]>, start: TimelineAsset | null): BatchSource {
-	let index = start ? Math.max(0, buckets.findIndex((b) => monthKey(b.timeBucket) === monthKey(start.localDateTime))) : 0;
+	let index = start ? Math.max(0, buckets.findIndex((b) => monthKey(b.timeBucket) === monthKey(timelineDate(start)))) : 0;
 	let skipThrough = start?.id;
 	let monthsWithoutImages = 0;
 	return async () => {
@@ -140,13 +140,13 @@ function timelineSource(buckets: TimelineBucket[], fetchMonth: (timeBucket: stri
 	};
 }
 
-// Months in a random order, mixed a few at a time: a large album isn't read whole up front.
+// Months in a random order, mixed a few at a time: a large scope isn't read whole up front.
 function shuffledTimelineSource({allBuckets, fetchMonth}: SlideshowTimelineSource): BatchSource {
 	const months = shuffled(allBuckets);
 	let index = 0;
 	let monthsWithoutImages = 0;
 	return async () => {
-		// A full lap without a single image: the album only holds videos.
+		// A full lap without a single image: the scope only holds videos.
 		if (monthsWithoutImages >= months.length) return null;
 		const batch = months.slice(index, index + SHUFFLED_MONTHS_PER_BATCH);
 		index = index + batch.length < months.length ? index + batch.length : 0;
@@ -167,7 +167,7 @@ function shuffledTimelineSource({allBuckets, fetchMonth}: SlideshowTimelineSourc
 	};
 }
 
-function randomSource(repository: PhotoRepository, scope: TimelineScope): BatchSource {
+function randomSource(repository: PhotoRepository, scope: RandomScope): BatchSource {
 	return async () => {
 		const batch = await repository.searchRandomImages(scope, RANDOM_BATCH_SIZE);
 		return batch.length ? batch : null;
@@ -178,11 +178,15 @@ function shuffleSource(repository: PhotoRepository, timeline: SlideshowTimelineS
 	const {scope} = timeline;
 	switch (scope.kind) {
 		case 'main':
+		case 'recent':
 		case 'person':
 			return randomSource(repository, scope);
 		case 'album':
 			// The server only draws among the user's own photos: it would leave out everyone else's.
 			return scope.isShared ? shuffledTimelineSource(timeline) : randomSource(repository, scope);
+		case 'favorites':
+		case 'archive':
+			return shuffledTimelineSource(timeline);
 	}
 }
 
@@ -203,7 +207,7 @@ export interface SlideshowTimelineSource {
 	fetchMonth: (timeBucket: string) => Promise<DayGroup[]>;
 }
 
-// Month-bucket timelines walk months in order or shuffle server-side (locally for a shared album);
+// Month-bucket timelines walk months in order or shuffle server-side (or locally, see shuffleSource);
 // in-memory lists (search results, places) are walked or shuffled locally.
 export interface SlideshowSource {
 	timeline?: SlideshowTimelineSource;

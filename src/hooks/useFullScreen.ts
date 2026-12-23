@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {flushSync} from 'react-dom';
-import {monthKey} from '../domain/transforms';
+import {monthKey, timelineDate} from '../domain/transforms';
 import type {DayGroup, TimelineAsset} from '../domain/types';
 import type {Timeline} from './useTimeline';
 
@@ -42,7 +42,7 @@ export function useFullScreen({groups, timeline, onClose}: FullScreenOptions) {
 	// Loads the month of the photo, then its neighbours, so that paging rarely hits a gap.
 	useEffect(() => {
 		if (!timeline || !photo) return;
-		const month = monthKey(photo.localDateTime);
+		const month = monthKey(timelineDate(photo));
 		const at = timeline.allBuckets.findIndex(({timeBucket}) => monthKey(timeBucket) === month);
 		const own = timeline.allBuckets[at];
 		if (!own) return;

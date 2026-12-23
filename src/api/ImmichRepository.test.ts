@@ -1,7 +1,8 @@
 import {APIClient} from './client';
 import {ImmichRepository} from './ImmichRepository';
 import {AuthMethod, type ApiKeyConfig, type UserCredentialsConfig} from './types';
-import type {TimelineScope} from '../domain/types';
+import {groupAssetsByDay} from '../domain/transforms';
+import type {RandomScope, TimelineScope} from '../domain/types';
 
 const apiKeyConfig: ApiKeyConfig = {
 	method: AuthMethod.API_KEY,
@@ -21,12 +22,21 @@ const album = (id: string, extra = {}) => ({id, albumName: id, description: '', 
 
 describe('ImmichRepository people', () => {
 	test('keeps the order of the server (named first, then by number of photos)', async () => {
-		// No server sends assetCount: it is there to be ignored, since a sort on a missing field only
-		// shuffles people in engines whose sort is not stable (webOS 4 and 5), not in this one.
-		const people = Array.from({length: 60}, (_, i) => ({id: `p${i}`, name: i < 3 ? `Name ${i}` : '', assetCount: i}));
-		const fetch = jest.fn().mockResolvedValue({people});
+		const people = Array.from({length: 60}, (_, i) => ({id: `p${i}`, name: i < 3 ? `Name ${i}` : '', isHidden: i === 7}));
+		const fetch = jest.fn().mockResolvedValue({people, hasNextPage: true});
 		const result = await repoWithFetch(fetch).getPeople();
-		expect(result.map((person) => person.id)).toEqual(people.slice(0, 50).map((person) => person.id));
+		expect(result).toEqual(people.filter(({isHidden}) => !isHidden).map(({id, name}) => ({id, name})));
+		expect(fetch.mock.calls).toEqual([['/people?page=1&size=500']]);
+	});
+
+	test('reads every page when asked for everyone, and shows once someone who moved between two', async () => {
+		const pages = [[{id: 'a', name: 'Alice', isHidden: false}, {id: 'b', name: '', isHidden: false}], [{id: 'b', name: ' ', isHidden: false}, {id: 'c', name: '', isHidden: false}]];
+		const fetch = jest.fn(async (path: string) => {
+			const page = Number(/page=(\d+)/.exec(path)![1]);
+			return {people: pages[page - 1], hasNextPage: page < pages.length};
+		});
+		expect(await repoWithFetch(fetch).getPeople({all: true})).toEqual([{id: 'a', name: 'Alice'}, {id: 'b', name: ''}, {id: 'c', name: ''}]);
+		expect(fetch).toHaveBeenCalledTimes(2);
 	});
 });
 
@@ -82,22 +92,45 @@ describe('ImmichRepository timeline endpoints', () => {
 
 	// Same filters as the web client on each page. Albums stay unfiltered (archived assets show inside
 	// albums) and honor the album order. The random draw follows the same visibility rules.
-	test.each<[string, TimelineScope, string, object]>([
+	test.each<[string, TimelineScope, string, object | null]>([
 		['the library', {kind: 'main'}, 'visibility=timeline&withPartners=true&withStacked=true', {visibility: 'timeline'}],
 		['an album, oldest first', {kind: 'album', albumId: 'al1', order: 'asc', isShared: false}, 'albumId=al1&order=asc', {albumIds: ['al1']}],
 		['a shared album, latest first', {kind: 'album', albumId: 'al1', order: 'desc', isShared: true}, 'albumId=al1&order=desc', {albumIds: ['al1']}],
 		['a person', {kind: 'person', personId: 'p1'}, 'personId=p1&visibility=timeline', {visibility: 'timeline', personIds: ['p1']}],
+		// The server refuses the partners here, and draws among their photos all the same.
+		['the favorites', {kind: 'favorites'}, 'isFavorite=true&withStacked=true', null],
+		['the archive', {kind: 'archive'}, 'visibility=archive&withStacked=true', null],
+		['the latest added', {kind: 'recent'}, 'visibility=timeline&withPartners=true&withStacked=true&orderBy=createdAt', {visibility: 'timeline'}],
 	])('%s: what the server is asked for', async (_, scope, params, draw) => {
 		const fetch = jest.fn(async (path: string) => (path.startsWith('/timeline/bucket?') ? {id: [], isImage: [], ratio: [], fileCreatedAt: [], duration: []} : []));
 		const repo = repoWithFetch(fetch);
 		await repo.getBuckets(scope);
 		await repo.getBucketAssets('2026-03-01', scope);
-		await repo.searchRandomImages(scope, 50);
+		if (draw) await repo.searchRandomImages(scope as RandomScope, 50);
 		expect(fetch.mock.calls).toEqual([
 			[`/timeline/buckets?${params}`, {signal: undefined}],
 			[`/timeline/bucket?timeBucket=2026-03-01&${params}`, {signal: undefined}],
-			['/search/random', {method: 'POST', body: JSON.stringify({...draw, type: 'IMAGE', size: 50})}],
+			...(draw ? [['/search/random', {method: 'POST', body: JSON.stringify({...draw, type: 'IMAGE', size: 50})}]] : []),
 		]);
+	});
+
+	test('the latest added keep the date they were added, which their days and months follow', async () => {
+		const taken = '2014-08-02T10:00:00.000Z';
+		const added = '2026-12-23T21:17:55.524Z';
+		const columnar = {id: ['old'], isImage: [true], ratio: [1], fileCreatedAt: [taken], createdAt: [added], duration: [null]};
+		const drawn = [{id: 'old', type: 'IMAGE', fileCreatedAt: taken, createdAt: added, duration: null}];
+		const repo = repoWithFetch(jest.fn(async (path: string) => (path === '/search/random' ? drawn : columnar)));
+		for (const photos of [await repo.getBucketAssets('2026-12-01', {kind: 'recent'}), await repo.searchRandomImages({kind: 'recent'}, 50)]) {
+			expect(photos).toMatchObject([{localDateTime: taken, addedAt: added}]);
+			expect(groupAssetsByDay(photos)[0]!.timeBucket).toBe('2026-12-23');
+		}
+		expect((await repo.getBucketAssets('2014-08-01'))[0]!.addedAt).toBeUndefined();
+	});
+
+	test.each([[2, false], [3, true], [4, true]])('Immich v%i: can order by date added: %p', async (major, canOrder) => {
+		const fetch = jest.fn().mockResolvedValue({major, minor: 7, patch: 5});
+		expect(await repoWithFetch(fetch).canOrderByDateAdded()).toBe(canOrder);
+		expect(fetch).toHaveBeenCalledWith('/server/version');
 	});
 
 	test('getBucketAssets reconstructs localDateTime from localOffsetHours', async () => {
@@ -265,15 +298,15 @@ describe('ImmichRepository.getAlbum', () => {
 describe('ImmichRepository.getPlaces', () => {
 	test('maps /search/cities assets to places sorted by city name', async () => {
 		const fetch = jest.fn().mockResolvedValue([
-			{id: 'asset-paris', exifInfo: {city: 'Paris', country: 'France'}},
-			{id: 'asset-aegina', exifInfo: {city: 'Aegina', country: 'Greece'}},
+			{id: 'asset-paris', fileCreatedAt: '2026-01-02T00:00:00.000Z', exifInfo: {city: 'Paris', country: 'France'}},
+			{id: 'asset-aegina', fileCreatedAt: '2025-01-02T23:00:00.000Z', localDateTime: '2025-01-03T01:00:00.000Z', exifInfo: {city: 'Aegina', country: 'Greece'}},
 			{id: 'asset-no-city', exifInfo: {}},
 		]);
 		const places = await repoWithFetch(fetch).getPlaces();
 		expect(fetch).toHaveBeenCalledWith('/search/cities');
 		expect(places).toEqual([
-			{city: 'Aegina', country: 'Greece', thumbnailAssetId: 'asset-aegina'},
-			{city: 'Paris', country: 'France', thumbnailAssetId: 'asset-paris'},
+			{city: 'Aegina', country: 'Greece', thumbnailAssetId: 'asset-aegina', photoDate: '2025-01-03T01:00:00.000Z'},
+			{city: 'Paris', country: 'France', thumbnailAssetId: 'asset-paris', photoDate: '2026-01-02T00:00:00.000Z'},
 		]);
 	});
 
@@ -314,6 +347,14 @@ describe('ImmichRepository.searchByCity', () => {
 			{id: 'a1', type: 'IMAGE', ratio: 2, localDateTime: '2025-09-19T11:18:30.838Z', durationSeconds: null},
 			{id: 'a2', type: 'VIDEO', ratio: 0.5, localDateTime: '2025-09-19T11:20:00.000Z', durationSeconds: 4},
 		]);
+	});
+});
+
+describe('ImmichRepository.getVideos', () => {
+	test('asks for the videos of the library, archived ones left out', async () => {
+		const fetch = jest.fn().mockResolvedValue({assets: {items: [{id: 'v', type: 'VIDEO', fileCreatedAt: '2026-03-01T00:00:00.000Z', duration: 4000}], nextPage: null}});
+		expect(await repoWithFetch(fetch).getVideos()).toMatchObject([{id: 'v', type: 'VIDEO', durationSeconds: 4}]);
+		expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual({type: 'VIDEO', page: 1, size: 1000, visibility: 'timeline'});
 	});
 });
 

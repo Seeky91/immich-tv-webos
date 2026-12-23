@@ -1,5 +1,5 @@
 import {useMemo} from 'react';
-import {monthKey} from '../domain/transforms';
+import {monthKey, timelineDate} from '../domain/transforms';
 import type {DayGroup, TimelineAsset, TimelineBucket} from '../domain/types';
 import {formatNumber, useLanguage} from '../i18n';
 
@@ -43,6 +43,6 @@ export const useViewerPosition = (timeline: PositionTimeline | undefined, assets
 	const asset = assets[index];
 	if (!asset) return '';
 	if (!monthOffsets) return format(index, assets.length);
-	const month = monthKey(asset.localDateTime);
+	const month = monthKey(timelineDate(asset));
 	return format((monthOffsets.before.get(month) ?? 0) + index - (monthOffsets.loadedStart.get(month) ?? index), monthOffsets.total);
 };

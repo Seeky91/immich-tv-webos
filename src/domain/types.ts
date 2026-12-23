@@ -7,6 +7,8 @@ export interface TimelineAsset {
 	// Local wall-clock time; day grouping must use it to match the server's month buckets,
 	// which are cut on localDateTime, not UTC.
 	localDateTime: string;
+	// When it was sent to the server, for the timeline ordered by that: its days and its months follow it.
+	addedAt?: string;
 	durationSeconds: number | null;
 	city?: string | null;
 	country?: string | null;
@@ -50,7 +52,14 @@ export interface AlbumDetails extends Album {
 export type TimelineScope =
 	| {kind: 'main'}
 	| {kind: 'album'; albumId: string; order: AssetOrder; isShared: boolean}
-	| {kind: 'person'; personId: string};
+	| {kind: 'person'; personId: string}
+	| {kind: 'favorites'}
+	| {kind: 'archive'}
+	| {kind: 'recent'};
+
+// Those the server draws at random among the right photos: its draw among favorites or archived photos brings in
+// the partners' own.
+export type RandomScope = Exclude<TimelineScope, {kind: 'favorites'} | {kind: 'archive'}>;
 
 export const MAIN_TIMELINE: TimelineScope = {kind: 'main'};
 
@@ -58,10 +67,12 @@ export interface Place {
 	city: string;
 	country: string | null;
 	thumbnailAssetId: string;
+	/** When the photo that stands for it was taken. */
+	photoDate: string;
 }
 
 export interface Person {
 	id: string;
+	/** Empty until someone names them in Immich. */
 	name: string;
-	assetCount: number;
 }

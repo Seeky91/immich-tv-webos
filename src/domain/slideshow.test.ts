@@ -158,11 +158,11 @@ describe('createSlideshowPlaylist', () => {
 			assets: [],
 		});
 
-	// The server only draws among the user's own photos.
-	test('shuffles a shared album itself, with the photos of everyone in it', async () => {
+	// The server only draws among the user's own photos for an album, and among the partners' too for the others.
+	test.each<TimelineScope>([sharedAlbum, {kind: 'favorites'}, {kind: 'archive'}])('shuffles by itself where the server draws among the wrong photos: %p', async (scope) => {
 		const searchRandomImages = jest.fn().mockResolvedValue([image('mine')]);
 		const fetchMonth = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets: [video(`${timeBucket}-v`), ...monthImages(timeBucket)], count: 4}]));
-		const playlist = albumShuffle(fetchMonth, sharedAlbum, searchRandomImages);
+		const playlist = albumShuffle(fetchMonth, scope, searchRandomImages);
 		const lap = await drain(playlist, 18);
 		expect([...lap].sort()).toEqual(months.flatMap(monthImages).map((asset) => asset.id).sort());
 		// Mixed across months, not one month after the other.
@@ -233,7 +233,7 @@ describe('createSlideshowPlaylist', () => {
 		expect(videosOnly).toHaveBeenCalledTimes(months.length);
 
 		const fetchMonth = jest.fn();
-		const others: TimelineScope[] = [MAIN_TIMELINE, {kind: 'person', personId: 'p1'}, ownAlbum];
+		const others: TimelineScope[] = [MAIN_TIMELINE, {kind: 'recent'}, {kind: 'person', personId: 'p1'}, ownAlbum];
 		for (const scope of others) expect(await albumShuffle(fetchMonth, scope).next()).toBeNull();
 		expect(fetchMonth).not.toHaveBeenCalled();
 	});

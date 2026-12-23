@@ -1,18 +1,22 @@
 import {APIError, unexpectedAnswer, type APIClient} from './client';
-import type {AuthenticatedUser, ColumnarAssetResponse, ImmichAlbum, ImmichAlbumDetails, ImmichAsset, ImmichPerson, PeopleResponse} from './types';
+import type {AuthenticatedUser, ColumnarAssetResponse, ImmichAlbum, ImmichAlbumDetails, ImmichAsset, PeopleResponse, ServerVersion} from './types';
 import type {PhotoRepository} from '../domain/PhotoRepository';
-import {MAIN_TIMELINE, type Album, type AlbumDetails, type Person, type Place, type TimelineAsset, type TimelineBucket, type TimelineScope} from '../domain/types';
+import {MAIN_TIMELINE, type Album, type AlbumDetails, type Person, type Place, type RandomScope, type TimelineAsset, type TimelineBucket, type TimelineScope} from '../domain/types';
 import {toDurationSeconds} from '../utils/FormattingService';
 
 interface ImmichSearchResponse {
 	assets: {items: ImmichAsset[]; nextPage?: string | null};
 }
 
-const PEOPLE_LIMIT = 50;
+const PEOPLE_PAGE_SIZE = 500;
+// Far beyond any library: only there so that a server that always promises more is not asked for ever.
+const PEOPLE_MAX_PAGES = 40;
 const SEARCH_PAGE_SIZE = 500;
-// Pages are fetched sequentially and laid out in one go (cities have no timeline scope): keep it TV-sized.
+// Pages are fetched sequentially and laid out in one go (neither cities nor videos have a timeline scope): keep it TV-sized.
 const METADATA_SEARCH_PAGE_SIZE = 1000;
 const METADATA_SEARCH_MAX_PAGES = 3;
+/** The most photos or videos a search by city or by type brings back. */
+export const METADATA_SEARCH_LIMIT = METADATA_SEARCH_PAGE_SIZE * METADATA_SEARCH_MAX_PAGES;
 // How long the albums already received wait for the shared ones.
 const SHARED_ALBUMS_WAIT_MS = 10 * 1000;
 // Matches the official web client's main timeline: without visibility=timeline the server
@@ -28,13 +32,22 @@ function timelineScopeParams(scope: TimelineScope): string {
 			return `albumId=${scope.albumId}&order=${scope.order}`;
 		case 'person':
 			return `personId=${scope.personId}&visibility=timeline`;
+		// These two like the web client, which leaves partners out: the server refuses them here. A favorite
+		// that is archived stays a favorite.
+		case 'favorites':
+			return 'isFavorite=true&withStacked=true';
+		case 'archive':
+			return 'visibility=archive&withStacked=true';
+		case 'recent':
+			return `${TIMELINE_FILTER_PARAMS}&orderBy=createdAt`;
 	}
 }
 
 // Same visibility rules as timelineScopeParams.
-function randomScopeFilter(scope: TimelineScope): object {
+function randomScopeFilter(scope: RandomScope): object {
 	switch (scope.kind) {
 		case 'main':
+		case 'recent':
 			return {visibility: 'timeline'};
 		case 'album':
 			return {albumIds: [scope.albumId]};
@@ -80,7 +93,7 @@ function columnarLocalDateTime(columnar: ColumnarAssetResponse, i: number): stri
 }
 
 // Immich's bucket timeline returns assets column-wise (parallel arrays).
-function transformColumnarResponse(columnar: ColumnarAssetResponse): TimelineAsset[] {
+function transformColumnarResponse(columnar: ColumnarAssetResponse, scope: TimelineScope): TimelineAsset[] {
 	const len = columnar.id.length;
 	const ratios = columnar.ratio?.length === len ? columnar.ratio : null;
 	return columnar.id.map((id, i) => ({
@@ -88,6 +101,7 @@ function transformColumnarResponse(columnar: ColumnarAssetResponse): TimelineAss
 		type: columnar.isImage[i]! ? 'IMAGE' : 'VIDEO',
 		ratio: ratios ? ratios[i]! : 1,
 		localDateTime: columnarLocalDateTime(columnar, i),
+		...(scope.kind === 'recent' && {addedAt: columnar.createdAt?.[i]}),
 		durationSeconds: toDurationSeconds(columnar.duration[i]),
 		city: columnar.city?.[i],
 		country: columnar.country?.[i],
@@ -124,10 +138,6 @@ export class ImmichRepository implements PhotoRepository {
 		};
 	}
 
-	private mapPerson(p: ImmichPerson): Person {
-		return {id: p.id, name: p.name, assetCount: p.assetCount ?? 0};
-	}
-
 	public async getBuckets(scope: TimelineScope = MAIN_TIMELINE, signal?: AbortSignal): Promise<TimelineBucket[]> {
 		const buckets = await this.client.fetch<TimelineBucket[]>(`/timeline/buckets?${timelineScopeParams(scope)}`, {signal});
 		if (!Array.isArray(buckets)) throw unexpectedAnswer('No timeline index in the answer');
@@ -140,7 +150,13 @@ export class ImmichRepository implements PhotoRepository {
 			{signal}
 		);
 		if (!Array.isArray(columnar.id)) throw unexpectedAnswer('No photos in the answer');
-		return transformColumnarResponse(columnar);
+		return transformColumnarResponse(columnar, scope);
+	}
+
+	// An older server ignores the order asked for, without a word. Its version is public: no key is refused.
+	public async canOrderByDateAdded(): Promise<boolean> {
+		const {major} = await this.client.fetch<ServerVersion>('/server/version');
+		return major >= 3;
 	}
 
 	public async getAlbums(): Promise<Album[]> {
@@ -192,12 +208,17 @@ export class ImmichRepository implements PhotoRepository {
 		};
 	}
 
-	public async getPeople(): Promise<Person[]> {
-		const response = await this.client.fetch<PeopleResponse>('/people');
-		return response.people
-			.filter((p) => !p.isHidden)
-			.slice(0, PEOPLE_LIMIT)
-			.map((p) => this.mapPerson(p));
+	public async getPeople({all} = {all: false}): Promise<Person[]> {
+		const people = new Map<string, Person>();
+		for (let page = 1; page <= (all ? PEOPLE_MAX_PAGES : 1); page++) {
+			const response = await this.client.fetch<PeopleResponse>(`/people?page=${page}&size=${PEOPLE_PAGE_SIZE}`);
+			// Someone named between two pages can be on both.
+			for (const {id, name, isHidden} of response.people) {
+				if (!isHidden) people.set(id, {id, name: name.trim()});
+			}
+			if (!response.hasNextPage) break;
+		}
+		return Array.from(people.values());
 	}
 
 	public async getPlaces(): Promise<Place[]> {
@@ -208,7 +229,7 @@ export class ImmichRepository implements PhotoRepository {
 			.flatMap((a) => {
 				const city = a.exifInfo?.city;
 				if (!city) return [];
-				return [{city, country: a.exifInfo?.country ?? null, thumbnailAssetId: a.id}];
+				return [{city, country: a.exifInfo?.country ?? null, thumbnailAssetId: a.id, photoDate: a.localDateTime ?? a.fileCreatedAt}];
 			})
 			.sort((a, b) => a.city.localeCompare(b.city));
 	}
@@ -223,13 +244,21 @@ export class ImmichRepository implements PhotoRepository {
 		return this.searchItemsToAssets(response);
 	}
 
-	public async searchByCity(city: string): Promise<TimelineAsset[]> {
+	public searchByCity(city: string): Promise<TimelineAsset[]> {
+		return this.searchMetadata({city});
+	}
+
+	public getVideos(): Promise<TimelineAsset[]> {
+		return this.searchMetadata({type: 'VIDEO'});
+	}
+
+	private async searchMetadata(filter: {city: string} | {type: 'VIDEO'}): Promise<TimelineAsset[]> {
 		const assets: TimelineAsset[] = [];
 		let page: string | null | undefined = '1';
 		for (let i = 0; page && i < METADATA_SEARCH_MAX_PAGES; i++) {
 			const response: ImmichSearchResponse = await this.client.fetch<ImmichSearchResponse>('/search/metadata', {
 				method: 'POST',
-				body: JSON.stringify({city, page: Number(page), size: METADATA_SEARCH_PAGE_SIZE, visibility: 'timeline'}),
+				body: JSON.stringify({...filter, page: Number(page), size: METADATA_SEARCH_PAGE_SIZE, visibility: 'timeline'}),
 			});
 			assets.push(...this.searchItemsToAssets(response));
 			page = response.assets?.nextPage;
@@ -237,24 +266,24 @@ export class ImmichRepository implements PhotoRepository {
 		return assets;
 	}
 
-	public async searchRandomImages(scope: TimelineScope, size: number): Promise<TimelineAsset[]> {
+	public async searchRandomImages(scope: RandomScope, size: number): Promise<TimelineAsset[]> {
 		const items = await this.client.fetch<ImmichAsset[]>('/search/random', {
 			method: 'POST',
 			body: JSON.stringify({...randomScopeFilter(scope), type: 'IMAGE', size}),
 		});
-		return this.visibleAssets(items);
+		return this.visibleAssets(items, scope.kind === 'recent');
 	}
 
 	private searchItemsToAssets(response: ImmichSearchResponse): TimelineAsset[] {
 		return this.visibleAssets(response.assets?.items);
 	}
 
-	private visibleAssets(items: ImmichAsset[] | undefined): TimelineAsset[] {
+	private visibleAssets(items: ImmichAsset[] | undefined, isOrderedByDateAdded = false): TimelineAsset[] {
 		if (!Array.isArray(items)) return [];
 		return items
 			// Search returns hidden assets (live-photo companion videos) whose thumbnails 404
 			.filter((a) => a.visibility !== 'hidden' && a.visibility !== 'locked')
-			.map((a) => this.assetFromImmichAsset(a));
+			.map((a) => ({...this.assetFromImmichAsset(a), ...(isOrderedByDateAdded && {addedAt: a.createdAt})}));
 	}
 
 	public thumbnailUrl(assetId: string): string {

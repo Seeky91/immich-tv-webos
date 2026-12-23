@@ -41,7 +41,7 @@ const deletePhotos = (...ids: string[]) => {
 };
 const photosOf = (scope: TimelineScope = {kind: 'main'}) => {
 	if (scope.kind === 'main') return server.photos;
-	const ids = scope.kind === 'album' ? server.albums[scope.albumId]! : server.people[scope.personId]!;
+	const ids = scope.kind === 'album' ? server.albums[scope.albumId]! : scope.kind === 'person' ? server.people[scope.personId]! : [];
 	const photos = server.photos.filter(({id}) => ids.includes(id));
 	return scope.kind === 'album' && scope.order === 'asc' ? photos.reverse() : photos;
 };

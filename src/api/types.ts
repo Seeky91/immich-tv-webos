@@ -54,6 +54,8 @@ export interface ImmichAsset {
 	fileCreatedAt: string;
 	// Local wall-clock time; present on full asset DTOs (albums, search) on all supported servers
 	localDateTime?: string;
+	// When it was sent to the server
+	createdAt?: string;
 	// "H:MM:SS.mmm" on Immich < v3, milliseconds on v3+
 	duration: string | number | null;
 	// Immich < v3 nests dimensions in exifInfo; v3 puts them at the top level
@@ -88,6 +90,7 @@ export interface ColumnarAssetResponse {
 	isTrashed: boolean[];
 	livePhotoVideoId: (string | null)[];
 	// Immich v3+
+	createdAt?: string[];
 	city?: (string | null)[];
 	country?: (string | null)[];
 }
@@ -115,11 +118,14 @@ export interface ImmichAlbumDetails extends ImmichAlbum {
 export interface ImmichPerson {
 	id: string;
 	name: string;
-	// Removed in Immich v3
-	assetCount?: number;
 	isHidden: boolean;
 }
 
 export interface PeopleResponse {
 	people: ImmichPerson[];
+	hasNextPage?: boolean;
+}
+
+export interface ServerVersion {
+	major: number;
 }

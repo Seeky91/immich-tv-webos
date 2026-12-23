@@ -18,6 +18,10 @@ function scopeKey(scope: TimelineScope): string {
 			return `album:${scope.albumId}:${scope.order}`;
 		case 'person':
 			return `person:${scope.personId}`;
+		case 'favorites':
+		case 'archive':
+		case 'recent':
+			return scope.kind;
 	}
 }
 
@@ -38,6 +42,15 @@ export interface Timeline {
 	/** Those on screen are kept up to date closely. Null: something covers them, and nothing changes behind it. */
 	setMonthsOnScreen: (timeBuckets: string[] | null) => void;
 }
+
+/**
+ * Whether the start of a timeline has something to focus: its first photos, or the Try again button in their place.
+ * Months load in any order: before that, the grid may hold no card, and the focus would land on the date rail.
+ */
+export const hasStart = ({allBuckets, loadedMonths, failedMonths}: Timeline): boolean => {
+	const first = allBuckets[0]?.timeBucket ?? '';
+	return loadedMonths.has(first) || failedMonths.has(first);
+};
 
 // Months asked for and not loaded, replaced wholesale on account or scope switch so completions
 // belonging to a previous one can be discarded by identity.
