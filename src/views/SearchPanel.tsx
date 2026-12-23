@@ -1,13 +1,14 @@
 import React, {useCallback, useMemo, useState} from 'react';
-import {PeopleRibbon} from '../components/PeopleRibbon/PeopleRibbon';
+import {PeopleRibbon, personSpotlightId} from '../components/PeopleRibbon/PeopleRibbon';
 import {QueryStateView} from '../components/QueryStateView';
 import {SearchField} from '../components/SearchField/SearchField';
 import {TimelineGrid} from '../components/TimelineGrid/TimelineGrid';
 import {usePeople} from '../hooks/usePeople';
 import {useSearch} from '../hooks/useSearch';
 import {useTimeline} from '../hooks/useTimeline';
+import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import type {SearchQuery} from '../hooks/useSearch';
-import {createSpotlightContainer} from '../utils/spotlight';
+import {createSpotlightContainer, forceFocus} from '../utils/spotlight';
 import type {RoutePanelProps} from '../types/navigation';
 import css from './SearchPanel.module.less';
 
@@ -35,6 +36,7 @@ const PersonResults: React.FC<{personId: string; contentWidth: number}> = ({pers
 const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 	const [activeQuery, setActiveQuery] = useState<ActiveSearch | null>(null);
 	const [inputValue, setInputValue] = useState('');
+	const [isTyping, setIsTyping] = useState(false);
 
 	const {data: people = [], isLoading: isPeopleLoading} = usePeople();
 	const textQuery = activeQuery?.type === 'person' ? null : activeQuery;
@@ -51,6 +53,15 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 		setInputValue('');
 	}, []);
 
+	// The focused photo unmounts with the results: move focus first.
+	const leaveResults = useCallback(() => {
+		forceFocus(activeQuery?.type === 'person' ? personSpotlightId(activeQuery.value) : SEARCH_FIELD_SPOTLIGHT_ID);
+		setActiveQuery(null);
+		setInputValue('');
+	}, [activeQuery]);
+	// Back undoes the search before it leaves the app. Not while typing: the popup closes itself.
+	useWebOSKeys({onBack: activeQuery && !isTyping ? leaveResults : undefined});
+
 	const selectedPersonId = activeQuery?.type === 'person' ? activeQuery.value : null;
 
 	return (
@@ -60,6 +71,7 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 					<SearchField
 						value={inputValue}
 						onChange={handleTextSearch}
+						onTypingChange={setIsTyping}
 						placeholder="Search your photos"
 						spotlightId={SEARCH_FIELD_SPOTLIGHT_ID}
 						popupTitle="Search your photos"

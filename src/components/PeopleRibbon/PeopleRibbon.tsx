@@ -7,6 +7,8 @@ import type {PhotoRepository} from '../../domain/PhotoRepository';
 import type {Person} from '../../domain/types';
 import css from './PeopleRibbon.module.less';
 
+export const personSpotlightId = (personId: string): string => `person-${personId}`;
+
 interface PeopleRibbonProps {
 	people: Person[];
 	selectedPersonId: string | null;
@@ -31,6 +33,7 @@ const PersonItem: React.FC<PersonItemProps> = ({person, repository, isSelected, 
 		<SpottableDiv
 			className={`${css.personItem}${isSelected ? ` ${css.selected}` : ''}`}
 			onClick={handleClick}
+			spotlightId={personSpotlightId(person.id)}
 		>
 			{attempt === 'unavailable' ? (
 				<div className={css.face} />
