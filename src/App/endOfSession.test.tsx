@@ -29,7 +29,8 @@ const answers: Record<string, unknown> = {
 	'/timeline/bucket': month,
 	'/albums': [album],
 	'/albums/al': album,
-	'/people': {people: [{id: 'zoe', name: 'Zoe'}]},
+	'/people': {people: [{id: 'zoe', name: 'Zoe'}], hasNextPage: true},
+	'/server/version': {major: 3, minor: 4, patch: 3},
 	'/search/cities': [video],
 	// Never a photo to show: a slideshow draws again.
 	'/search/random': [video],
@@ -112,6 +113,13 @@ const LOADING: [string, string, string[]][] = [
 	['the photos of someone', '/timeline/bucket', ['Search', 'Zoe']],
 	['the places', '/search/cities', ['Explore']],
 	['the photos of a place, page after page', '/search/metadata', ['Explore', 'Lisbon']],
+	['what Explore can offer', '/server/version', ['Explore']],
+	['everyone, page after page', '/people', ['Explore', 'See all']],
+	['the videos, page after page', '/search/metadata', ['Explore', 'Videos']],
+	['the last photos added', '/timeline/bucket', ['Explore', 'Recently added']],
+	['the archive', '/timeline/bucket', ['Explore', 'Archive']],
+	['the favorites', '/timeline/bucket', ['Favorites']],
+	['the check of the server', '/server/version', ['Settings', 'About and help']],
 ];
 const LEAVING: [string, () => Promise<void>][] = [
 	['signed out', async () => act(() => mockPanel.props.onRemove!('mum'))],
