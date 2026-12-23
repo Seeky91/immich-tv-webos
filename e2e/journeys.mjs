@@ -483,6 +483,31 @@ export const journeys = {
 		await expectPhoto(tv, portrait);
 	},
 
+	async 'an album put in another order'(tv, server) {
+		const [, second] = album('Harbour');
+		await openPhotos(tv, server);
+		await openAlbum(tv, 'Harbour');
+		await tv.press('right');
+		await tv.expectFocusOnPhoto(second);
+		changes.sort('Harbour', 'asc');
+		await tv.leaveAndComeBack();
+		await tv.wait(1500);
+		await tv.expectFocusOnPhoto(second);
+		await tv.press('ok');
+		await tv.expectPicture(second);
+		await tv.leaveAndComeBack();
+		await tv.wait(1500);
+		await tv.expectPicture(second);
+		await tv.press('back');
+		await tv.expectFocusOnPhoto(second);
+		await tv.press('back');
+		await tv.expectFocus('Harbour');
+
+		// The new order is there the next time.
+		await tv.press('ok');
+		await tv.expectFocusOnPhoto(album('Harbour').pop());
+	},
+
 	async 'photo deleted while on the whole screen'(tv, server) {
 		await openPhotos(tv, server, {immich_slideshow: {intervalSeconds: 5, order: 'sequential'}});
 		await tv.press('right right ok');
@@ -530,6 +555,38 @@ export const journeys = {
 		server.outages.clear();
 		await tv.leaveAndComeBack();
 		await tv.expectFocusOnPhoto(2);
+
+		// A month below the screen changes, and can't be read: its photos stay.
+		const october = photos.filter(({number}) => monthOf(number) === 'Oct 2025').map(({number}) => number);
+		changes.remove(october[0]);
+		server.outages.add('timeBucket=2025-10');
+		await tv.leaveAndComeBack();
+		await tv.wait(1500);
+		for (let i = 0; i < 40 && !october.includes((await tv.settle())?.photo); i++) await tv.press('down');
+		await expectPhoto(tv, october[0]);
+		await tv.wait(5000);
+		await tv.expectNoText('Try again');
+		await expectPhoto(tv, october[0]);
+		server.outages.clear();
+		await tv.leaveAndComeBack();
+		await tv.expect(`photo ${october[0]} to go`, async () => !numbersIn(await tv.photos()).includes(october[0]));
+	},
+
+	async 'server down at launch'(tv, server) {
+		server.outages.add('/timeline/buckets');
+		await tv.launch(remember(keyAccount(server, alice)));
+		await tv.expectText('Try again');
+		await tv.expectFocus('Try again');
+		// The app tries again by itself: nothing moves.
+		await tv.leaveAndComeBack();
+		for (let i = 0; i < 60; i++) {
+			const {label} = (await tv.focus()) ?? {};
+			if (label !== 'Try again') throw new Error(`the focus went from "Try again" to ${label ?? 'nothing'}`);
+			await tv.wait(100);
+		}
+		server.outages.clear();
+		await tv.press('ok');
+		await tv.expectFocusOnPhoto(0);
 	},
 
 	async 'switch accounts'(tv, server) {

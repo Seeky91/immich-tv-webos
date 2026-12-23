@@ -90,7 +90,7 @@ function createRoutes(version) {
 			assetCount: album.photos.length,
 			createdAt: '2025-12-31T10:00:00.000Z',
 			...(album.photos.length > 0 && {startDate: `${album.photos[album.photos.length - 1].takenAt}.000Z`, endDate: `${album.photos[0].takenAt}.000Z`}),
-			order: 'desc',
+			order: album.order ?? 'desc',
 			shared: guests.length > 0,
 			...(isV2 ? {ownerId: album.owner.id, assets: [], albumUsers: guests} : {albumUsers: [{user: {id: album.owner.id, name: album.owner.name}, role: 'owner'}, ...guests]}),
 		};
@@ -99,7 +99,8 @@ function createRoutes(version) {
 		const album = query.get('albumId') && findAlbum(user, query.get('albumId'));
 		const person = people.find(({id}) => id === query.get('personId'));
 		const source = album?.photos ?? person?.photos ?? photos.filter(({owner}) => owner === user);
-		return query.get('visibility') === 'timeline' ? source.filter((photo) => !photo.isArchived) : source;
+		const found = source.filter((photo) => query.get('visibility') !== 'timeline' || !photo.isArchived);
+		return query.get('order') === 'asc' ? found.reverse() : found;
 	};
 	// From v3 on, a search that names no visibility also finds the archived photos.
 	const searched = (found, {user, body}) => found.filter((photo) => photo.owner === user && (!photo.isArchived || (!isV2 && !body.visibility)));

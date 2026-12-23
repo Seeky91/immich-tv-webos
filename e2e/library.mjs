@@ -99,7 +99,12 @@ export const changes = {
 	remove(...numbers) {
 		for (const list of lists) list.splice(0, list.length, ...list.filter(({number}) => !numbers.includes(number)));
 	},
+	/** The order its owner gives to an album: 'desc', the latest first, unless told otherwise. */
+	sort(name, order) {
+		albums.find((album) => album.name === name).order = order;
+	},
 	undo() {
+		for (const album of albums) delete album.order;
 		lists.forEach((list, i) => list.splice(0, list.length, ...atFirst[i]));
 		newNumber = FIRST_NEW_NUMBER;
 	},
