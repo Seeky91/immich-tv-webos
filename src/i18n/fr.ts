@@ -153,6 +153,7 @@ const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet'
 const SHORT_MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const SHORT_WEEKDAYS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+const dayOfMonth = (day: number) => (day === 1 ? '1er' : day);
 
 export const fr: LanguagePack = {
 	name: 'Français',
@@ -161,8 +162,8 @@ export const fr: LanguagePack = {
 	isSingular: (count) => count < 2,
 	thousandsSeparator: '\u00A0',
 	months: SHORT_MONTHS,
-	formatDate: ({weekday, day, month, year}) => `${WEEKDAYS[weekday]} ${day} ${MONTHS[month]} ${year}`,
-	formatDay: ({weekday, day, month, year}, isThisYear) => `${SHORT_WEEKDAYS[weekday]} ${day} ${SHORT_MONTHS[month]}${isThisYear ? '' : ` ${year}`}`,
+	formatDate: ({weekday, day, month, year}) => `${WEEKDAYS[weekday]} ${dayOfMonth(day)} ${MONTHS[month]} ${year}`,
+	formatDay: ({weekday, day, month, year}, isThisYear) => `${SHORT_WEEKDAYS[weekday]} ${dayOfMonth(day)} ${SHORT_MONTHS[month]}${isThisYear ? '' : ` ${year}`}`,
 	countries,
 	sandstone: {
 		More: 'Plus',

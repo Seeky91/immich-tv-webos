@@ -59,17 +59,18 @@ describe('French dates', () => {
 	});
 
 	it('heads a day in short, with the year only when it is another one', () => {
-		expect(['2026-12-23', '2026-12-22', '2026-12-19', '2026-08-16', '2020-12-19'].map(formatBucketDate)).toEqual([
+		expect(['2026-12-23', '2026-12-22', '2026-12-19', '2026-11-01', '2020-12-19'].map(formatBucketDate)).toEqual([
 			'Aujourd’hui',
 			'Hier',
 			'sam. 19 déc.',
-			'dim. 16 août',
+			'dim. 1er nov.',
 			'sam. 19 déc. 2020',
 		]);
 	});
 
 	it('writes the date of a photo in full, months and ranges in short', () => {
 		expect(formatAssetDateTime('2026-06-19T18:42:00.000Z')).toEqual({date: 'vendredi 19 juin 2026', time: '18:42'});
+		expect(formatAssetDateTime('2026-11-01T18:42:00.000Z').date).toBe('dimanche 1er novembre 2026');
 		expect(formatBucketMonth('2026-12-01')).toBe('déc. 2026');
 		expect(formatAlbumDateRange('2016-05-11T00:00:00.000Z', '2016-08-27T00:00:00.000Z')).toBe('mai – août 2016');
 	});
