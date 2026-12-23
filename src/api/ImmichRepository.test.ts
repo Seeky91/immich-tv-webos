@@ -161,6 +161,31 @@ describe('ImmichRepository.getAlbums', () => {
 		expect((await repoWithFetch(fetch as jest.Mock).getAlbums()).map((a) => a.id)).toEqual(['mine']);
 	});
 
+	test('keeps the shared albums already known when a refresh cannot read them', async () => {
+		const shared = jest.fn().mockResolvedValueOnce([v2('from-bob')]).mockRejectedValueOnce(new Error('HTTP 500')).mockResolvedValueOnce([]);
+		const repo = repoWithFetch(byUrl([v2('mine')], shared) as jest.Mock);
+		const refresh = async () => (await repo.getAlbums()).map((a) => a.id);
+		expect(await refresh()).toEqual(['mine', 'from-bob']);
+		expect(await refresh()).toEqual(['mine', 'from-bob']);
+		expect(await refresh()).toEqual(['mine']);
+	});
+
+	test('does not wait for the shared albums for ever, and shows them once they are known', async () => {
+		jest.useFakeTimers();
+		let answer: (albums: unknown[]) => void = () => {};
+		const shared = jest.fn(() => new Promise<unknown>((resolve) => (answer = resolve)));
+		const repo = repoWithFetch(byUrl([v2('mine')], shared) as jest.Mock);
+		const refresh = async () => {
+			const albums = repo.getAlbums();
+			await jest.advanceTimersByTimeAsync(10 * 1000);
+			return (await albums).map((a) => a.id);
+		};
+		expect(await refresh()).toEqual(['mine']);
+		answer([v2('from-bob')]);
+		expect(await refresh()).toEqual(['mine', 'from-bob']);
+		jest.useRealTimers();
+	});
+
 	test('asks once from Immich v3 on, where the first list has every album', async () => {
 		const fetch = byUrl([album('mine'), album('from-bob')], async () => []);
 		expect((await repoWithFetch(fetch as jest.Mock).getAlbums()).map((a) => a.id)).toEqual(['mine', 'from-bob']);

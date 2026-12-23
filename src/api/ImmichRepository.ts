@@ -13,6 +13,8 @@ const SEARCH_PAGE_SIZE = 500;
 // Pages are fetched sequentially and laid out in one go (cities have no timeline scope): keep it TV-sized.
 const METADATA_SEARCH_PAGE_SIZE = 1000;
 const METADATA_SEARCH_MAX_PAGES = 3;
+// How long the albums already received wait for the shared ones.
+const SHARED_ALBUMS_WAIT_MS = 10 * 1000;
 // Matches the official web client's main timeline: without visibility=timeline the server
 // defaults to ('archive','timeline') and archived assets leak in.
 const TIMELINE_FILTER_PARAMS = 'visibility=timeline&withPartners=true&withStacked=true';
@@ -77,6 +79,8 @@ function transformColumnarResponse(columnar: ColumnarAssetResponse): TimelineAss
 
 export class ImmichRepository implements PhotoRepository {
 	private client: APIClient;
+	// As last listed by an Immich older than v3.
+	private sharedAlbums: ImmichAlbum[] = [];
 
 	constructor(client: APIClient) {
 		this.client = client;
@@ -118,16 +122,19 @@ export class ImmichRepository implements PhotoRepository {
 
 	// Before Immich v3, /albums only lists the albums the user owns, each with an ownerId. From v3 on
 	// it lists them all, without that field. An empty list says nothing of the version: ask anyway
-	// (newer servers ignore the parameter).
+	// (newer servers ignore the parameter). A failed or late answer leaves the shared albums as they
+	// were known: a late one still counts for the next refresh.
 	private async sharedAlbumsMissingFrom(albums: ImmichAlbum[]): Promise<ImmichAlbum[]> {
 		if (albums[0] && albums[0].ownerId === undefined) return [];
-		try {
-			const shared = await this.client.fetch<ImmichAlbum[]>('/albums?shared=true');
-			const listed = new Set(albums.map((a) => a.id));
-			return shared.filter((a) => !listed.has(a.id));
-		} catch {
-			return [];
-		}
+		const answer = this.client
+			.fetch<ImmichAlbum[]>('/albums?shared=true')
+			.then((shared) => {
+				if (Array.isArray(shared)) this.sharedAlbums = shared;
+			})
+			.catch(() => {});
+		await Promise.race([answer, new Promise((resolve) => setTimeout(resolve, SHARED_ALBUMS_WAIT_MS))]);
+		const listed = new Set(albums.map((a) => a.id));
+		return this.sharedAlbums.filter((a) => !listed.has(a.id));
 	}
 
 	// Assets load through the album-scoped timeline; withoutAssets stops pre-v3 servers embedding them.
