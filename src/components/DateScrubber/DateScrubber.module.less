@@ -1,4 +1,4 @@
-@import '../../styles/_theme.less';
+@import '../../styles/_mixins.less';
 
 .scrubberHost {
 	position: relative;
@@ -20,7 +20,7 @@
 	cursor: ns-resize;
 	user-select: none;
 	overflow: visible;
-	transition: background-color 0.15s ease, border-color 0.15s ease;
+	.motion(background-color 0.15s ease, border-color 0.15s ease;);
 
 	&:focus {
 		outline: none;
@@ -54,7 +54,7 @@
 	height: 12px;
 	border-radius: 50%;
 	background: rgba(255, 255, 255, 0.4);
-	transition: transform 0.12s ease, background-color 0.12s ease;
+	.motion(transform 0.12s ease, background-color 0.12s ease;);
 }
 
 .markerSelected .dot {

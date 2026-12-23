@@ -24,11 +24,11 @@
 	margin-right: 16px;
 	padding: 12px 0;
 	cursor: pointer;
-	transition: transform 0.15s ease-out;
+	.motion(transform 0.15s ease-out);
 
 	&:focus {
 		outline: none;
-		transform: scale(1.06);
+		.focus-growth(1.06);
 
 		.face {
 			.focus-ring();

@@ -7,10 +7,27 @@
 	box-shadow: 0 0 0 4px @bg-bottom, 0 0 0 (4px + @focus-ring-width) @focus-ring;
 }
 
+// All that moves in the app goes through these two: nothing does for a user who wants less motion (utils/reducedMotion.ts).
+.motion(@transition) {
+	transition: @transition;
+
+	[data-reduced-motion] & {
+		transition: none;
+	}
+}
+
+.focus-growth(@scale: @focus-scale) {
+	transform: scale(@scale);
+
+	[data-reduced-motion] & {
+		transform: none;
+	}
+}
+
 .spottable-card-focus() {
 	&:focus {
 		outline: none;
-		transform: scale(@focus-scale);
+		.focus-growth();
 		z-index: 5;
 		.focus-ring();
 	}
@@ -18,7 +35,7 @@
 
 // For the cards of long scrolling lists: no transition while an arrow is held (utils/heldKey.ts).
 .card-focus-transition() {
-	transition: transform 0.15s ease-out;
+	.motion(transform 0.15s ease-out);
 
 	[data-arrow-held] & {
 		transition: none;

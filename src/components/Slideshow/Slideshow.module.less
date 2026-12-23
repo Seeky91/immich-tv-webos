@@ -1,4 +1,4 @@
-@import '../../styles/_theme.less';
+@import '../../styles/_mixins.less';
 
 .slideshow {
 	position: fixed;
@@ -18,7 +18,7 @@
 	height: 100%;
 	object-fit: contain;
 	opacity: 0;
-	transition: opacity 800ms ease-in-out;
+	.motion(opacity 800ms ease-in-out);
 }
 
 .front {
@@ -43,10 +43,4 @@
 	text-align: center;
 	color: @text-muted;
 	font-size: var(--font-body);
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.layer {
-		transition: none;
-	}
 }

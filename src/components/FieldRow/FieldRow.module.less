@@ -1,4 +1,4 @@
-@import '../../styles/_theme.less';
+@import '../../styles/_mixins.less';
 
 .row {
 	display: flex;
@@ -27,7 +27,7 @@
 	font-size: 1.1rem;
 	font-family: inherit;
 	user-select: none;
-	transition: background-color 0.12s ease, color 0.12s ease;
+	.motion(background-color 0.12s ease, color 0.12s ease;);
 }
 
 .clear:focus {

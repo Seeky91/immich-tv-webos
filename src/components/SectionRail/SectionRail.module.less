@@ -1,4 +1,4 @@
-@import '../../styles/_theme.less';
+@import '../../styles/_mixins.less';
 
 // Same footprint and track as the timeline's DateScrubber, so the two rails read as one control.
 .railHost {
@@ -18,7 +18,7 @@
 	border-left: 1px solid transparent;
 	cursor: pointer;
 	user-select: none;
-	transition: background-color 0.15s ease, border-color 0.15s ease;
+	.motion(background-color 0.15s ease, border-color 0.15s ease;);
 
 	&:focus {
 		outline: none;

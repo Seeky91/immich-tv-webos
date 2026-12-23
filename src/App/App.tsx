@@ -17,6 +17,7 @@ import type {AuthFormPayload, AuthSubmitResult} from '../components/AuthForm/Aut
 
 import './attachErrorHandler';
 import '../utils/heldKey';
+import '../utils/reducedMotion';
 import '../styles/tokens.less';
 
 import css from './App.module.less';

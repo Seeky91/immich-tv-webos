@@ -1,4 +1,4 @@
-@import '../../styles/_theme.less';
+@import '../../styles/_mixins.less';
 
 .wrap {
 	display: inline-flex;
@@ -35,7 +35,7 @@
 	font-family: inherit;
 	letter-spacing: 0.02em;
 	user-select: none;
-	transition: background-color 0.12s ease, color 0.12s ease;
+	.motion(background-color 0.12s ease, color 0.12s ease;);
 }
 
 .chip:focus {

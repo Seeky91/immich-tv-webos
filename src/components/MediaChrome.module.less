@@ -1,13 +1,13 @@
 // Fullscreen photo chrome shared by the viewer and the slideshow, so starting a slideshow
 // from the viewer keeps every element in place.
-@import '../styles/_theme.less';
+@import '../styles/_mixins.less';
 
 // Static, sizeless wrapper: its absolute children still resolve against the fullscreen
 // overlay, while opacity fades the whole subtree and visibility:hidden also drops the
 // buttons from Spotlight's focusable set.
 .chrome {
 	opacity: 1;
-	transition: opacity 200ms cubic-bezier(0, 0, 0.2, 1);
+	.motion(opacity 200ms cubic-bezier(0, 0, 0.2, 1));
 }
 
 .hidden {
@@ -15,7 +15,7 @@
 	visibility: hidden;
 	pointer-events: none;
 	// Defer visibility:hidden until the fade-out has finished.
-	transition: opacity 150ms cubic-bezier(0.4, 0, 1, 1), visibility 0s linear 150ms;
+	.motion(opacity 150ms cubic-bezier(0.4, 0, 1, 1), visibility 0s linear 150ms;);
 }
 
 .topBar {
@@ -59,12 +59,4 @@
 	padding: 16px 8px;
 	border-radius: @radius-pill;
 	background: @scrim;
-}
-
-// Reduce Motion (Chromium 74+; always animates on webOS 5, harmless).
-@media (prefers-reduced-motion: reduce) {
-	.chrome,
-	.hidden {
-		transition: none;
-	}
 }
