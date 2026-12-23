@@ -1,9 +1,10 @@
 // Shared LESS mixins. Imported via @import in *.module.less consumers.
 @import './_theme.less';
 
-// Outer ring (box-shadow follows border-radius on every engine, unlike outline before Cr94).
+// Outer ring (box-shadow follows border-radius on every engine, unlike outline before Cr94), set apart by a dark
+// line: against a white photo, the ring alone would not show.
 .focus-ring() {
-	box-shadow: 0 0 0 @focus-ring-width @focus-ring;
+	box-shadow: 0 0 0 4px @bg-bottom, 0 0 0 (4px + @focus-ring-width) @focus-ring;
 }
 
 .spottable-card-focus() {
