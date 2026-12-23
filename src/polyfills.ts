@@ -34,7 +34,15 @@ if (!Array.prototype.flat) {
 
 if (!Array.prototype.flatMap) {
 	(Array.prototype as any).flatMap = function flatMap(callback: (value: any, index: number, array: any[]) => any, thisArg?: any) {
-		return (this as any[]).map(callback, thisArg).reduce((acc: any[], val: any) => acc.concat(val), []);
+		// Appended in place: a concat per item copies the whole result each time, and the timeline
+		// flattens every photo loaded so far whenever a month comes in.
+		const result: any[] = [];
+		const append = (entry: any) => result.push(entry);
+		(this as any[]).map(callback, thisArg).forEach((value) => {
+			if (Array.isArray(value)) value.forEach(append);
+			else append(value);
+		});
+		return result;
 	};
 }
 
