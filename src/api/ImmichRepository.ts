@@ -81,6 +81,9 @@ export class ImmichRepository implements PhotoRepository {
 	private client: APIClient;
 	// As last listed by an Immich older than v3.
 	private sharedAlbums: ImmichAlbum[] = [];
+	// Requests for them: how many were sent, and which one the list comes from.
+	private sharedAlbumsSent = 0;
+	private sharedAlbumsFrom = 0;
 
 	constructor(client: APIClient) {
 		this.client = client;
@@ -126,10 +129,13 @@ export class ImmichRepository implements PhotoRepository {
 	// were known: a late one still counts for the next refresh.
 	private async sharedAlbumsMissingFrom(albums: ImmichAlbum[]): Promise<ImmichAlbum[]> {
 		if (albums[0] && albums[0].ownerId === undefined) return [];
+		const request = ++this.sharedAlbumsSent;
 		const answer = this.client
 			.fetch<ImmichAlbum[]>('/albums?shared=true')
 			.then((shared) => {
-				if (Array.isArray(shared)) this.sharedAlbums = shared;
+				if (!Array.isArray(shared) || request < this.sharedAlbumsFrom) return;
+				this.sharedAlbums = shared;
+				this.sharedAlbumsFrom = request;
 			})
 			.catch(() => {});
 		await Promise.race([answer, new Promise((resolve) => setTimeout(resolve, SHARED_ALBUMS_WAIT_MS))]);

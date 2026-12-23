@@ -186,6 +186,24 @@ describe('ImmichRepository.getAlbums', () => {
 		jest.useRealTimers();
 	});
 
+	test('an answer that comes after a later one does not bring back an old list', async () => {
+		jest.useFakeTimers();
+		const answers: ((albums: unknown[]) => void)[] = [];
+		const repo = repoWithFetch(byUrl([v2('mine')], () => new Promise((resolve) => answers.push(resolve))) as jest.Mock);
+		const refresh = async (answer?: string[]) => {
+			const albums = repo.getAlbums();
+			await jest.advanceTimersByTimeAsync(0);
+			if (answer) answers[answers.length - 1]!(answer.map(v2));
+			await jest.advanceTimersByTimeAsync(10 * 1000);
+			return (await albums).map((a) => a.id);
+		};
+		expect(await refresh()).toEqual(['mine']);
+		expect(await refresh(['new'])).toEqual(['mine', 'new']);
+		answers[0]!([v2('old')]);
+		expect(await refresh()).toEqual(['mine', 'new']);
+		jest.useRealTimers();
+	});
+
 	test('asks once from Immich v3 on, where the first list has every album', async () => {
 		const fetch = byUrl([album('mine'), album('from-bob')], async () => []);
 		expect((await repoWithFetch(fetch as jest.Mock).getAlbums()).map((a) => a.id)).toEqual(['mine', 'from-bob']);
