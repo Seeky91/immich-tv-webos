@@ -61,13 +61,13 @@ Captured on an LG OLED TV with the public [Immich demo](https://demo.immich.app)
 
 ## 📥 Installation
 
-You need an LG TV running **webOS 4.0 or newer** (2018 models onward) and an Immich server the TV can reach.
+You need an LG TV running **webOS 4.0 or newer** (2018 models onward) and an Immich server the TV can reach, version **1.135 or newer**.
 
 ### Homebrew Channel (recommended)
 
 1. Install the [webOS Homebrew Channel](https://www.webosbrew.org/) on your TV — see its [install guide](https://www.webosbrew.org/pages/install.html).
 2. Open it, find **[Immich TV](https://repo.webosbrew.org/apps/com.seeky91.immichtv)** and install it.
-3. Launch Immich TV from your TV's apps, then sign in with your phone, your email and password, or an API key.
+3. Launch Immich TV from your TV's apps, then sign in with your phone, your email and password, or an API key. The key needs these permissions: `user.read`, `asset.read`, `asset.view`, `album.read` and `person.read`.
 
 New versions show up in the Homebrew Channel.
 
@@ -113,8 +113,9 @@ Full-screen photos use the previews Immich generates, 1440 pixels on their short
 
 ### Prerequisites
 
-- **[Node.js](https://nodejs.org/)** 18 or 20
-- **[Enact CLI](https://enactjs.com/docs/developer-tools/cli/)** — `npm install -g @enact/cli`
+- **[Node.js](https://nodejs.org/)** 20, 22 or 24
+- **[Enact CLI](https://enactjs.com/docs/developer-tools/cli/)** — `npm install -g @enact/cli@7.3.4`
+  > Releases are built with `7.3.4`. `7.4.0` builds the app too, but needs Node 22.15 or newer.
 - **[webOS CLI (ares)](https://webostv.developer.lge.com/develop/tools/cli-installation/)** — `npm install -g @webos-tools/cli@3.2.3`
   > Pin `3.2.3`: version `3.2.4` ships a rimraf 6 regression that breaks `ares-package`.
 
