@@ -1,4 +1,9 @@
-import {formatAlbumDateRange, formatAssetDateTime, formatCount, formatDuration, toDurationSeconds} from './FormattingService';
+import {setLanguagePreference} from '../i18n';
+import {formatAlbumDateRange, formatAssetDateTime, formatBucketDate, formatBucketMonth, formatCount, formatDuration, toDurationSeconds} from './FormattingService';
+
+beforeEach(() => setLanguagePreference('en'));
+afterEach(() => jest.useRealTimers());
+
 
 describe('toDurationSeconds', () => {
 	it('parses legacy "H:MM:SS.mmm" strings (Immich < v3)', () => {
@@ -26,6 +31,54 @@ describe('formatDuration', () => {
 
 	it('formats hour-plus durations as H:MM:SS', () => {
 		expect(formatDuration(3723)).toBe('1:02:03');
+	});
+});
+
+// What Intl gave until 1.7.3, on every day of a leap year and the next.
+describe('English dates', () => {
+	it('are the same to the letter as those of Intl', () => {
+		jest.useFakeTimers({now: new Date(2030, 0, 15)});
+		for (let day = 1; day <= 731; day++) {
+			const local = new Date(2024, 0, day);
+			const bucket = [local.getFullYear(), local.getMonth() + 1, local.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+			expect(formatBucketDate(bucket)).toBe(local.toLocaleDateString('en-US', {weekday: 'long', year: 'numeric', month: 'short', day: 'numeric'}));
+			expect(formatBucketMonth(bucket)).toBe(local.toLocaleDateString('en-US', {month: 'short', year: 'numeric'}));
+			const instant = new Date(Date.UTC(2024, 0, day, day % 24, day % 60));
+			expect(formatAssetDateTime(instant.toISOString())).toEqual({
+				date: instant.toLocaleDateString('en-US', {weekday: 'long', year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC'}),
+				time: instant.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', timeZone: 'UTC'}),
+			});
+		}
+	});
+});
+
+describe('French dates', () => {
+	beforeEach(() => {
+		setLanguagePreference('fr');
+		jest.useFakeTimers({now: new Date(2026, 11, 23, 9)});
+	});
+
+	it('heads a day in short, with the year only when it is another one', () => {
+		expect(['2026-12-23', '2026-12-22', '2026-12-19', '2026-08-16', '2020-12-19'].map(formatBucketDate)).toEqual([
+			'Aujourd’hui',
+			'Hier',
+			'sam. 19 déc.',
+			'dim. 16 août',
+			'sam. 19 déc. 2020',
+		]);
+	});
+
+	it('writes the date of a photo in full, months and ranges in short', () => {
+		expect(formatAssetDateTime('2026-06-19T18:42:00.000Z')).toEqual({date: 'vendredi 19 juin 2026', time: '18:42'});
+		expect(formatBucketMonth('2026-12-01')).toBe('déc. 2026');
+		expect(formatAlbumDateRange('2016-05-11T00:00:00.000Z', '2016-08-27T00:00:00.000Z')).toBe('mai – août 2016');
+	});
+});
+
+describe('formatBucketDate', () => {
+	it('knows yesterday across a year', () => {
+		jest.useFakeTimers({now: new Date(2026, 0, 1, 0, 5)});
+		expect(['2026-01-01', '2025-12-31', '2025-12-30'].map(formatBucketDate)).toEqual(['Today', 'Yesterday', 'Tuesday, Dec 30, 2025']);
 	});
 });
 
