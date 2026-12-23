@@ -1,5 +1,6 @@
 import React, {useCallback} from 'react';
 import Button from '@enact/sandstone/Button';
+import {useT} from '../../i18n';
 import css from './AccountActionBar.module.less';
 
 export const REMOVE_SPOTLIGHT_ID = 'account-remove';
@@ -32,6 +33,7 @@ export const AccountActionBar: React.FC<Props> = ({
 	onCancelRemove,
 	onRemove,
 }) => {
+	const t = useT();
 	const id = focusedAccountId;
 	const isActive = id !== null && id === activeAccountId;
 	const isDefault = id !== null && id === defaultAccountId;
@@ -51,12 +53,12 @@ export const AccountActionBar: React.FC<Props> = ({
 	if (isConfirming) {
 		return (
 			<div className={css.bar}>
-				<div className={css.question}>{`${isActive ? 'Sign out of' : 'Remove'} ${focusedLabel}?`}</div>
+				<div className={css.question}>{t(isActive ? 'accountSignOutConfirm' : 'accountRemoveConfirm', {account: focusedLabel})}</div>
 				<Button spotlightId={CANCEL_REMOVE_SPOTLIGHT_ID} onClick={onCancelRemove}>
-					Cancel
+					{t('cancel')}
 				</Button>
 				<Button onClick={handleRemove} backgroundOpacity="transparent">
-					{isActive ? 'Sign out' : 'Remove'}
+					{t(isActive ? 'accountSignOut' : 'accountRemove')}
 				</Button>
 			</div>
 		);
@@ -64,12 +66,12 @@ export const AccountActionBar: React.FC<Props> = ({
 
 	return (
 		<div className={css.bar}>
-			{!isActive ? <Button onClick={handleSwitch}>Switch</Button> : null}
+			{!isActive ? <Button onClick={handleSwitch}>{t('accountSwitch')}</Button> : null}
 			<Button onClick={handleSetDefault} disabled={isDefault}>
-				Set as default
+				{t('accountSetDefault')}
 			</Button>
 			<Button spotlightId={REMOVE_SPOTLIGHT_ID} onClick={onAskRemove} backgroundOpacity="transparent">
-				{isActive ? 'Sign out' : 'Remove'}
+				{t(isActive ? 'accountSignOut' : 'accountRemove')}
 			</Button>
 		</div>
 	);

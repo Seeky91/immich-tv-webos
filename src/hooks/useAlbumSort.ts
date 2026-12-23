@@ -7,7 +7,7 @@ const DEFAULT_SORT: AlbumSort = 'latest';
 function readSort(): AlbumSort {
 	try {
 		const saved = localStorage.getItem(STORAGE_KEY);
-		return ALBUM_SORTS.find((option) => option.value === saved)?.value ?? DEFAULT_SORT;
+		return ALBUM_SORTS.find((sort) => sort === saved) ?? DEFAULT_SORT;
 	} catch {
 		return DEFAULT_SORT;
 	}

@@ -33,7 +33,7 @@ const messages: Messages = {
 	albumsNone: 'Aucun album.',
 	albumCount: {one: '{count} album', other: '{count} albums'},
 	albumCountFound: {one: '{found} sur {count} album', other: '{found} sur {count} albums'},
-	albumFind: 'Rechercher un album',
+	albumFind: 'Chercher un album',
 	albumFindHint: 'Une partie du nom suffit',
 	albumNoMatch: 'Aucun album ne correspond à «\u00A0{query}\u00A0»',
 	albumEmpty: 'Cet album est vide.',
@@ -51,8 +51,8 @@ const messages: Messages = {
 	placeEmpty: 'Aucune photo pour ce lieu.',
 
 	// Search
-	searchPhotos: 'Rechercher dans vos photos',
-	searchPhotosHint: 'Décrivez-les\u00A0: «\u00A0chien sur la plage\u00A0», «\u00A0gâteau d’anniversaire\u00A0»',
+	searchPhotos: 'Chercher une photo',
+	searchPhotosHint: 'Décrivez-la\u00A0: «\u00A0chien sur la plage\u00A0», «\u00A0gâteau d’anniversaire\u00A0»',
 	searchStart: 'Choisissez une personne ou lancez une recherche',
 	searchLoading: 'Recherche en cours…',
 	searchNoResults: 'Aucun résultat.',
@@ -110,8 +110,8 @@ const messages: Messages = {
 
 	// Phone sign-in
 	pairingStep1: '1. Connectez votre téléphone au même Wi-Fi que cette TV',
-	pairingStep2Scan: '2. Scannez le code, ou ouvrez',
-	pairingStep2Enter: 'et saisissez le code ci-dessous',
+	pairingStep2Scan: '2. Scannez l’image, ou ouvrez',
+	pairingStep2Enter: 'et saisissez le code',
 	pairingStep3: '3. Connectez-vous à votre serveur Immich',
 	pairingCode: 'Code',
 	pairingWaiting: 'En attente de votre téléphone…',

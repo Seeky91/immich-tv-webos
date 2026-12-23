@@ -17,7 +17,9 @@
 	display: flex;
 	flex-direction: column;
 	margin-left: 2.5rem;
-	max-width: 34rem;
+	// Up to the edge of the screen. TabLayout keeps its texts on one line.
+	max-width: 37rem;
+	white-space: normal;
 }
 
 // flex `gap` is Chrome 84+ (dropped on webOS 6 / Cr79) — use margins instead.
@@ -62,10 +64,13 @@
 	opacity: 0.6;
 }
 
+// The longest one is what the TV answers when the service is missing.
 .message {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
+	max-width: 48rem;
+	white-space: normal;
 	padding: 2rem 0 1rem 4rem;
 }
 

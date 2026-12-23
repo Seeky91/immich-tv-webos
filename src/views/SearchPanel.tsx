@@ -9,6 +9,7 @@ import {useTimeline} from '../hooks/useTimeline';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import type {SearchQuery} from '../hooks/useSearch';
 import type {TimelineScope} from '../domain/types';
+import {useT} from '../i18n';
 import {isServerDown} from '../utils/presentError';
 import {createSpotlightContainer, forceFocus} from '../utils/spotlight';
 import type {RoutePanelProps} from '../types/navigation';
@@ -20,6 +21,7 @@ const SEARCH_FIELD_SPOTLIGHT_ID = 'search-field';
 type ActiveSearch = SearchQuery | {type: 'person'; value: string};
 
 const PersonResults: React.FC<{personId: string; contentWidth: number}> = ({personId, contentWidth}) => {
+	const t = useT();
 	const scope = useMemo<TimelineScope>(() => ({kind: 'person', personId}), [personId]);
 	const {timeline, isLoading, isError, error, refetch} = useTimeline(scope);
 	return (
@@ -29,8 +31,8 @@ const PersonResults: React.FC<{personId: string; contentWidth: number}> = ({pers
 			isEmpty={timeline.allBuckets.length === 0}
 			onRetry={refetch}
 			contentSpotlightId={personSpotlightId(personId)}
-			loadingText="Searching…"
-			emptyText="No results found."
+			loadingText={t('searchLoading')}
+			emptyText={t('searchNoResults')}
 		>
 			<PhotoGrid timeline={timeline} contentWidth={contentWidth} />
 		</QueryStateView>
@@ -38,6 +40,7 @@ const PersonResults: React.FC<{personId: string; contentWidth: number}> = ({pers
 };
 
 const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
+	const t = useT();
 	const [activeQuery, setActiveQuery] = useState<ActiveSearch | null>(null);
 	const [inputValue, setInputValue] = useState('');
 	const [isTyping, setIsTyping] = useState(false);
@@ -83,10 +86,10 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 						value={inputValue}
 						onChange={handleTextSearch}
 						onTypingChange={setIsTyping}
-						placeholder="Search your photos"
+						placeholder={t('searchPhotos')}
 						spotlightId={SEARCH_FIELD_SPOTLIGHT_ID}
-						popupTitle="Search your photos"
-						popupHint="Describe them: “dog on the beach”, “birthday cake”"
+						popupTitle={t('searchPhotos')}
+						popupHint={t('searchPhotosHint')}
 					/>
 				</div>
 				<PeopleRibbon
@@ -106,8 +109,8 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 						isEmpty={!textQuery || groups.length === 0}
 						onRetry={retry}
 						contentSpotlightId={isPeopleLoading ? undefined : SEARCH_FIELD_SPOTLIGHT_ID}
-						loadingText="Searching…"
-						emptyText={!textQuery ? 'Choose a person or search your photos' : 'No results found.'}
+						loadingText={t('searchLoading')}
+						emptyText={t(!textQuery ? 'searchStart' : 'searchNoResults')}
 					>
 						<PhotoGrid groups={groups} contentWidth={contentWidth} />
 					</QueryStateView>

@@ -3,6 +3,7 @@ import Scroller from '@enact/sandstone/Scroller';
 import ri from '@enact/ui/resolution';
 import {SpottableDiv} from '../../utils/spotlight';
 import {useRepository} from '../../domain/RepositoryContext';
+import {useT} from '../../i18n';
 import type {PhotoRepository} from '../../domain/PhotoRepository';
 import type {Person} from '../../domain/types';
 import css from './PeopleRibbon.module.less';
@@ -24,6 +25,7 @@ interface PersonItemProps {
 }
 
 const PersonItem: React.FC<PersonItemProps> = ({person, repository, isSelected, onSelect}) => {
+	const t = useT();
 	const handleClick = useCallback(() => onSelect(person.id), [person.id, onSelect]);
 	// Immich v4 sends Cross-Origin-Resource-Policy: same-origin with faces, which blocks a plain
 	// <img> from Chrome 73 on. A CORS request is exempt, and allowed wherever the API calls are.
@@ -47,7 +49,7 @@ const PersonItem: React.FC<PersonItemProps> = ({person, repository, isSelected, 
 					onError={handleError}
 				/>
 			)}
-			<span className={css.name}>{person.name || 'Unknown'}</span>
+			<span className={css.name}>{person.name || t('personUnnamed')}</span>
 		</SpottableDiv>
 	);
 };

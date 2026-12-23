@@ -6,6 +6,7 @@ import React, {useCallback, useMemo, useState} from 'react';
 import {useAccounts} from '../hooks/useAccounts';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import {RepositoryProvider} from '../domain/RepositoryContext';
+import {useT} from '../i18n';
 import AppLayout from '../views/AppLayout';
 import {AccountPanel} from '../views/AccountPanel/AccountPanel';
 import {deriveInitial, pickGradient} from '../utils/accountVisual';
@@ -20,6 +21,7 @@ import '../styles/tokens.less';
 import css from './App.module.less';
 
 const AppBase: React.FC = () => {
+	const t = useT();
 	const {
 		accounts,
 		activeAccountId,
@@ -109,7 +111,7 @@ const AppBase: React.FC = () => {
 	// Branch 2: accounts exist but no repository yet
 	if (isValidating && !repository && !overlayOpen) {
 		return (
-			<div className={css.boot}>Loading…</div>
+			<div className={css.boot}>{t('loading')}</div>
 		);
 	}
 

@@ -1,5 +1,5 @@
 import {setLanguagePreference} from '../i18n';
-import {formatAlbumDateRange, formatAssetDateTime, formatBucketDate, formatBucketMonth, formatCount, formatDuration, toDurationSeconds} from './FormattingService';
+import {formatAlbumDateRange, formatAssetDateTime, formatBucketDate, formatBucketMonth, formatDuration, toDurationSeconds} from './FormattingService';
 
 beforeEach(() => setLanguagePreference('en'));
 afterEach(() => jest.useRealTimers());
@@ -86,14 +86,6 @@ describe('formatBucketDate', () => {
 describe('formatAssetDateTime', () => {
 	test('formats the wall-clock fields regardless of the TV timezone', () => {
 		expect(formatAssetDateTime('2016-08-30T23:49:37.000Z')).toEqual({date: 'Tuesday, Aug 30, 2016', time: '23:49'});
-	});
-});
-
-describe('formatCount', () => {
-	it('pluralizes and groups thousands', () => {
-		expect(formatCount(1, 'item')).toBe('1 item');
-		expect(formatCount(0, 'album')).toBe('0 albums');
-		expect(formatCount(1234, 'item')).toBe('1,234 items');
 	});
 });
 

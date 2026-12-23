@@ -1,13 +1,14 @@
 import {useMemo} from 'react';
 import {monthKey} from '../domain/transforms';
 import type {DayGroup, TimelineAsset, TimelineBucket} from '../domain/types';
+import {formatNumber, useLanguage} from '../i18n';
 
 interface PositionTimeline {
 	allBuckets: TimelineBucket[];
 	loadedMonths: ReadonlyMap<string, DayGroup[]>;
 }
 
-const format = (rank: number, total: number) => `${(rank + 1).toLocaleString('en-US')} / ${total.toLocaleString('en-US')}`;
+const format = (rank: number, total: number) => `${formatNumber(rank + 1)} / ${formatNumber(total)}`;
 
 /**
  * "rank / total" label for the viewer. A month-bucket timeline only holds its loaded months, so
@@ -33,11 +34,10 @@ export const useViewerPosition = (timeline: PositionTimeline | undefined, assets
 		return {before, loadedStart, total};
 	}, [timeline]);
 
-	return useMemo(() => {
-		const asset = assets[index];
-		if (!asset) return '';
-		if (!monthOffsets) return format(index, assets.length);
-		const month = monthKey(asset.localDateTime);
-		return format((monthOffsets.before.get(month) ?? 0) + index - (monthOffsets.loadedStart.get(month) ?? index), monthOffsets.total);
-	}, [assets, index, monthOffsets]);
+	useLanguage();
+	const asset = assets[index];
+	if (!asset) return '';
+	if (!monthOffsets) return format(index, assets.length);
+	const month = monthKey(asset.localDateTime);
+	return format((monthOffsets.before.get(month) ?? 0) + index - (monthOffsets.loadedStart.get(month) ?? index), monthOffsets.total);
 };

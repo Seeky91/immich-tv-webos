@@ -7,6 +7,7 @@ import {ACTIVE_CARD_SPOTLIGHT_ID, AccountCard} from '../../components/AccountCar
 import {AccountActionBar, CANCEL_REMOVE_SPOTLIGHT_ID, REMOVE_SPOTLIGHT_ID} from '../../components/AccountActionBar/AccountActionBar';
 import {ErrorMessage} from '../../components/ErrorMessage';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
+import {useT} from '../../i18n';
 import {SpottableDiv, createSpotlightContainer, forceFocus} from '../../utils/spotlight';
 import {deriveLabel} from '../../utils/accountVisual';
 import type {Account} from '../../utils/accountsStore';
@@ -48,6 +49,7 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 	onRemove,
 	onAdd,
 }) => {
+	const t = useT();
 	const [focusedId, setFocusedId] = useState<string | null>(activeAccountId);
 	const [isConfirmingRemoval, setIsConfirmingRemoval] = useState(false);
 	const focusedAccount = accounts.find(a => a.id === focusedId);
@@ -135,7 +137,7 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 
 	return (
 		<GridContainer className={css.wrap} spotlightId={GRID_SPOTLIGHT_ID}>
-			<h4 className={css.heading}>Accounts</h4>
+			<h4 className={css.heading}>{t('accounts')}</h4>
 			{problem ? (
 				<div className={css.problem}>
 					<ErrorMessage message={problem} className={css.problemText} />
@@ -144,7 +146,7 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 					</Button>
 					{onRetry ? (
 						<Button size="small" backgroundOpacity="opaque" onClick={onRetry}>
-							Try again
+							{t('tryAgain')}
 						</Button>
 					) : null}
 				</div>
@@ -173,7 +175,7 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 					<span className={css.addIcon}>
 						<Icon size="small">plus</Icon>
 					</span>
-					<span>Add account</span>
+					<span>{t('accountAdd')}</span>
 				</SpottableDiv>
 			</div>
 			<AccountActionBar

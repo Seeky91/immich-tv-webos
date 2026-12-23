@@ -1,4 +1,5 @@
-import React, {useMemo} from 'react';
+import React from 'react';
+import {useLanguage} from '../i18n';
 import {formatBucketDate} from '../utils/FormattingService';
 import css from './DateHeader.module.less';
 
@@ -7,10 +8,10 @@ interface DateHeaderProps {
 }
 
 export const DateHeader: React.FC<DateHeaderProps> = React.memo(({timeBucket}) => {
-	const displayDate = useMemo(() => formatBucketDate(timeBucket), [timeBucket]);
+	useLanguage();
 	return (
 		<div className={css.dateHeader} data-spotlight-disabled="true">
-			{displayDate}
+			{formatBucketDate(timeBucket)}
 		</div>
 	);
 });

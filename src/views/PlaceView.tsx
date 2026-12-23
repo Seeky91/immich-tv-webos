@@ -1,7 +1,7 @@
 import React, {useMemo} from 'react';
 import {useSearch, type SearchQuery} from '../hooks/useSearch';
 import {AssetGridView} from '../components/AssetGridView';
-import {formatCount} from '../utils/FormattingService';
+import {useT} from '../i18n';
 
 interface PlaceViewProps {
 	city: string;
@@ -10,6 +10,7 @@ interface PlaceViewProps {
 }
 
 const PlaceView: React.FC<PlaceViewProps> = ({city, onBack, contentWidth}) => {
+	const t = useT();
 	const query = useMemo<SearchQuery>(() => ({type: 'city', value: city}), [city]);
 	const {groups, isLoading, error, refetch} = useSearch(query);
 
@@ -18,13 +19,13 @@ const PlaceView: React.FC<PlaceViewProps> = ({city, onBack, contentWidth}) => {
 	return (
 		<AssetGridView
 			title={city}
-			subtitle={formatCount(assetCount, 'item')}
+			subtitle={t('itemCount', {count: assetCount})}
 			groups={groups}
 			isLoading={isLoading}
 			error={error}
 			onRetry={refetch}
 			isEmpty={groups.length === 0}
-			emptyText="No photos found for this place."
+			emptyText={t('placeEmpty')}
 			onBack={onBack}
 			contentWidth={contentWidth}
 		/>

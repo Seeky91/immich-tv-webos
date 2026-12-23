@@ -3,7 +3,7 @@ import {useAlbumDetails} from '../hooks/useAlbumDetails';
 import {useTimeline} from '../hooks/useTimeline';
 import {AssetGridView} from '../components/AssetGridView';
 import type {TimelineScope} from '../domain/types';
-import {formatCount} from '../utils/FormattingService';
+import {useT} from '../i18n';
 
 interface AlbumViewProps {
 	albumId: string;
@@ -12,6 +12,7 @@ interface AlbumViewProps {
 }
 
 const AlbumView: React.FC<AlbumViewProps> = ({albumId, onBack, contentWidth}) => {
+	const t = useT();
 	const {data: album, isLoading: isAlbumLoading, error: albumError, refetch: refetchAlbum} = useAlbumDetails(albumId);
 
 	// The timeline waits for the album's order, which drives the server-side sort.
@@ -21,13 +22,13 @@ const AlbumView: React.FC<AlbumViewProps> = ({albumId, onBack, contentWidth}) =>
 	return (
 		<AssetGridView
 			title={album?.albumName ?? ''}
-			subtitle={album ? formatCount(album.assetCount, 'item') : ''}
+			subtitle={album ? t('itemCount', {count: album.assetCount}) : ''}
 			timeline={timeline}
 			isLoading={isAlbumLoading || isTimelineLoading}
 			error={albumError ?? timelineError}
 			onRetry={album ? refetchTimeline : refetchAlbum}
 			isEmpty={!album || timeline.allBuckets.length === 0}
-			emptyText="This album is empty."
+			emptyText={t('albumEmpty')}
 			onBack={onBack}
 			contentWidth={contentWidth}
 		/>

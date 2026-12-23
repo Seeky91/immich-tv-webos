@@ -1,6 +1,7 @@
 import React, {useCallback, useMemo} from 'react';
 import {useRepository} from '../domain/RepositoryContext';
 import type {Place} from '../domain/types';
+import {countryName, useLanguage} from '../i18n';
 import {ThumbnailCard} from './ThumbnailCard';
 
 interface PlaceCardProps {
@@ -14,6 +15,7 @@ export const placeCardSpotlightId = (city: string): string =>
 	`place-card-${city.replace(/[^A-Za-z0-9-]/gu, (char) => '_' + char.codePointAt(0)!.toString(16).padStart(6, '0'))}`;
 
 export const PlaceCard: React.FC<PlaceCardProps> = React.memo(({place, onSelect}) => {
+	useLanguage();
 	const repository = useRepository();
 	const thumbnailUrl = useMemo(
 		() => repository.thumbnailUrl(place.thumbnailAssetId),
@@ -26,7 +28,7 @@ export const PlaceCard: React.FC<PlaceCardProps> = React.memo(({place, onSelect}
 		<ThumbnailCard
 			thumbnailUrl={thumbnailUrl}
 			title={place.city}
-			secondaryLine={place.country}
+			secondaryLine={place.country && countryName(place.country)}
 			onClick={handleClick}
 			spotlightId={placeCardSpotlightId(place.city)}
 		/>

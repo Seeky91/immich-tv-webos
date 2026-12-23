@@ -1,5 +1,6 @@
 import React, {useCallback} from 'react';
 import Input from '@enact/sandstone/Input';
+import {useT} from '../../i18n';
 import {SpottableDiv} from '../../utils/spotlight';
 import css from './FieldRow.module.less';
 
@@ -25,8 +26,9 @@ export const FieldRow: React.FC<FieldRowProps> = ({
 	type,
 	disabled,
 	autoFocus,
-	clearLabel = 'Clear',
+	clearLabel,
 }) => {
+	const t = useT();
 	// Sandstone Input emits a custom {value} payload (not a standard React event).
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	const handleChange = useCallback((e: any) => onChange(e.value as string), [onChange]);
@@ -46,7 +48,7 @@ export const FieldRow: React.FC<FieldRowProps> = ({
 			/>
 			<SpottableDiv
 				role="button"
-				aria-label={clearLabel}
+				aria-label={clearLabel ?? t('clear')}
 				className={css.clear}
 				onClick={handleClear}
 			>

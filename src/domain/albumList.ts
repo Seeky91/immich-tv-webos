@@ -2,11 +2,7 @@ import type {Album} from './types';
 
 export type AlbumSort = 'latest' | 'name' | 'added';
 
-export const ALBUM_SORTS: {value: AlbumSort; label: string}[] = [
-	{value: 'latest', label: 'Latest photos'},
-	{value: 'name', label: 'A–Z'},
-	{value: 'added', label: 'Recently added'},
-];
+export const ALBUM_SORTS: readonly AlbumSort[] = ['latest', 'name', 'added'];
 
 /** A run of consecutive albums sharing an initial (name order) or a year (date orders). */
 export interface AlbumSection {
@@ -91,7 +87,7 @@ export function isWorthIndexing(sortedAlbums: Album[], sections: AlbumSection[])
 
 /** Whether any of the orders gives this library sections worth jumping between. */
 export function hasOrderWorthIndexing(albums: Album[]): boolean {
-	return ALBUM_SORTS.some(({value: sort}) => {
+	return ALBUM_SORTS.some((sort) => {
 		const sorted = sortAlbums(albums, sort);
 		return isWorthIndexing(sorted, albumSections(sorted, sort));
 	});

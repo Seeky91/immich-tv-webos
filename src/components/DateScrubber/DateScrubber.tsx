@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useT} from '../../i18n';
 import {SpottableDiv} from '../../utils/spotlight';
 import {formatBucketMonth} from '../../utils/FormattingService';
 import type {TimelineBucket} from '../../domain/types';
@@ -76,6 +77,7 @@ export function buildScrubberMarkers(buckets: TimelineBucket[], bucketHeights: n
 
 export const DateScrubber: React.FC<DateScrubberProps> = React.memo(
 	({spotlightId, buckets, bucketHeights, activeIndex, isLoading, hasError, onJump, onExit}) => {
+		const t = useT();
 		const railRef = useRef<HTMLDivElement>(null);
 		const [selectedIndex, setSelectedIndex] = useState(activeIndex);
 		const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -212,8 +214,8 @@ export const DateScrubber: React.FC<DateScrubberProps> = React.memo(
 					<div className={css.positionLine} style={{top: `${indicatorTop}%`}} aria-hidden="true" />
 					<div className={css.dateBubble} style={{top: `${bubbleTop}%`}}>
 						{displayBucket ? formatBucketMonth(displayBucket.timeBucket) : ''}
-						{isLoading && <span className={css.status}>Loading…</span>}
-						{hasError && !isLoading && <span className={css.error}>Couldn’t load</span>}
+						{isLoading && <span className={css.status}>{t('loading')}</span>}
+						{hasError && !isLoading && <span className={css.error}>{t('monthNotLoaded')}</span>}
 					</div>
 				</SpottableDiv>
 			</div>

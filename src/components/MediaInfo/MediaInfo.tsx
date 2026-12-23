@@ -1,12 +1,14 @@
 import React from 'react';
 import Icon from '@enact/sandstone/Icon';
+import {countryName, useLanguage} from '../../i18n';
 import {formatAssetDateTime} from '../../utils/FormattingService';
 import type {TimelineAsset} from '../../domain/types';
 import css from './MediaInfo.module.less';
 
 export const MediaInfo: React.FC<{asset: TimelineAsset}> = React.memo(({asset}) => {
+	useLanguage();
 	const {date, time} = formatAssetDateTime(asset.localDateTime);
-	const place = [asset.city, asset.country].filter(Boolean).join(', ');
+	const place = [asset.city, asset.country && countryName(asset.country)].filter(Boolean).join(', ');
 	return (
 		<div className={css.info}>
 			<div className={css.date}>{date}</div>

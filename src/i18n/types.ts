@@ -13,6 +13,9 @@ type Params<Message> = [NamesIn<Message>] extends [never]
 
 export type Translate = <Key extends MessageKey>(key: Key, ...params: Params<Source[Key]>) => string;
 
+/** The keys of the texts that take no parameter: what a table of labels can hold. */
+export type LabelKey = {[Key in MessageKey]: Params<Source[Key]> extends [] ? Key : never}[MessageKey];
+
 /** A text in which every one of these names stands between braces. */
 type Holding<Name extends string> = (
 	Name extends string ? (text: `${string}{${Name}}${string}`) => void : never

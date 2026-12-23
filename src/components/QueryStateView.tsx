@@ -1,4 +1,5 @@
 import React, {useEffect, useRef} from 'react';
+import {useT} from '../i18n';
 import {presentError} from '../utils/presentError';
 import {focusIfLost} from '../utils/spotlight';
 import {ErrorRetry} from './ErrorRetry';
@@ -24,12 +25,13 @@ export const QueryStateView: React.FC<QueryStateViewProps> = ({
 	isEmpty,
 	onRetry,
 	contentSpotlightId,
-	loadingText = 'Loading…',
+	loadingText,
 	errorText,
-	emptyText = 'Nothing here yet.',
+	emptyText,
 	className,
 	children,
 }) => {
+	const t = useT();
 	const hasFailed = !isLoading && isEmpty && !!error;
 	const recoversRef = useRef(false);
 	useEffect(() => {
@@ -40,9 +42,9 @@ export const QueryStateView: React.FC<QueryStateViewProps> = ({
 	}, [hasFailed, isLoading, contentSpotlightId]);
 
 	const stateClass = className ? `${css.state} ${className}` : css.state;
-	if (isLoading) return <div className={stateClass}>{loadingText}</div>;
+	if (isLoading) return <div className={stateClass}>{loadingText ?? t('loading')}</div>;
 	// A failed refresh never replaces content that is already loaded.
-	if (isEmpty) return <div className={stateClass}>{hasFailed ? <ErrorRetry message={errorText ?? presentError(error)} onRetry={onRetry} /> : emptyText}</div>;
+	if (isEmpty) return <div className={stateClass}>{hasFailed ? <ErrorRetry message={errorText ?? presentError(error)} onRetry={onRetry} /> : emptyText ?? t('nothingYet')}</div>;
 	return <>{children}</>;
 };
 

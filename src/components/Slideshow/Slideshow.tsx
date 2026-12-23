@@ -4,6 +4,7 @@ import {useRepository} from '../../domain/RepositoryContext';
 import {useAutoHideControls} from '../../hooks/useAutoHideControls';
 import {SLIDESHOW_INTERVALS_S, useSlideshowSettings} from '../../hooks/useSlideshowSettings';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
+import {useT} from '../../i18n';
 import {getRotation} from '../../utils/rotationStore';
 import {holdScreenSaver} from '../../utils/screenSaver';
 import {MediaInfo} from '../MediaInfo/MediaInfo';
@@ -74,9 +75,8 @@ const SlideLayer: React.FC<SlideLayerProps> = ({asset, slot, isFront, onLoad, on
 	);
 };
 
-const formatInterval = (seconds: number) => (seconds < 60 ? `${seconds} s` : `${seconds / 60} min`);
-
 export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => {
+	const t = useT();
 	const repository = useRepository();
 	const [settings, updateSettings] = useSlideshowSettings();
 	const createPlaylist = useCallback(
@@ -228,33 +228,36 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 		Spotlight.focus(SLIDESHOW_SPOTLIGHT_ID);
 	}, []);
 
+	const {intervalSeconds} = settings;
+	const interval = intervalSeconds < 60 ? t('slideshowSeconds', {seconds: intervalSeconds}) : t('slideshowMinutes', {minutes: intervalSeconds / 60});
+
 	return (
 		<Container spotlightId={SLIDESHOW_SPOTLIGHT_ID} spotlightRestrict="self-only" className={css.slideshow}>
 			{stage.slots.map((asset, slot) =>
 				asset ? <SlideLayer key={slot} asset={asset} slot={slot as 0 | 1} isFront={slot === stage.front} onLoad={handleLayerLoad} onError={handleLayerError} /> : null
 			)}
-			{isEmpty && <div className={css.message}>No photos to show.</div>}
-			{!current && failures > 0 && <div className={css.message}>Couldn’t load the photos. Trying again…</div>}
+			{isEmpty && <div className={css.message}>{t('slideshowEmpty')}</div>}
+			{!current && failures > 0 && <div className={css.message}>{t('slideshowNotLoaded')}</div>}
 			<div ref={osdRef} className={osdVisible ? chrome.chrome : `${chrome.chrome} ${chrome.hidden}`}>
 				<div className={chrome.topBar}>{current && <MediaInfo asset={current} />}</div>
 				<div className={chrome.bottomBar}>
 					<div className={chrome.actionBar}>
 						<RoundButton
 							icon={paused ? 'play' : 'pause'}
-							tooltipText={paused ? 'Play' : 'Pause'}
+							tooltipText={t(paused ? 'slideshowPlay' : 'slideshowPause')}
 							spotlightId={PLAY_BUTTON_SPOTLIGHT_ID}
 							data-spotlight-default-element
 							onClick={togglePaused}
 						/>
 						<RoundButton
 							icon={settings.order === 'shuffle' ? 'shuffleon' : 'shuffle'}
-							tooltipText={settings.order === 'shuffle' ? 'Shuffle on' : 'Shuffle off'}
+							tooltipText={t(settings.order === 'shuffle' ? 'slideshowShuffleOn' : 'slideshowShuffleOff')}
 							onClick={toggleOrder}
 						/>
-						<RoundButton tooltipText="Interval" onClick={cycleInterval}>
-							{formatInterval(settings.intervalSeconds)}
+						<RoundButton tooltipText={t('slideshowInterval')} onClick={cycleInterval}>
+							{interval}
 						</RoundButton>
-						<RoundButton icon="closex" tooltipText="Exit" onClick={handleExit} />
+						<RoundButton icon="closex" tooltipText={t('slideshowExit')} onClick={handleExit} />
 					</div>
 				</div>
 			</div>

@@ -5,9 +5,10 @@ import {QueryStateView} from '../components/QueryStateView';
 import {usePlaces} from '../hooks/usePlaces';
 import {useFocusOnReturn} from '../hooks/useFocusOnReturn';
 import type {RoutePanelProps} from '../types/navigation';
-import {formatCount} from '../utils/FormattingService';
+import {useT} from '../i18n';
 
 const PlacesPanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) => {
+	const t = useT();
 	const {data: places, isLoading, error, refetch} = usePlaces();
 
 	const handleSelectPlace = useCallback((city: string) => onOpenDetail({kind: 'place', city}), [onOpenDetail]);
@@ -22,10 +23,10 @@ const PlacesPanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) =>
 			isEmpty={!places?.length}
 			onRetry={refetch}
 			contentSpotlightId={places?.[0] && placeCardSpotlightId(places[0].city)}
-			loadingText="Loading places…"
-			emptyText="No places found. Photos need location data to appear here."
+			loadingText={t('placesLoading')}
+			emptyText={t('placesNone')}
 		>
-			<CollectionGrid title="Places" subtitle={places ? formatCount(places.length, 'place') : undefined}>
+			<CollectionGrid title={t('menuPlaces')} subtitle={places ? t('placeCount', {count: places.length}) : undefined}>
 				{places?.map((place) => (
 					<PlaceCard key={place.city} place={place} onSelect={handleSelectPlace} />
 				))}

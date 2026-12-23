@@ -1,5 +1,6 @@
 import React, {useCallback, useState} from 'react';
 import {InputPopup} from '@enact/sandstone/Input';
+import {useT} from '../../i18n';
 import {forceFocus, SpottableDiv} from '../../utils/spotlight';
 import css from './SearchField.module.less';
 
@@ -32,6 +33,7 @@ const ClearGlyph = () => (
  * one-press clear button beside it while there is text.
  */
 export const SearchField: React.FC<SearchFieldProps> = ({value, onChange, placeholder, spotlightId, popupTitle, popupHint, onTypingChange}) => {
+	const t = useT();
 	const [isPopupOpen, setIsPopupOpen] = useState(false);
 
 	const setTyping = useCallback(
@@ -69,7 +71,7 @@ export const SearchField: React.FC<SearchFieldProps> = ({value, onChange, placeh
 				size="small"
 			/>
 			{value && (
-				<SpottableDiv className={css.clear} role="button" aria-label="Clear" onClick={clear}>
+				<SpottableDiv className={css.clear} role="button" aria-label={t('clear')} onClick={clear}>
 					<ClearGlyph />
 				</SpottableDiv>
 			)}

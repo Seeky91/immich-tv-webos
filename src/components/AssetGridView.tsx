@@ -5,6 +5,7 @@ import ri from '@enact/ui/resolution';
 import type {Timeline} from '../hooks/useTimeline';
 import {useSpotlightId} from '../hooks/useSpotlightId';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
+import {useT} from '../i18n';
 import {createSpotlightContainer} from '../utils/spotlight';
 import {GRID_INSET_LEFT_PX, NAVIGATION_RAIL_ID} from '../utils/constants';
 import {PhotoGrid, type PhotoGridHandle} from './PhotoGrid';
@@ -45,6 +46,7 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 	onBack,
 	contentWidth,
 }) => {
+	const t = useT();
 	useWebOSKeys({onBack});
 	const gridSpotlightId = useSpotlightId('grid');
 	const backSpotlightId = useSpotlightId('grid-back');
@@ -115,12 +117,12 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 						data-spot-left={spotlightSelector(backSpotlightId)}
 						onClick={startSlideshow}
 					>
-						Slideshow
+						{t('slideshow')}
 					</Button>
 				)}
 			</div>
 			<GridContainer spotlightId={gridSpotlightId} className={css.listContainer}>
-				<QueryStateView isLoading={isLoading} error={error} isEmpty={isEmpty} onRetry={onRetry} loadingText="Loading…" emptyText={emptyText}>
+				<QueryStateView isLoading={isLoading} error={error} isEmpty={isEmpty} onRetry={onRetry} emptyText={emptyText}>
 					<PhotoGrid ref={gridRef} groups={groups} timeline={timeline} contentWidth={contentWidth} />
 				</QueryStateView>
 			</GridContainer>

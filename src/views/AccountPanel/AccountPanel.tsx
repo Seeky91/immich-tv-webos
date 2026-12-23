@@ -5,6 +5,7 @@ import {AccountGrid, isDoublePress} from './AccountGrid';
 import {AuthForm, type AuthFormPayload, type AuthSubmitResult} from '../../components/AuthForm/AuthForm';
 import {createSpotlightContainer} from '../../utils/spotlight';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
+import {useT} from '../../i18n';
 import {AuthMethod} from '../../api/types';
 import type {Account} from '../../utils/accountsStore';
 import type {PairingDriver, PairedAccountResult} from '../../pairing/types';
@@ -59,6 +60,7 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 	pairingDriver,
 	onCloseOverlay,
 }) => {
+	const t = useT();
 	// Both modes start on 'grid'. In first-launch mode 'grid' renders the welcome screen
 	// (since accounts.length === 0 means no cards to draw); the user clicks the CTA
 	// to transition into 'form'.
@@ -102,7 +104,7 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 		if (activeAccountId) onSwitch(activeAccountId);
 	}, [activeAccountId, onSwitch]);
 	const signInAgain = useCallback(() => setSubMode('reconnect'), []);
-	const signInLabel = activeAccount?.method === AuthMethod.API_KEY ? 'Enter a new key' : 'Sign in again';
+	const signInLabel = t(activeAccount?.method === AuthMethod.API_KEY ? 'accountNewKey' : 'accountSignInAgain');
 
 	const handleSubmit = useCallback(
 		async (payload: AuthFormPayload): Promise<AuthSubmitResult> => {
@@ -186,10 +188,10 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 		return (
 			<div className={css.firstLaunch}>
 				<img src={bannerImage} alt="Immich" className={css.banner} />
-				<h2 className={css.welcomeTitle}>Welcome to Immich for TV</h2>
-				<p className={css.welcomeSub}>Add your Immich account to start browsing.</p>
-				<Button autoFocus size="large" icon="plus" onClick={start} backgroundOpacity="opaque">
-					Add account
+				<h2 className={css.welcomeTitle}>{t('welcomeTitle')}</h2>
+				<p className={css.welcomeSub}>{t('welcomeText')}</p>
+				<Button className={css.start} autoFocus size="large" icon="plus" onClick={start} backgroundOpacity="opaque">
+					{t('accountAdd')}
 				</Button>
 			</div>
 		);
@@ -211,7 +213,7 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 						activeAccountId={activeAccountId}
 						defaultAccountId={defaultAccountId}
 						problem={problem}
-						recoverLabel={isRefused ? signInLabel : 'Try again'}
+						recoverLabel={isRefused ? signInLabel : t('tryAgain')}
 						onRecover={isRefused ? signInAgain : retry}
 						onRetry={isRefused ? retry : undefined}
 						isSwitching={isSwitching}

@@ -1,4 +1,4 @@
-import {formatNumber, translate} from '../i18n';
+import {translate} from '../i18n';
 import {currentPack} from '../i18n/language';
 
 // Immich servers before v3 send asset durations as "H:MM:SS.mmm" strings; v3+ sends
@@ -20,11 +20,6 @@ export function formatDuration(durationSeconds: number): string {
 	return hours > 0
 		? `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 		: `${minutes}:${String(seconds).padStart(2, '0')}`;
-}
-
-/** English nouns only. A new text goes with its count in src/i18n: `t('albumCount', {count})`. */
-export function formatCount(count: number, noun: string): string {
-	return `${formatNumber(count)} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 // Dates are written from the tables of src/i18n rather than by Intl, which is slow on TV hardware

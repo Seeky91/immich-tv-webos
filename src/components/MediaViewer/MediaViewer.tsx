@@ -3,6 +3,7 @@ import {useWebOSKeys} from '../../hooks/useWebOSKeys';
 import {useAutoHideControls} from '../../hooks/useAutoHideControls';
 import {useAssetRotation} from '../../hooks/useAssetRotation';
 import {useRepository} from '../../domain/RepositoryContext';
+import {useT} from '../../i18n';
 import {createSpotlightContainer, forceFocus, SpottableDiv} from '../../utils/spotlight';
 import type {Rotation} from '../../utils/rotationStore';
 import type {TimelineAsset} from '../../domain/types';
@@ -84,6 +85,7 @@ const Photo: React.FC<PhotoProps> = ({src, ratio, rotation, onError}) => {
 };
 
 export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, totalCount, currentIndex, position, onClose, onNavigate, onStartSlideshow}) => {
+	const t = useT();
 	const repository = useRepository();
 	const asset = getAssetAt(currentIndex);
 
@@ -174,11 +176,11 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 
 	const actions = useMemo<MediaAction[]>(
 		() => [
-			{icon: 'rotate', label: 'Rotate', onClick: rotate},
-			{icon: 'play', label: 'Slideshow', onClick: onStartSlideshow},
-			{icon: 'closex', label: 'Close', onClick: onClose},
+			{icon: 'rotate', label: t('viewerRotate'), onClick: rotate},
+			{icon: 'play', label: t('slideshow'), onClick: onStartSlideshow},
+			{icon: 'closex', label: t('viewerClose'), onClick: onClose},
 		],
-		[rotate, onStartSlideshow, onClose]
+		[t, rotate, onStartSlideshow, onClose]
 	);
 
 	const handleStageClick = controlsVisible ? hideControls : showControls;
@@ -202,7 +204,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 		<ViewerContainer spotlightId={VIEWER_SPOTLIGHT_ID} spotlightRestrict="self-only" className={css.viewerOverlay}>
 			<div className={css.viewerContent}>
 				{hasFailed ? (
-					<div className={css.message}>{isVideo ? 'This video can’t be played.' : 'This photo can’t be displayed.'}</div>
+					<div className={css.message}>{t(isVideo ? 'videoNotPlayed' : 'photoNotDisplayed')}</div>
 				) : isVideo ? (
 					<VideoPlayer src={mediaUrl} onControlsAvailable={handleVideoControlsAvailable} onError={handleMediaError} apiRef={playerApiRef} />
 				) : (

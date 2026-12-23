@@ -3,7 +3,7 @@ import type {LanguagePack, MessageKey, Translate} from './types';
 
 export {LANGUAGES, getLanguage, setLanguagePreference, useLanguage, useLanguagePreference} from './language';
 export type {Language, LanguagePreference} from './language';
-export type {MessageKey, Translate} from './types';
+export type {LabelKey, MessageKey, Translate} from './types';
 
 const groupThousands = (value: number, {thousandsSeparator}: LanguagePack): string =>
 	String(value).replace(/\B(?=(\d{3})+$)/g, thousandsSeparator);

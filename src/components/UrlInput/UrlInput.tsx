@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useRef} from 'react';
+import {useT} from '../../i18n';
 import {SpottableDiv} from '../../utils/spotlight';
 import {FieldRow} from '../FieldRow/FieldRow';
 import css from './UrlInput.module.less';
@@ -14,6 +15,7 @@ interface UrlInputProps {
 }
 
 export const UrlInput: React.FC<UrlInputProps> = ({value, onChange, placeholder, disabled, autoFocus}) => {
+	const t = useT();
 	const valueRef = useRef(value);
 	useEffect(() => {
 		valueRef.current = value;
@@ -35,9 +37,9 @@ export const UrlInput: React.FC<UrlInputProps> = ({value, onChange, placeholder,
 				placeholder={placeholder}
 				disabled={disabled}
 				autoFocus={autoFocus}
-				clearLabel="Clear URL"
+				clearLabel={t('signInClearUrl')}
 			/>
-			<div className={css.chips} role="group" aria-label="URL shortcuts">
+			<div className={css.chips} role="group" aria-label={t('signInUrlShortcuts')}>
 				{SHORTCUTS.map(s => (
 					<SpottableDiv
 						key={s}

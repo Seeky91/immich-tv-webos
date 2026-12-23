@@ -12,12 +12,13 @@ import {useFocusOnReturn} from '../hooks/useFocusOnReturn';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import type {Album} from '../domain/types';
 import type {RoutePanelProps} from '../types/navigation';
-import {formatCount} from '../utils/FormattingService';
+import {useT} from '../i18n';
 import {forceFocus} from '../utils/spotlight';
 
 const NO_ALBUMS: Album[] = [];
 
 const AlbumsPanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) => {
+	const t = useT();
 	const isCovered = !!openedDetail;
 	const {data: albums = NO_ALBUMS, isLoading, error, refetch} = useAlbums({poll: !isCovered});
 	const [sort, setSort] = useAlbumSort();
@@ -75,17 +76,17 @@ const AlbumsPanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) =>
 			isEmpty={!total}
 			onRetry={refetch}
 			contentSpotlightId={visibleAlbums[0] && albumCardSpotlightId(visibleAlbums[0].id)}
-			loadingText="Loading albums…"
-			emptyText="No albums found."
+			loadingText={t('albumsLoading')}
+			emptyText={t('albumsNone')}
 		>
 			<CollectionGrid
-				title="Albums"
-				subtitle={query ? `${visibleAlbums.length} of ${formatCount(total, 'album')}` : formatCount(total, 'album')}
+				title={t('menuAlbums')}
+				subtitle={query ? t('albumCountFound', {found: visibleAlbums.length, count: total}) : t('albumCount', {count: total})}
 				toolbar={<AlbumsToolbar query={query} onQueryChange={changeQuery} onTypingChange={setIsTyping} sort={sort} onSortChange={changeSort} />}
 				rail={
 					sections.hasRail ? (
 						<FollowingSectionRail
-							ariaLabel={sort === 'name' ? 'Jump to a letter' : 'Jump to a year'}
+							ariaLabel={t(sort === 'name' ? 'albumJumpToLetter' : 'albumJumpToYear')}
 							labels={sections.labels}
 							activeIndex={sections.activeSection}
 							onJump={sections.jumpTo}
@@ -96,7 +97,7 @@ const AlbumsPanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) =>
 						<SectionRailSpacer />
 					) : undefined
 				}
-				emptyMessage={visibleAlbums.length ? undefined : `No album matches “${query}”`}
+				emptyMessage={visibleAlbums.length ? undefined : t('albumNoMatch', {query})}
 				cbScrollTo={sections.captureScrollTo}
 				onScrollStop={sections.handleScrollStop}
 				onFocus={sections.handleFocus}

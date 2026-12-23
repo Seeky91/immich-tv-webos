@@ -5,6 +5,7 @@ import {ErrorMessage} from '../ErrorMessage';
 import {FieldRow} from '../FieldRow/FieldRow';
 import {UrlInput} from '../UrlInput/UrlInput';
 import {PairingTab} from './PairingTab';
+import {useT} from '../../i18n';
 import {AuthMethod, type AuthSubmitResult, type AuthFormPayload} from '../../api/types';
 import type {PairingDriver, PairedAccountResult} from '../../pairing/types';
 import css from './AuthForm.module.less';
@@ -30,6 +31,7 @@ const LabeledField: React.FC<{label: string; children: React.ReactNode}> = ({lab
 );
 
 export const AuthForm: React.FC<AuthFormProps> = ({initialUrl, initialEmail = '', initialMethod, onSubmit, onBack, pairingDriver, onPairedLogin}) => {
+	const t = useT();
 	const [url, setUrl] = useState(initialUrl);
 	const [email, setEmail] = useState(initialEmail);
 	const [password, setPassword] = useState('');
@@ -43,7 +45,7 @@ export const AuthForm: React.FC<AuthFormProps> = ({initialUrl, initialEmail = ''
 	const submit = useCallback(
 		async (payload: AuthFormPayload) => {
 			if (!/^\s*https?:\/\//i.test(payload.baseUrl)) {
-				setError('Server URL must start with http:// or https://');
+				setError(t('signInUrlInvalid'));
 				return;
 			}
 			setError('');
@@ -55,24 +57,24 @@ export const AuthForm: React.FC<AuthFormProps> = ({initialUrl, initialEmail = ''
 				setSubmitting(false);
 			}
 		},
-		[onSubmit],
+		[onSubmit, t],
 	);
 
 	const submitCreds = useCallback(() => {
 		if (!url || !email || !password) {
-			setError('Please fill in all fields');
+			setError(t('signInFieldsMissing'));
 			return;
 		}
 		void submit({method: AuthMethod.USER_CREDENTIALS, baseUrl: url, email, password});
-	}, [url, email, password, submit]);
+	}, [url, email, password, submit, t]);
 
 	const submitApi = useCallback(() => {
 		if (!url || !apiKey) {
-			setError('Please enter both URL and API key');
+			setError(t('signInKeyMissing'));
 			return;
 		}
 		void submit({method: AuthMethod.API_KEY, baseUrl: url, apiKey});
-	}, [url, apiKey, submit]);
+	}, [url, apiKey, submit, t]);
 
 	const handleTabSelect = useCallback((event: {index?: number}) => {
 		userNavigatedRef.current = true;
@@ -88,7 +90,7 @@ export const AuthForm: React.FC<AuthFormProps> = ({initialUrl, initialEmail = ''
 	const tabs = [];
 	if (pairingDriver && onPairedLogin) {
 		tabs.push(
-			<Tab title="Phone" icon="mobile" tabKey="phone" key="phone">
+			<Tab title={t('signInPhone')} icon="mobile" tabKey="phone" key="phone">
 				{tabIndex === 0 ? (
 					<PairingTab
 						driver={pairingDriver}
@@ -101,9 +103,9 @@ export const AuthForm: React.FC<AuthFormProps> = ({initialUrl, initialEmail = ''
 		);
 	}
 	tabs.push(
-		<Tab title="Email" icon="profile" tabKey="creds" key="creds">
+		<Tab title={t('signInEmail')} icon="profile" tabKey="creds" key="creds">
 			<div className={css.tabContent}>
-				<LabeledField label="Server URL">
+				<LabeledField label={t('signInUrl')}>
 					<UrlInput
 						value={url}
 						onChange={setUrl}
@@ -112,37 +114,37 @@ export const AuthForm: React.FC<AuthFormProps> = ({initialUrl, initialEmail = ''
 						autoFocus
 					/>
 				</LabeledField>
-				<LabeledField label="Email">
+				<LabeledField label={t('signInEmail')}>
 					<FieldRow
 						value={email}
 						onChange={setEmail}
-						placeholder="Email"
+						placeholder={t('signInEmail')}
 						disabled={submitting}
-						clearLabel="Clear Email"
+						clearLabel={t('signInClearEmail')}
 					/>
 				</LabeledField>
-				<LabeledField label="Password">
+				<LabeledField label={t('signInPassword')}>
 					<FieldRow
 						value={password}
 						onChange={setPassword}
 						type="password"
-						placeholder="Password"
+						placeholder={t('signInPassword')}
 						disabled={submitting}
-						clearLabel="Clear Password"
+						clearLabel={t('signInClearPassword')}
 					/>
 				</LabeledField>
 				<div className={css.actions}>
 					<Button onClick={submitCreds} disabled={submitting} backgroundOpacity="opaque">
-						{submitting ? 'Connecting…' : 'Connect'}
+						{t(submitting ? 'signInConnecting' : 'signInConnect')}
 					</Button>
 				</div>
 			</div>
 		</Tab>,
 	);
 	tabs.push(
-		<Tab title="API Key" icon="lock" tabKey="apikey" key="apikey">
+		<Tab title={t('signInApiKey')} icon="lock" tabKey="apikey" key="apikey">
 			<div className={css.tabContent}>
-				<LabeledField label="Server URL">
+				<LabeledField label={t('signInUrl')}>
 					<UrlInput
 						value={url}
 						onChange={setUrl}
@@ -150,18 +152,18 @@ export const AuthForm: React.FC<AuthFormProps> = ({initialUrl, initialEmail = ''
 						placeholder="http(s)://…"
 					/>
 				</LabeledField>
-				<LabeledField label="API Key">
+				<LabeledField label={t('signInApiKey')}>
 					<FieldRow
 						value={apiKey}
 						onChange={setApiKey}
-						placeholder="API Key"
+						placeholder={t('signInApiKey')}
 						disabled={submitting}
-						clearLabel="Clear API Key"
+						clearLabel={t('signInClearApiKey')}
 					/>
 				</LabeledField>
 				<div className={css.actions}>
 					<Button onClick={submitApi} disabled={submitting} backgroundOpacity="opaque">
-						{submitting ? 'Connecting…' : 'Connect'}
+						{t(submitting ? 'signInConnecting' : 'signInConnect')}
 					</Button>
 				</div>
 			</div>
@@ -172,7 +174,7 @@ export const AuthForm: React.FC<AuthFormProps> = ({initialUrl, initialEmail = ''
 		<div className={css.root}>
 			{onBack ? (
 				<Button className={css.backBtn} size="small" icon="arrowsmallleft" onClick={onBack}>
-					Back
+					{t('back')}
 				</Button>
 			) : null}
 

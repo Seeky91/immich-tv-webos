@@ -3,6 +3,7 @@ import Icon from '@enact/sandstone/Icon';
 import {formatDuration} from '../utils/FormattingService';
 import {SpottableDiv} from '../utils/spotlight';
 import {useRepository} from '../domain/RepositoryContext';
+import {useT} from '../i18n';
 import type {TimelineAsset} from '../domain/types';
 import css from './AssetCard.module.less';
 
@@ -11,6 +12,16 @@ interface AssetCardProps {
 	onSelect?: (asset: TimelineAsset) => void;
 	style?: React.CSSProperties;
 }
+
+const UnavailablePreview: React.FC = () => {
+	const t = useT();
+	return (
+		<div className={css.unavailable} role="img" aria-label={t('previewUnavailable')}>
+			<Icon>picture</Icon>
+			<span>{t('previewUnavailable')}</span>
+		</div>
+	);
+};
 
 // Mounted by URL so a recycled card or an account switch gets a fresh attempt. Only request
 // the larger preview after a thumbnail fails; never loop retries for missing server media.
@@ -29,14 +40,7 @@ const AssetThumbnail: React.FC<{thumbnailUrl: string; assetId: string}> = ({thum
 			if (img && !img.complete) img.removeAttribute('src');
 		};
 	}, [attempt]);
-	if (attempt === 'unavailable') {
-		return (
-			<div className={css.unavailable} role="img" aria-label="Preview unavailable">
-				<Icon>picture</Icon>
-				<span>Preview unavailable</span>
-			</div>
-		);
-	}
+	if (attempt === 'unavailable') return <UnavailablePreview />;
 	// Not loading="lazy": the grid only mounts cards within a screen of the viewport, and lazy
 	// loading would hold each request until its card is visible, so cards would scroll in blank.
 	return (

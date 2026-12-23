@@ -1,4 +1,5 @@
 import React, {useCallback, useMemo} from 'react';
+import {useT} from '../../i18n';
 import {SpottableDiv} from '../../utils/spotlight';
 import type {Account} from '../../utils/accountsStore';
 import {deriveLabel, deriveInitial, pickGradient, hostFromUrl} from '../../utils/accountVisual';
@@ -14,6 +15,7 @@ interface AccountCardProps {
 }
 
 export const AccountCard: React.FC<AccountCardProps> = ({account, isActive, isDefault, onSelect}) => {
+	const t = useT();
 	const label = useMemo(() => deriveLabel(account), [account]);
 	const gradient = useMemo(() => pickGradient(account.id), [account.id]);
 	const letter = useMemo(() => deriveInitial(account), [account]);
@@ -28,7 +30,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({account, isActive, isDe
 			className={[css.card, isActive ? css.active : ''].filter(Boolean).join(' ')}
 			onClick={handleClick}
 		>
-			{isDefault ? <span className={css.badge}>DEFAULT</span> : null}
+			{isDefault ? <span className={css.badge}>{t('accountDefault')}</span> : null}
 			<div className={css.avatar} style={{background: gradient}}>
 				{letter}
 			</div>

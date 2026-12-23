@@ -16,6 +16,7 @@ import {
 	type Account,
 	type AccountsStore,
 } from '../utils/accountsStore';
+import {translate} from '../i18n';
 import {randomId} from '../utils/uuid';
 import {makeAuthErrorMessage} from './_authHelpers';
 import type {PairedAccountResult} from '../pairing/types';
@@ -92,11 +93,7 @@ export const useAccounts = () => {
 	// The app gives way to the account panel, whatever was on screen: the viewer and the slideshow
 	// would otherwise cover the panel and keep the arrow keys.
 	const refuse = useCallback((account: Account) => {
-		setValidationError(
-			account.method === AuthMethod.API_KEY
-				? 'The server no longer accepts this API key.'
-				: 'Your session has ended.',
-		);
+		setValidationError(translate(account.method === AuthMethod.API_KEY ? 'authKeyRefused' : 'authSessionEnded'));
 		setRefusedAccountId(account.id);
 		setRepository(null);
 		setActiveAccountId(account.id);
@@ -264,7 +261,7 @@ export const useAccounts = () => {
 				const user = await validateAuth(client);
 				if (signIn !== signInRef.current) return GIVEN_UP;
 				if (!user) {
-					return {success: false, errorMessage: 'The server rejected the phone sign-in session. Try again.'};
+					return {success: false, errorMessage: translate('pairingRefused')};
 				}
 				const account: Account = {
 					id: randomId(),

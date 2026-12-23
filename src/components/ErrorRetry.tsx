@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useRef} from 'react';
 import Button from '@enact/sandstone/Button';
 import {spottableClass} from '@enact/spotlight/Spottable';
+import {useT} from '../i18n';
 import {focusIfLost} from '../utils/spotlight';
 import css from './ErrorRetry.module.less';
 
@@ -13,6 +14,7 @@ interface ErrorRetryProps {
 
 /** What could not be loaded, and the button to try again. */
 export const ErrorRetry: React.FC<ErrorRetryProps> = ({message, onRetry, takesLostFocus = true}) => {
+	const t = useT();
 	const rootRef = useRef<HTMLDivElement>(null);
 
 	// A failure tends to leave focus nowhere: at launch, in a view just opened, after a new try that
@@ -29,7 +31,7 @@ export const ErrorRetry: React.FC<ErrorRetryProps> = ({message, onRetry, takesLo
 		<div ref={rootRef} className={css.error}>
 			<div className={css.message}>{message}</div>
 			<Button size="small" onClick={handleClick}>
-				Try again
+				{t('tryAgain')}
 			</Button>
 		</div>
 	);

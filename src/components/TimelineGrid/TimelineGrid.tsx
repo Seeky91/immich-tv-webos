@@ -9,6 +9,7 @@ import {ErrorBoundary} from '../ErrorBoundary';
 import {useSpotlightId} from '../../hooks/useSpotlightId';
 import {useTimelineLayout} from '../../hooks/useTimelineLayout';
 import {focusTimelineViewport, useTimelineViewportFocus} from '../../hooks/useTimelineViewportFocus';
+import {useT} from '../../i18n';
 import {createSpotlightContainer, isFocusLost} from '../../utils/spotlight';
 import type {JustifiedLayoutResult} from '../../utils/justifiedLayout';
 import {
@@ -94,11 +95,12 @@ interface FailedNoticeProps {
 
 // Sits among the cards, so that the D-pad reaches its button the way it reaches a photo.
 const FailedNotice: React.FC<FailedNoticeProps> = ({top, height, takesLostFocus, onFocus, onRetry}) => {
+	const t = useT();
 	const handleFocus = useCallback(() => onFocus(top), [onFocus, top]);
 	const handleRetry = useCallback(() => onRetry(top), [onRetry, top]);
 	return (
 		<div className={css.notice} onFocus={handleFocus} style={{height, transform: `translate3d(0, ${top}px, 0)`}}>
-			<ErrorRetry message="Couldn’t load these photos." onRetry={handleRetry} takesLostFocus={takesLostFocus} />
+			<ErrorRetry message={t('photosNotLoaded')} onRetry={handleRetry} takesLostFocus={takesLostFocus} />
 		</div>
 	);
 };
@@ -112,6 +114,7 @@ function cardRange(layout: JustifiedLayoutResult | undefined, gridTop: number, w
 }
 
 export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGridProps>(({groups, contentWidth, timeline, takesLostFocus = false, isCovered = false, onSelect}, ref) => {
+	const t = useT();
 	const dayGroups = useMemo(
 		() => (timeline ? timeline.allBuckets.flatMap((bucket) => timeline.loadedMonths.get(bucket.timeBucket) ?? []) : groups ?? EMPTY_GROUPS),
 		[groups, timeline]
@@ -370,7 +373,7 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 							))}
 							{isRetrying && (
 								<div className={css.notice} style={{height: noticeHeight, transform: `translate3d(0, ${retriedTop}px, 0)`}}>
-									Loading…
+									{t('loading')}
 								</div>
 							)}
 						</div>
