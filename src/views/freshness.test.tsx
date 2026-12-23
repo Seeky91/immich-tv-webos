@@ -23,6 +23,7 @@ let server: {
 	photos: TimelineAsset[];
 	albums: Record<string, string[]>;
 	names: Record<string, string>;
+	order: 'asc' | 'desc';
 	people: Record<string, string[]>;
 	isDown: boolean;
 	/** The months asked for, or "index". */
@@ -37,7 +38,8 @@ const deletePhotos = (...ids: string[]) => {
 const photosOf = (scope: TimelineScope = {kind: 'main'}) => {
 	if (scope.kind === 'main') return server.photos;
 	const ids = scope.kind === 'album' ? server.albums[scope.albumId]! : server.people[scope.personId]!;
-	return server.photos.filter(({id}) => ids.includes(id));
+	const photos = server.photos.filter(({id}) => ids.includes(id));
+	return scope.kind === 'album' && scope.order === 'asc' ? photos.reverse() : photos;
 };
 const ask = async (what?: string) => {
 	if (what) server.asked.push(what);
@@ -60,7 +62,7 @@ const repository = {
 	},
 	getAlbum: async (id: string) => {
 		await ask();
-		return {id, albumName: server.names[id] ?? id, description: '', albumThumbnailAssetId: null, assetCount: server.albums[id]!.length, createdAt: '', order: 'desc', isShared: false};
+		return {id, albumName: server.names[id] ?? id, description: '', albumThumbnailAssetId: null, assetCount: server.albums[id]!.length, createdAt: '', order: server.order, isShared: false};
 	},
 	getPeople: async () => Object.keys(server.people).map((name) => ({id: name, name, assetCount: 0})),
 	thumbnailUrl: (id: string) => `/thumbnail/${id}`,
@@ -149,7 +151,7 @@ beforeEach(() => {
 	jest.useFakeTimers();
 	localStorage.clear();
 	queryClient = new QueryClient();
-	server = {photos: MONTHS.flatMap(takePhotos), albums: {Italy: []}, names: {}, people: {Zoe: []}, isDown: false, asked: []};
+	server = {photos: MONTHS.flatMap(takePhotos), albums: {Italy: []}, names: {}, order: 'desc', people: {Zoe: []}, isDown: false, asked: []};
 	server.albums.Italy = server.people.Zoe = server.photos.map(({id}) => id);
 	simulateScreen();
 	Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'});
@@ -247,6 +249,45 @@ describe('photos added and deleted on the server', () => {
 		server.albums.Italy = ['2026-07-20#0'];
 		await comeBack();
 		expect(isInView('2026-07-20#0')).toBe(true);
+	});
+});
+
+describe('the order of an album changes on the server', () => {
+	const openItaly = async () => {
+		await openPhotos();
+		await choose('Albums');
+		await choose('Italy');
+		await press('ArrowRight');
+		expect(focusedPhoto()).toBe('2026-07-20#1');
+		server.asked = [];
+	};
+
+	test('nothing moves on the open page, nor under a photo on the whole screen; it is there the next time', async () => {
+		await openItaly();
+		server.order = 'asc';
+		await comeBack();
+		expect(focusedPhoto()).toBe('2026-07-20#1');
+		fireEvent.click(card('2026-07-20#1')!);
+		await settle();
+		await comeBack();
+		expect(picture()).toBe('/preview/2026-07-20#1');
+		await press('GoBack');
+		await settle();
+		expect(focusedPhoto()).toBe('2026-07-20#1');
+
+		await press('GoBack');
+		await settle();
+		await choose('Italy');
+		expect(focusedPhoto()).toBe('2026-02-10#4');
+	});
+
+	test('while the album was closed: it opens as it was, without losing the focus on the way', async () => {
+		await openItaly();
+		await press('GoBack');
+		await settle();
+		server.order = 'asc';
+		await choose('Italy');
+		expect(focusedPhoto()).toBe('2026-07-20#0');
 	});
 });
 
