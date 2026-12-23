@@ -3,7 +3,9 @@ import Button from '@enact/sandstone/Button';
 import {MediaInfo} from '../MediaInfo/MediaInfo';
 import {RoundButton} from '../RoundButton';
 import {useT} from '../../i18n';
+import {photoDetails} from '../../utils/settings';
 import {createSpotlightContainer} from '../../utils/spotlight';
+import {useStoreValue} from '../../utils/valueStore';
 import type {TimelineAsset} from '../../domain/types';
 import chrome from '../MediaChrome.module.less';
 import css from './MediaViewer.module.less';
@@ -38,6 +40,7 @@ interface MediaControlsProps {
 export const MediaControls: React.FC<MediaControlsProps> = React.memo(
 	({rootRef, asset, position, isVideo, controlsVisible, canGoPrev, canGoNext, onPrev, onNext, onClose, actions, onActionBarFocusChange}) => {
 		const t = useT();
+		const showsDetails = useStoreValue(photoDetails);
 		const handleBarFocus = useCallback(() => onActionBarFocusChange(true), [onActionBarFocusChange]);
 		const handleBarBlur = useCallback(
 			(event: React.FocusEvent<HTMLDivElement>) => {
@@ -60,7 +63,7 @@ export const MediaControls: React.FC<MediaControlsProps> = React.memo(
 							spotlightId={CLOSE_BUTTON_SPOTLIGHT_ID}
 						/>
 					)}
-					<MediaInfo asset={asset} />
+					{showsDetails && <MediaInfo asset={asset} />}
 					{position && <span className={chrome.pill}>{position}</span>}
 				</div>
 

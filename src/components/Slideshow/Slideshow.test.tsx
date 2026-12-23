@@ -5,6 +5,7 @@ import type {PhotoRepository} from '../../domain/PhotoRepository';
 import {createSlideshowPlaylist, SlideshowPlaylist} from '../../domain/slideshow';
 import type {TimelineAsset} from '../../domain/types';
 import {slideshowSettings} from '../../hooks/useSlideshowSettings';
+import {photoDetails} from '../../utils/settings';
 import {Slideshow} from './Slideshow';
 
 jest.mock('../../domain/slideshow', () => ({...jest.requireActual('../../domain/slideshow'), createSlideshowPlaylist: jest.fn()}));
@@ -302,4 +303,13 @@ describe('while the next photo is on its way', () => {
 		await show('b');
 		expect(front()).toBe('/preview/b');
 	});
+});
+
+test('says nothing of the date and the place to who does not want them', async () => {
+	playlist.next.mockResolvedValueOnce(photo('a'));
+	await showFirstPhoto();
+	expect(document.querySelector('.topBar')).not.toBeNull();
+	act(() => photoDetails.set(false));
+	expect(document.querySelector('.topBar')).toBeNull();
+	act(() => photoDetails.set(true));
 });

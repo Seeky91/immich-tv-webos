@@ -1,5 +1,6 @@
 import {translate} from '../i18n';
 import {currentPack} from '../i18n/language';
+import {hourCycle} from './settings';
 
 // Immich servers before v3 send asset durations as "H:MM:SS.mmm" strings; v3+ sends
 // milliseconds. Normalize both to seconds at the API boundary.
@@ -54,9 +55,11 @@ export function formatAssetDateTime(localDateTime: string): {date: string; time:
 	const date = new Date(localDateTime);
 	if (isNaN(date.getTime())) return {date: '', time: ''};
 	const pad = (value: number) => String(value).padStart(2, '0');
+	const hours = date.getUTCHours();
+	const minutes = pad(date.getUTCMinutes());
 	return {
 		date: currentPack().formatDate({weekday: date.getUTCDay(), day: date.getUTCDate(), month: date.getUTCMonth(), year: date.getUTCFullYear()}),
-		time: `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`,
+		time: hourCycle.get() === '12' ? `${hours % 12 || 12}:${minutes} ${hours < 12 ? 'AM' : 'PM'}` : `${pad(hours)}:${minutes}`,
 	};
 }
 

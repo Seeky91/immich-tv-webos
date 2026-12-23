@@ -6,6 +6,7 @@ import {spottableClass} from '@enact/spotlight/Spottable';
 import {RepositoryProvider} from '../../domain/RepositoryContext';
 import type {PhotoRepository} from '../../domain/PhotoRepository';
 import type {TimelineAsset} from '../../domain/types';
+import {photoDetails} from '../../utils/settings';
 import {MediaViewer} from './MediaViewer';
 
 const asset = (id: string, type: TimelineAsset['type']): TimelineAsset => ({id, type, ratio: 1.5, localDateTime: '2026-09-19T10:00:00.000Z', durationSeconds: null});
@@ -21,14 +22,14 @@ const video = () => document.querySelector('video');
 
 // Tooltips open in a layer the app's theme provides.
 const Layer = FloatingLayerDecorator('div') as React.ComponentType<{children: React.ReactNode}>;
-const viewer = (index: number) => (
+const viewer = (index: number, position = '') => (
 	<RepositoryProvider repository={repository}>
 		<Layer>
 			<MediaViewer
 				getAssetAt={getAssetAt}
 				totalCount={assets.length}
 				currentIndex={index}
-				position=""
+				position={position}
 				onClose={onClose}
 				onNavigate={onNavigate}
 				onStartSlideshow={onStartSlideshow}
@@ -171,6 +172,18 @@ test('the photos on both sides are asked for ahead, not the videos', () => {
 	rerender(viewer(0));
 	expect(asked).toEqual(['/preview/a', '/preview/b']);
 	(window.Image as unknown as jest.SpyInstance).mockRestore();
+});
+
+test('the date and the place show only if the user wants them, the position always does', () => {
+	const {rerender} = render(viewer(0));
+	expect(document.querySelector('.info')).not.toBeNull();
+	act(() => photoDetails.set(false));
+	expect(document.querySelector('.info')).toBeNull();
+	rerender(viewer(2, '3 / 4'));
+	expect(document.querySelector('.info')).toBeNull();
+	expect(screen.getByText('3 / 4')).toBeTruthy();
+	act(() => photoDetails.set(true));
+	expect(document.querySelector('.info')).not.toBeNull();
 });
 
 test('a photo that fails gives way to a message, for that photo only', () => {

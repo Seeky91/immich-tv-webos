@@ -7,6 +7,8 @@ import {useWebOSKeys} from '../../hooks/useWebOSKeys';
 import {useT} from '../../i18n';
 import {getRotation} from '../../utils/rotationStore';
 import {holdScreenSaver} from '../../utils/screenSaver';
+import {photoDetails} from '../../utils/settings';
+import {useStoreValue} from '../../utils/valueStore';
 import {MediaInfo} from '../MediaInfo/MediaInfo';
 import {RoundButton} from '../RoundButton';
 import {createSpotlightContainer, forceFocus} from '../../utils/spotlight';
@@ -79,6 +81,7 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 	const t = useT();
 	const repository = useRepository();
 	const [settings, updateSettings] = useSlideshowSettings();
+	const showsDetails = useStoreValue(photoDetails);
 	const createPlaylist = useCallback(
 		(order: SlideshowOrder, from: TimelineAsset | null) => createSlideshowPlaylist({order, start: from, repository, ...source}),
 		[repository, source]
@@ -259,7 +262,7 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 			{isEmpty && <div className={css.message}>{t('slideshowEmpty')}</div>}
 			{!current && failures > 0 && <div className={css.message}>{t('slideshowNotLoaded')}</div>}
 			<div ref={osdRef} className={osdVisible ? chrome.chrome : `${chrome.chrome} ${chrome.hidden}`}>
-				<div className={chrome.topBar}>{current && <MediaInfo asset={current} />}</div>
+				{showsDetails && <div className={chrome.topBar}>{current && <MediaInfo asset={current} />}</div>}
 				<div className={chrome.bottomBar}>
 					<div className={chrome.actionBar}>
 						<RoundButton

@@ -1,5 +1,6 @@
 import {setLanguagePreference} from '../i18n';
 import {formatAlbumDateRange, formatAssetDateTime, formatBucketDate, formatBucketMonth, formatDuration, toDurationSeconds} from './FormattingService';
+import {hourCycle} from './settings';
 
 beforeEach(() => setLanguagePreference('en'));
 afterEach(() => jest.useRealTimers());
@@ -92,6 +93,14 @@ describe('formatAssetDateTime', () => {
 	test('formats the wall-clock fields regardless of the TV timezone', () => {
 		expect(formatAssetDateTime('2016-08-30T23:49:37.000Z')).toEqual({date: 'Tuesday, Aug 30, 2016', time: '23:49'});
 	});
+});
+
+test('the time in twelve hours: midnight and noon are 12', () => {
+	hourCycle.set('12');
+	const times = ['00:05', '08:05', '12:00', '13:30', '23:59'].map((time) => formatAssetDateTime(`2026-09-19T${time}:00.000Z`).time);
+	expect(times).toEqual(['12:05 AM', '8:05 AM', '12:00 PM', '1:30 PM', '11:59 PM']);
+	hourCycle.set('24');
+	expect(formatAssetDateTime('2026-09-19T08:05:00.000Z').time).toBe('08:05');
 });
 
 describe('formatAlbumDateRange', () => {
