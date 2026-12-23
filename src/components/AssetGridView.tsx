@@ -22,6 +22,7 @@ interface AssetGridViewProps {
 	timeline?: TimelineGridTimeline;
 	isLoading: boolean;
 	error: unknown;
+	onRetry: () => void;
 	isEmpty: boolean;
 	emptyText?: string;
 	spotlightId: string;
@@ -37,6 +38,7 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 	timeline,
 	isLoading,
 	error,
+	onRetry,
 	isEmpty,
 	emptyText = '',
 	spotlightId,
@@ -66,10 +68,10 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 		if (!Spotlight.getCurrent()) Spotlight.focus(spotlightId);
 	}, [isGridReady, spotlightId]);
 
-	// Empty or failed collections have no grid to land on: rest focus on the back button.
+	// Empty collections have no grid to land on: rest focus on the back button (failed ones have Try again).
 	const backSpotlightId = `${spotlightId}-back`;
 	const slideshowSpotlightId = `${spotlightId}-slideshow`;
-	const hasNothingToShow = !isLoading && isEmpty;
+	const hasNothingToShow = !isLoading && isEmpty && !error;
 	useEffect(() => {
 		if (!hasNothingToShow) return;
 		const raf = requestAnimationFrame(() => Spotlight.focus(backSpotlightId));
@@ -109,7 +111,7 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 				)}
 			</div>
 			<GridContainer spotlightId={spotlightId} className={css.listContainer}>
-				<QueryStateView isLoading={isLoading} error={error} isEmpty={isEmpty} loadingText="Loading…" emptyText={emptyText}>
+				<QueryStateView isLoading={isLoading} error={error} isEmpty={isEmpty} onRetry={onRetry} loadingText="Loading…" emptyText={emptyText}>
 					<TimelineGrid ref={gridRef} groups={groups} timeline={timeline} contentWidth={contentWidth} />
 				</QueryStateView>
 			</GridContainer>

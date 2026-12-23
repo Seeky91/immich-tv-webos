@@ -8,6 +8,7 @@ import {useSearch} from '../hooks/useSearch';
 import {useTimeline} from '../hooks/useTimeline';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import type {SearchQuery} from '../hooks/useSearch';
+import {isServerDown} from '../utils/presentError';
 import {createSpotlightContainer, forceFocus} from '../utils/spotlight';
 import type {RoutePanelProps} from '../types/navigation';
 import css from './SearchPanel.module.less';
@@ -19,12 +20,13 @@ type ActiveSearch = SearchQuery | {type: 'person'; value: string};
 
 const PersonResults: React.FC<{personId: string; contentWidth: number}> = ({personId, contentWidth}) => {
 	const scope = useMemo(() => ({personId}), [personId]);
-	const {timeline, isLoading, isError, error} = useTimeline(scope);
+	const {timeline, isLoading, isError, error, refetch} = useTimeline(scope);
 	return (
 		<QueryStateView
 			isLoading={isLoading}
 			error={isError ? error : null}
 			isEmpty={timeline.allBuckets.length === 0}
+			onRetry={refetch}
 			loadingText="Searching…"
 			emptyText="No results found."
 		>
@@ -38,9 +40,9 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 	const [inputValue, setInputValue] = useState('');
 	const [isTyping, setIsTyping] = useState(false);
 
-	const {data: people = [], isLoading: isPeopleLoading} = usePeople();
+	const {data: people = [], isLoading: isPeopleLoading, error: peopleError, refetch: refetchPeople} = usePeople();
 	const textQuery = activeQuery?.type === 'person' ? null : activeQuery;
-	const {groups, isLoading: isSearchLoading, error} = useSearch(textQuery);
+	const {groups, isLoading: isSearchLoading, error: searchError, refetch: refetchSearch} = useSearch(textQuery);
 
 	const handleTextSearch = useCallback((text: string) => {
 		setInputValue(text);
@@ -52,6 +54,13 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 		setActiveQuery({type: 'person', value: personId});
 		setInputValue('');
 	}, []);
+
+	// An empty ribbon goes without saying when the account has no people, or a key that can't list them.
+	const error = textQuery ? searchError : isServerDown(peopleError) ? peopleError : null;
+	const retry = useCallback(() => {
+		if (textQuery) void refetchSearch();
+		if (peopleError) void refetchPeople();
+	}, [textQuery, refetchSearch, peopleError, refetchPeople]);
 
 	// The focused photo unmounts with the results: move focus first.
 	const leaveResults = useCallback(() => {
@@ -93,6 +102,7 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 						isLoading={isSearchLoading}
 						error={error}
 						isEmpty={!textQuery || groups.length === 0}
+						onRetry={retry}
 						loadingText="Searching…"
 						emptyText={!textQuery ? 'Choose a person or search your photos' : 'No results found.'}
 					>

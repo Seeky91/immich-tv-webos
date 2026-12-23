@@ -31,6 +31,7 @@ function Album({loaded = [], failed = []}: {loaded?: string[]; failed?: string[]
 			error={null}
 			isEmpty={false}
 			spotlightId="album-grid"
+			onRetry={jest.fn()}
 			onBack={() => {}}
 			contentWidth={1600}
 		/>

@@ -14,6 +14,7 @@ export const useSearch = (query: SearchQuery | null): {
 	groups: DayGroup[];
 	isLoading: boolean;
 	error: unknown;
+	refetch: () => Promise<unknown>;
 } => {
 	const repository = useRepository();
 	const result = useQuery({
@@ -28,5 +29,5 @@ export const useSearch = (query: SearchQuery | null): {
 
 	const groups = useMemo(() => (result.data ? groupAssetsByDay(result.data) : []), [result.data]);
 
-	return {groups, isLoading: result.isLoading, error: result.error};
+	return {groups, isLoading: result.isLoading, error: result.error, refetch: result.refetch};
 };

@@ -76,6 +76,8 @@ const AlbumsPanel: React.FC<RoutePanelProps> = ({contentWidth}) => {
 			isLoading={isLoading}
 			error={error}
 			isEmpty={!total}
+			onRetry={refetch}
+			contentSpotlightId={visibleAlbums[0] && albumCardSpotlightId(visibleAlbums[0].id)}
 			loadingText="Loading albums…"
 			emptyText="No albums found."
 		>

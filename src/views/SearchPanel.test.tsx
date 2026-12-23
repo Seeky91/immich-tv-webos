@@ -2,6 +2,7 @@ import React from 'react';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {platformBack} from '@enact/webos/application';
+import {APIError} from '../api/client';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import {forceFocus} from '../utils/spotlight';
@@ -35,12 +36,13 @@ const pressBack = () => {
 const exits = () => (platformBack as jest.Mock).mock.calls.length;
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
 
-async function openSearch() {
+async function openSearch(overrides: Partial<PhotoRepository> = {}) {
 	const repository = {
 		getPeople: async () => [{id: 'p1', name: 'Alice', assetCount: 0}],
 		getBuckets: async () => [{timeBucket: '2026-03-01', count: 1}],
 		searchSmart: async () => [{id: 'a1', type: 'IMAGE', ratio: 1, localDateTime: '2026-03-01T00:00:00.000Z', durationSeconds: null}],
 		faceUrl: () => '',
+		...overrides,
 	} as unknown as PhotoRepository;
 	render(
 		<QueryClientProvider client={new QueryClient()}>
@@ -84,6 +86,20 @@ describe('SearchPanel Back key', () => {
 		expect(exits()).toBe(0);
 	});
 
+	test('leaves a search that failed, for the search page', async () => {
+		await openSearch({searchSmart: jest.fn().mockRejectedValue(new APIError('Unauthorized', 401))});
+		fireEvent.click(screen.getByText('Search your photos'));
+		fireEvent.click(screen.getByText('type beach'));
+		await settle();
+		expect(screen.getByRole('button', {name: 'Try again'})).toBeTruthy();
+
+		pressBack();
+		expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+		expect(screen.getByText('Choose a person or search your photos')).toBeTruthy();
+		expect(forceFocus).toHaveBeenLastCalledWith('search-field');
+		expect(exits()).toBe(0);
+	});
+
 	test('leaves Back to the popup while typing a new search over results', async () => {
 		await openSearch();
 		fireEvent.click(screen.getByText('Alice'));
@@ -91,5 +107,50 @@ describe('SearchPanel Back key', () => {
 		fireEvent.click(screen.getByText('Search your photos'));
 		pressBack();
 		expect(screen.getByText('results')).toBeTruthy();
+	});
+});
+
+describe('SearchPanel people list', () => {
+	const PROMPT = 'Choose a person or search your photos';
+	function show(getPeople: jest.Mock) {
+		render(
+			<QueryClientProvider client={new QueryClient()}>
+				<RepositoryProvider repository={{getPeople} as unknown as PhotoRepository}>
+					<SearchPanel contentWidth={1600} />
+				</RepositoryProvider>
+			</QueryClientProvider>
+		);
+	}
+	// Two retries, one then two seconds apart.
+	const untilGivenUp = () => act(() => jest.advanceTimersByTimeAsync(5000));
+
+	beforeEach(() => {
+		jest.useFakeTimers();
+		jest.spyOn(console, 'error').mockImplementation(() => {});
+	});
+	afterEach(() => {
+		jest.restoreAllMocks();
+		jest.useRealTimers();
+	});
+
+	test('says why there is no one to choose when the server is out of reach, and tries again', async () => {
+		const getPeople = jest.fn().mockRejectedValue(new APIError('Bad gateway', 502));
+		show(getPeople);
+		expect(screen.getByText(PROMPT)).toBeTruthy();
+		await untilGivenUp();
+		expect(screen.getByText('Server unavailable. Please try again later.')).toBeTruthy();
+
+		getPeople.mockResolvedValue([]);
+		fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+		await untilGivenUp();
+		expect(screen.getByText(PROMPT)).toBeTruthy();
+		expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+	});
+
+	test('a key that may not list people still gets the search prompt', async () => {
+		show(jest.fn().mockRejectedValue(new APIError('Forbidden', 403)));
+		await untilGivenUp();
+		expect(screen.getByText(PROMPT)).toBeTruthy();
+		expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
 	});
 });

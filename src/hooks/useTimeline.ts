@@ -1,5 +1,5 @@
-import {useCallback, useMemo, useRef, useState} from 'react';
-import {useQueryClient} from '@tanstack/react-query';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {onlineManager, useQueryClient} from '@tanstack/react-query';
 import {ASSETS_QUERY_CONFIG, useRepositoryQuery} from './queryConfig';
 import {useRepository} from '../domain/RepositoryContext';
 import {groupAssetsByDay} from '../domain/transforms';
@@ -44,7 +44,7 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 	// Callers may pass a fresh-but-equal object each render; identity follows the key.
 	// eslint-disable-next-line react-hooks/exhaustive-deps
 	const scope = useMemo(() => scopeInput, [key]);
-	const {data: allBuckets, isLoading, isError, error} = useRepositoryQuery(['timeline-buckets', key], (r) => r.getBuckets(scope!), {
+	const {data: allBuckets, isLoading, isError, error, refetch} = useRepositoryQuery(['timeline-buckets', key], (r) => r.getBuckets(scope!), {
 		staleTime: 10 * 60 * 1000,
 		gcTime: 30 * 60 * 1000,
 		enabled: !!scope,
@@ -69,6 +69,7 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 					repository.getBucketAssets(timeBucket, scope ?? MAIN_TIMELINE, signal).then((assets) => groupAssetsByDay(assets, scope?.order)),
 				staleTime: Infinity,
 				gcTime: Infinity,
+				networkMode: ASSETS_QUERY_CONFIG.networkMode,
 				retry: ASSETS_QUERY_CONFIG.retry,
 			}),
 		[queryClient, repository, key, scope]
@@ -107,6 +108,9 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 		[repository, key, scope, fetchMonth]
 	);
 
+	// Back online, failed months are free again: the grid asks for those around the screen.
+	useEffect(() => onlineManager.subscribe((online) => { if (online) requestMonths([], {retryFailed: true}); }), [requestMonths]);
+
 	const timeline = useMemo(
 		() => ({scope: scope ?? MAIN_TIMELINE, allBuckets: buckets, loadedMonths, failedMonths, requestMonths, fetchMonth}),
 		[scope, buckets, loadedMonths, failedMonths, requestMonths, fetchMonth]
@@ -117,6 +121,7 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 		isLoading,
 		isError,
 		error,
+		refetch,
 		loadedMonths,
 		failedMonths,
 		requestMonths,

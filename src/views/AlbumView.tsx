@@ -12,11 +12,11 @@ interface AlbumViewProps {
 }
 
 const AlbumView: React.FC<AlbumViewProps> = ({albumId, onBack, contentWidth}) => {
-	const {data: album, isLoading: isAlbumLoading, error: albumError} = useAlbumDetails(albumId);
+	const {data: album, isLoading: isAlbumLoading, error: albumError, refetch: refetchAlbum} = useAlbumDetails(albumId);
 
 	// The timeline waits for the album's order, which drives the server-side sort.
 	const scope = useMemo<TimelineScope | null>(() => (album ? {albumId, order: album.order} : null), [albumId, album]);
-	const {timeline, isLoading: isTimelineLoading, error: timelineError} = useTimeline(scope);
+	const {timeline, isLoading: isTimelineLoading, error: timelineError, refetch: refetchTimeline} = useTimeline(scope);
 
 	return (
 		<AssetGridView
@@ -25,6 +25,7 @@ const AlbumView: React.FC<AlbumViewProps> = ({albumId, onBack, contentWidth}) =>
 			timeline={timeline}
 			isLoading={isAlbumLoading || isTimelineLoading}
 			error={albumError ?? timelineError}
+			onRetry={album ? refetchTimeline : refetchAlbum}
 			isEmpty={!album || timeline.allBuckets.length === 0}
 			emptyText="This album is empty."
 			spotlightId="album-grid"

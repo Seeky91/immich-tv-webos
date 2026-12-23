@@ -11,7 +11,7 @@ interface PlaceViewProps {
 
 const PlaceView: React.FC<PlaceViewProps> = ({city, onBack, contentWidth}) => {
 	const query = useMemo<SearchQuery>(() => ({type: 'city', value: city}), [city]);
-	const {groups, isLoading, error} = useSearch(query);
+	const {groups, isLoading, error, refetch} = useSearch(query);
 
 	const assetCount = useMemo(() => groups.reduce((sum, g) => sum + g.count, 0), [groups]);
 
@@ -22,6 +22,7 @@ const PlaceView: React.FC<PlaceViewProps> = ({city, onBack, contentWidth}) => {
 			groups={groups}
 			isLoading={isLoading}
 			error={error}
+			onRetry={refetch}
 			isEmpty={groups.length === 0}
 			emptyText="No photos found for this place."
 			spotlightId="place-grid"

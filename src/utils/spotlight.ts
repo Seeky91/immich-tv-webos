@@ -34,6 +34,17 @@ export function forceFocus(spotlightId: string): void {
 	Spotlight.focus(spotlightId);
 }
 
+// Nothing has focus, and no modal is about to claim it.
+export function isFocusLost(): boolean {
+	return !Spotlight.getCurrent() && !document.querySelector('[aria-modal="true"]');
+}
+
+/** Gives focus to a target when nothing has it, never taking it from where the user has put it. */
+export function focusIfLost(target: string | HTMLElement): void {
+	// Typed around ReactNode, but Spotlight deals in DOM nodes at runtime.
+	if (isFocusLost()) Spotlight.focus(target as string);
+}
+
 export function createSpotlightContainer(options: SpotlightContainerOptions = {}): React.ComponentType<SpotlightContainerProps> {
 	return SpotlightContainerDecorator(options, 'div' as unknown as React.ComponentType<SpotlightContainerProps>);
 }

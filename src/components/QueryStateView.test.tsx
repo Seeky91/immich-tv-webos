@@ -1,14 +1,29 @@
 import React from 'react';
-import {render, screen} from '@testing-library/react';
+import Spotlight from '@enact/spotlight';
+import {spottableClass} from '@enact/spotlight/Spottable';
+import {fireEvent, render, screen} from '@testing-library/react';
 import {APIError} from '../api/client';
+import {SpottableDiv} from '../utils/spotlight';
 import {QueryStateView} from './QueryStateView';
 
-const show = (props: {isLoading?: boolean; error?: unknown; isEmpty: boolean}) =>
-	render(
-		<QueryStateView isLoading={false} error={null} emptyText="Empty." {...props}>
-			<p>content</p>
-		</QueryStateView>
-	);
+interface State {
+	isLoading?: boolean;
+	error?: unknown;
+	isEmpty: boolean;
+	onRetry?: () => void;
+}
+
+const view = (props: State) => (
+	<QueryStateView isLoading={false} error={null} emptyText="Empty." onRetry={jest.fn()} contentSpotlightId="first" {...props}>
+		<SpottableDiv spotlightId="first">content</SpottableDiv>
+	</QueryStateView>
+);
+const show = (props: State) => render(view(props));
+// As the app's root decorator does.
+beforeAll(() => Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'}));
+afterAll(() => Spotlight.terminate());
+
+const unreachable = new APIError('Network error');
 
 describe('QueryStateView', () => {
 	test('keeps loaded content on screen when its refresh fails', () => {
@@ -29,5 +44,47 @@ describe('QueryStateView', () => {
 		unmount();
 		show({isLoading: true, isEmpty: true});
 		expect(screen.getByText('Loading…')).toBeTruthy();
+	});
+
+	test('offers to try again after a failure, not for an empty list', () => {
+		const onRetry = jest.fn();
+		const {rerender} = show({error: unreachable, isEmpty: true, onRetry});
+		fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+		expect(onRetry).toHaveBeenCalledTimes(1);
+
+		rerender(view({isEmpty: true, onRetry}));
+		expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+	});
+
+	test('focus nowhere goes to Try again, then to the content that replaces it', () => {
+		const {rerender} = show({isLoading: true, isEmpty: true});
+		rerender(view({error: unreachable, isEmpty: true}));
+		expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Try again'}));
+
+		rerender(view({isLoading: true, isEmpty: true}));
+		rerender(view({isEmpty: false}));
+		expect(document.activeElement).toBe(screen.getByText('content'));
+	});
+
+	test('leaves focus where the user has put it', () => {
+		const page = (state: State) => (
+			<>
+				<button>menu</button>
+				{view(state)}
+			</>
+		);
+		const {rerender} = render(page({isLoading: true, isEmpty: true}));
+		const menu = screen.getByRole('button', {name: 'menu'});
+		menu.focus();
+		rerender(page({error: unreachable, isEmpty: true}));
+		expect(document.activeElement).toBe(menu);
+		rerender(page({isEmpty: false}));
+		expect(document.activeElement).toBe(menu);
+	});
+
+	test('content that never failed does not take focus', () => {
+		const {rerender} = show({isLoading: true, isEmpty: true});
+		rerender(view({isEmpty: false}));
+		expect(document.activeElement).toBe(document.body);
 	});
 });

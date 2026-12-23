@@ -12,6 +12,10 @@ export const ASSETS_QUERY_CONFIG = {
 	gcTime: 10 * 60 * 1000, // 10 minutes
 	refetchOnWindowFocus: false,
 	refetchOnMount: false,
+	// A request is always attempted: by default it would wait, without an error to show, for as long
+	// as the TV says it is offline. Failures are still asked for again once the network is back.
+	networkMode: 'always' as const,
+	refetchOnReconnect: true,
 	retry: (failureCount: number, error: unknown) => {
 		// Don't retry on 401 (auth error)
 		if (error instanceof APIError && error.status === 401) return false;

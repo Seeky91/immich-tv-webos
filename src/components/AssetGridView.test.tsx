@@ -19,6 +19,7 @@ function openAlbum(groups: {timeBucket: string; count: number; assets: never[]}[
 			error={null}
 			isEmpty={!groups.length}
 			spotlightId="album-grid"
+			onRetry={jest.fn()}
 			onBack={() => {}}
 			contentWidth={1600}
 		/>

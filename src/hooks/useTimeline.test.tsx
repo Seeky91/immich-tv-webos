@@ -1,5 +1,5 @@
 import React from 'react';
-import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+import {onlineManager, QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {APIError} from '../api/client';
 import {RepositoryProvider} from '../domain/RepositoryContext';
@@ -81,6 +81,22 @@ describe('useTimeline', () => {
 		act(() => result.current.requestMonths(['2026-07-01'], {retryFailed: true}));
 		await waitFor(() => expect(result.current.loadedMonths.has('2026-07-01')).toBe(true));
 		expect(result.current.failedMonths.size).toBe(0);
+	});
+
+	test('months asked for offline fail like the others, and are free to load again once back online', async () => {
+		const getBucketAssets = jest.fn().mockRejectedValueOnce(new APIError('Unauthorized', 401)).mockResolvedValue([]);
+		const repository = makeRepository({getBucketAssets});
+		const {result} = renderHook(() => useTimeline(), {wrapper: wrapperFor(repository)});
+		await waitFor(() => expect(result.current.allBuckets).toHaveLength(2));
+
+		act(() => onlineManager.setOnline(false));
+		act(() => result.current.requestMonths(['2026-07-01']));
+		await waitFor(() => expect(result.current.failedMonths.has('2026-07-01')).toBe(true));
+
+		act(() => onlineManager.setOnline(true));
+		expect(result.current.failedMonths.size).toBe(0);
+		act(() => result.current.requestMonths(['2026-07-01']));
+		await waitFor(() => expect(result.current.loadedMonths.has('2026-07-01')).toBe(true));
 	});
 
 	test('scopes buckets and months per album/person, never leaking one scope into another', async () => {
