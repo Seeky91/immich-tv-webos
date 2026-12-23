@@ -3,8 +3,8 @@
 .scrubberHost {
 	position: relative;
 	// Must match DATE_SCRUBBER_WIDTH_PX in utils/constants.ts (grid width math depends on it).
-	flex: 0 0 240px;
-	width: 240px;
+	flex: 0 0 336px;
+	width: 336px;
 	height: 100%;
 	overflow: visible;
 	z-index: 2;
@@ -31,11 +31,11 @@
 
 .track {
 	position: absolute;
-	top: 60px;
-	bottom: 60px;
-	right: 43px;
-	width: 2px;
-	background: rgba(255, 255, 255, 0.1);
+	top: 72px;
+	bottom: 72px;
+	right: 98px;
+	width: 4px;
+	background: rgba(255, 255, 255, 0.12);
 }
 
 .marker {
@@ -47,13 +47,13 @@
 
 .dot {
 	position: absolute;
-	// Centered on the track (right 43px + 1px).
-	right: 41px;
-	top: -3px;
-	width: 6px;
-	height: 6px;
+	// Centered on the track (right 98px + 2px).
+	right: 94px;
+	top: -6px;
+	width: 12px;
+	height: 12px;
 	border-radius: 50%;
-	background: rgba(255, 255, 255, 0.32);
+	background: rgba(255, 255, 255, 0.4);
 	transition: transform 0.12s ease, background-color 0.12s ease;
 }
 
@@ -64,7 +64,7 @@
 
 .year {
 	position: absolute;
-	right: 66px;
+	right: 128px;
 	top: -0.5rem;
 	font-size: var(--font-caption);
 	font-weight: 600;
@@ -73,26 +73,15 @@
 	white-space: nowrap;
 }
 
-.positionLine {
-	position: absolute;
-	right: 0;
-	width: 94px;
-	height: 4px;
-	border-radius: 2px;
-	background: @text;
-	transform: translateY(-2px);
-	pointer-events: none;
-}
-
 .dateBubble {
 	position: absolute;
-	right: 52px;
-	min-width: 188px;
-	padding: 10px 20px;
+	right: 128px;
+	padding: 18px 32px;
 	border-radius: 12px;
 	background: @surface-raised;
 	font-size: var(--font-caption);
 	font-weight: 600;
+	line-height: 52px;
 	color: @text;
 	white-space: nowrap;
 	text-align: center;
@@ -105,10 +94,14 @@
 	}
 }
 
+// Left of the year labels.
+.aside {
+	right: 252px;
+}
+
 .status,
 .error {
 	display: block;
-	font-size: 0.58rem;
 	font-weight: 400;
 	opacity: 0.7;
 }

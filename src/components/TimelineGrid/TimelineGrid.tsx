@@ -44,6 +44,8 @@ interface TimelineGridProps {
 	takesLostFocus?: boolean;
 	/** Something covers the grid: it leaves the keys and the focus alone. */
 	isCovered?: boolean;
+	/** Of the page's header above the grid, in 4K-space px: the date rail goes up beside it. */
+	pageHeaderHeight?: number;
 	onSelect?: (asset: TimelineAsset) => void;
 }
 
@@ -130,7 +132,7 @@ function cardRange(layout: JustifiedLayoutResult | undefined, gridTop: number, w
 	return {firstCard, endCard};
 }
 
-export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGridProps>(({groups, contentWidth, timeline, takesLostFocus = false, isCovered = false, onSelect}, ref) => {
+export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGridProps>(({groups, contentWidth, timeline, takesLostFocus = false, isCovered = false, pageHeaderHeight = 0, onSelect}, ref) => {
 	const t = useT();
 	const isOnScreen = useIsOnScreen();
 	const dayGroups = useMemo(
@@ -308,6 +310,29 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 		[timeline, bucketOffsets, monthsBetween, viewportHeight]
 	);
 
+	// OK on the date rail leads to the photos of the month chosen. The rail keeps the focus until they are there, and for
+	// good if the user goes on choosing.
+	const chosenMonthRef = useRef<string | null>(null);
+	const handleChoose = useCallback(
+		(timeBucket: string) => {
+			chosenMonthRef.current = timeBucket;
+			handleJump(timeBucket);
+		},
+		[handleJump]
+	);
+	const handleBrowse = useCallback(() => {
+		chosenMonthRef.current = null;
+	}, []);
+	useEffect(() => {
+		const month = chosenMonthRef.current;
+		const node = scrollRef.current;
+		if (!month || !node || !timeline || !(timeline.loadedMonths.has(month) || timeline.failedMonths.has(month))) return;
+		chosenMonthRef.current = null;
+		if (document.activeElement?.getAttribute('data-spotlight-id') !== scrubberSpotlightId) return;
+		// Not the first photo on screen: the last months of the library never reach its top.
+		focusTimelineViewport(node, node.querySelector<HTMLElement>(`[data-asset-id="${timeline.loadedMonths.get(month)?.[0]?.assets[0]?.id}"]`));
+	});
+
 	const setMonthsOnScreen = timeline?.setMonthsOnScreen;
 	useEffect(() => {
 		setMonthsOnScreen?.(isCovered ? null : monthsBetween(scrollTop, scrollTop + viewportHeight));
@@ -446,7 +471,10 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 						activeIndex={activeBucketIndex}
 						isLoading={isActiveMonthLoading}
 						hasError={hasActiveMonthError}
+						pageHeaderHeight={pageHeaderHeight}
 						onJump={handleJump}
+						onChoose={handleChoose}
+						onBrowse={handleBrowse}
 						onExit={handleExitScrubber}
 					/>
 				)}

@@ -37,7 +37,7 @@ test.each([
 	['MediaInfo', <MediaControls key="0" {...controls} asset={video} isVideo />, 'Munich, Germany', 'Munich, Allemagne'],
 	[
 		'DateScrubber',
-		<DateScrubber key="0" spotlightId="dates" buckets={buckets} bucketHeights={[1]} activeIndex={0} isLoading={false} hasError onJump={noop} onExit={noop} />,
+		<DateScrubber key="0" spotlightId="dates" buckets={buckets} bucketHeights={[1]} activeIndex={0} isLoading={false} hasError onJump={noop} onChoose={noop} onExit={noop} />,
 		'Dec 2026Couldn’t load',
 		'déc. 2026Échec du chargement',
 	],

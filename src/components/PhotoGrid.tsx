@@ -10,6 +10,8 @@ interface PhotoGridProps {
 	timeline?: Timeline;
 	contentWidth: number;
 	takesLostFocus?: boolean;
+	/** Of the page's header above the photos, in 4K-space px: the date rail goes up beside it. */
+	headerHeight?: number;
 }
 
 export interface PhotoGridHandle {
@@ -17,7 +19,7 @@ export interface PhotoGridHandle {
 }
 
 /** Photos day by day, which open on the whole screen. */
-export const PhotoGrid = forwardRef<PhotoGridHandle, PhotoGridProps>(({groups, timeline, contentWidth, takesLostFocus}, ref) => {
+export const PhotoGrid = forwardRef<PhotoGridHandle, PhotoGridProps>(({groups, timeline, contentWidth, takesLostFocus, headerHeight}, ref) => {
 	const gridRef = useRef<TimelineGridHandle>(null);
 	const focusGrid = useCallback((lastSeen: TimelineAsset | null) => gridRef.current?.focusPhoto(lastSeen), []);
 	const fullScreen = useFullScreen({groups, timeline, onClose: focusGrid});
@@ -32,6 +34,7 @@ export const PhotoGrid = forwardRef<PhotoGridHandle, PhotoGridProps>(({groups, t
 				timeline={timeline}
 				contentWidth={contentWidth}
 				takesLostFocus={takesLostFocus}
+				pageHeaderHeight={headerHeight}
 				isCovered={isOpen}
 				onSelect={openPhoto}
 			/>

@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import ri from '@enact/ui/resolution';
 import {useT} from '../../i18n';
 import {SpottableDiv} from '../../utils/spotlight';
 import {formatBucketMonth} from '../../utils/FormattingService';
@@ -12,7 +13,14 @@ interface DateScrubberProps {
 	activeIndex: number;
 	isLoading: boolean;
 	hasError: boolean;
+	/** Of the page's header above the photos, in 4K-space px: the rail starts at the top of the page. */
+	pageHeaderHeight?: number;
+	/** A month picked with the pointer. */
 	onJump: (timeBucket: string) => void;
+	/** A month picked with OK. */
+	onChoose: (timeBucket: string) => void;
+	/** The arrows move along the months. */
+	onBrowse?: () => void;
 	onExit: () => void;
 }
 
@@ -27,6 +35,8 @@ const MAX_YEAR_LABELS = 14;
 // A label's line height plus a little air on a 1080p rail: closer year labels overprint.
 const MIN_YEAR_LABEL_GAP_PERCENT = 2.5;
 const RAIL_PADDING_PERCENT = 3;
+// Half the bubble and half a label, on the same rail.
+const BUBBLE_REACH_PERCENT = 3.4;
 const RAIL_CONTENT_PERCENT = 100 - RAIL_PADDING_PERCENT * 2;
 
 function clampIndex(index: number, length: number): number {
@@ -76,7 +86,7 @@ export function buildScrubberMarkers(buckets: TimelineBucket[], bucketHeights: n
 }
 
 export const DateScrubber: React.FC<DateScrubberProps> = React.memo(
-	({spotlightId, buckets, bucketHeights, activeIndex, isLoading, hasError, onJump, onExit}) => {
+	({spotlightId, buckets, bucketHeights, activeIndex, isLoading, hasError, pageHeaderHeight = 0, onJump, onChoose, onBrowse, onExit}) => {
 		const t = useT();
 		const railRef = useRef<HTMLDivElement>(null);
 		const [selectedIndex, setSelectedIndex] = useState(activeIndex);
@@ -122,9 +132,11 @@ export const DateScrubber: React.FC<DateScrubberProps> = React.memo(
 			(event: React.KeyboardEvent<HTMLDivElement>) => {
 				const key = event.key;
 				if (key === 'ArrowUp' || key === 'ArrowDown') {
+					onBrowse?.();
 					setSelectedIndex((current) => clampIndex(current + (key === 'ArrowUp' ? -1 : 1), buckets.length));
 				} else if (key === 'Enter') {
-					commitIndex(selectedIndex);
+					const bucket = buckets[selectedIndex];
+					if (bucket) onChoose(bucket.timeBucket);
 				} else if (key === 'ArrowLeft') {
 					onExit();
 				} else if (key !== 'ArrowRight') {
@@ -133,7 +145,7 @@ export const DateScrubber: React.FC<DateScrubberProps> = React.memo(
 				event.preventDefault();
 				event.stopPropagation();
 			},
-			[buckets.length, commitIndex, onExit, selectedIndex]
+			[buckets, onBrowse, onChoose, onExit, selectedIndex]
 		);
 
 		const handleMouseDown = useCallback(
@@ -186,9 +198,13 @@ export const DateScrubber: React.FC<DateScrubberProps> = React.memo(
 		const displayBucket = buckets[clampIndex(displayIndex, buckets.length)];
 		const indicatorTop = displayMarker?.topPercent ?? 0;
 		const bubbleTop = Math.max(4, Math.min(96, indicatorTop));
+		// The bubble covers the label of its own year, which it says itself, and stands aside from the others.
+		const coversLabel = (marker: ScrubberMarker) => marker.showYear && Math.abs(marker.topPercent - bubbleTop) < BUBBLE_REACH_PERCENT;
+		const standsAside = markers.some((marker) => coversLabel(marker) && marker.year !== displayMarker?.year);
+		const pageHeader = ri.scale(pageHeaderHeight);
 
 		return (
-			<div ref={railRef} className={css.scrubberHost}>
+			<div ref={railRef} className={css.scrubberHost} style={pageHeader ? {marginTop: -pageHeader, height: `calc(100% + ${pageHeader}px)`} : undefined}>
 				<SpottableDiv
 					className={css.scrubber}
 					spotlightId={spotlightId}
@@ -214,12 +230,11 @@ export const DateScrubber: React.FC<DateScrubberProps> = React.memo(
 							style={{top: `${marker.topPercent}%`}}
 							aria-hidden="true"
 						>
-							{marker.showYear && <span className={css.year}>{marker.year}</span>}
-							<span className={css.dot} />
+							{marker.showYear && (standsAside || !coversLabel(marker)) && <span className={css.year}>{marker.year}</span>}
+							{(marker.showYear || marker.index === displayIndex) && <span className={css.dot} />}
 						</div>
 					))}
-					<div className={css.positionLine} style={{top: `${indicatorTop}%`}} aria-hidden="true" />
-					<div className={css.dateBubble} style={{top: `${bubbleTop}%`}}>
+					<div className={standsAside ? `${css.dateBubble} ${css.aside}` : css.dateBubble} style={{top: `${bubbleTop}%`}}>
 						{displayBucket ? formatBucketMonth(displayBucket.timeBucket) : ''}
 						{isLoading && <span className={css.status}>{t('loading')}</span>}
 						{hasError && !isLoading && <span className={css.error}>{t('monthNotLoaded')}</span>}
