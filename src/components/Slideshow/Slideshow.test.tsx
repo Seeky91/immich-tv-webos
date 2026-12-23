@@ -30,10 +30,11 @@ const fail = async (image: HTMLImageElement) => { await act(async () => { image.
 const wait = async (seconds: number) => { await act(async () => { jest.advanceTimersByTime(seconds * 1000); }); };
 const shownUrls = () => screen.queryAllByAltText('').map(image => image.getAttribute('src'));
 const showFirstPhoto = async () => {
-	mount();
+	const view = mount();
 	await waitFor(() => expect(preloads).toHaveLength(1));
 	await load(preloads[0]!);
 	await load(screen.getByAltText('') as HTMLImageElement);
+	return view;
 };
 // Every image requested until the slideshow stops asking fails, as with the network down.
 const failPending = async (from: number) => {
@@ -178,4 +179,54 @@ test('stops its playlist when it closes, and when the order changes', async () =
 	expect(nextPlaylist.stop).not.toHaveBeenCalled();
 	unmount();
 	expect(nextPlaylist.stop).toHaveBeenCalled();
+});
+
+describe('after an outage', () => {
+	// The first photo is on screen, then two rounds fail: the next attempt is 20 seconds away.
+	const goThroughOutage = async () => {
+		let n = 0;
+		playlist.next.mockImplementation(() => Promise.resolve(photo(`p${n++}`)));
+		const {unmount} = await showFirstPhoto();
+		await wait(10);
+		const requested = await failPending(1);
+		await wait(10);
+		return {unmount, requested: await failPending(requested)};
+	};
+
+	test('goes back to its normal pace', async () => {
+		const {requested} = await goThroughOutage();
+		await wait(20);
+		await load(preloads[requested]!);
+		await load(screen.getAllByAltText('').find((image) => image.getAttribute('src') === preloads[requested]!.getAttribute('src')) as HTMLImageElement);
+		await wait(10);
+		expect(preloads).toHaveLength(requested + 2);
+	});
+
+	test('asks for nothing while paused', async () => {
+		const {requested} = await goThroughOutage();
+		fireEvent.click(screen.getByRole('button', {name: 'Pause'}));
+		await wait(300);
+		expect(preloads).toHaveLength(requested);
+		fireEvent.click(screen.getByRole('button', {name: 'Play'}));
+		await wait(20);
+		expect(preloads).toHaveLength(requested + 1);
+	});
+
+	test('asks for nothing once closed', async () => {
+		const {unmount, requested} = await goThroughOutage();
+		unmount();
+		await wait(300);
+		expect(preloads).toHaveLength(requested);
+	});
+});
+
+test('stays on the photo while paused', async () => {
+	playlist.next.mockResolvedValueOnce(photo('a')).mockResolvedValue(photo('b'));
+	await showFirstPhoto();
+	fireEvent.click(screen.getByRole('button', {name: 'Pause'}));
+	await wait(300);
+	expect(preloads).toHaveLength(1);
+	fireEvent.click(screen.getByRole('button', {name: 'Play'}));
+	await wait(10);
+	expect(preloads).toHaveLength(2);
 });
