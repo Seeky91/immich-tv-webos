@@ -91,6 +91,8 @@ export const useAccounts = () => {
 	}, []);
 
 	useEffect(() => {
+		// Changes nothing before the server answers.
+		// eslint-disable-next-line react-hooks/set-state-in-effect
 		void activate(activeAccountId);
 		// Mount only — subsequent activations are explicit (switchTo, removeAccount).
 		// eslint-disable-next-line react-hooks/exhaustive-deps

@@ -29,4 +29,6 @@ export function createValueStore<T>(initial: T): ValueStore<T> {
 	};
 }
 
-export const useStoreValue = <T>(store: ValueStore<T>): T => useSyncExternalStore(store.subscribe, store.get);
+export function useStoreValue<T>(store: ValueStore<T>): T {
+	return useSyncExternalStore(store.subscribe, store.get);
+}

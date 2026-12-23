@@ -6,7 +6,7 @@ import {useRepository} from '../../domain/RepositoryContext';
 import {createSpotlightContainer, forceFocus, SpottableDiv} from '../../utils/spotlight';
 import type {TimelineAsset} from '../../domain/types';
 import {MediaControls, ACTION_BAR_SPOTLIGHT_ID} from './MediaControls';
-import {VideoPlayer, VideoPlayerApi} from './VideoPlayer';
+import {VideoPlayer, type VideoPlayerApi} from './VideoPlayer';
 import css from './MediaViewer.module.less';
 
 interface MediaViewerProps {
