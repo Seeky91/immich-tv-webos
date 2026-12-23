@@ -30,15 +30,22 @@ const AppLayout: React.FC<AppLayoutProps> = ({onOpenAccount, accountLetter, acco
 	}, []);
 
 	// A page takes the focus as it opens, as long as nothing has it: what it covers lets go of it at once,
-	// where browsers wait for the next frame. The page beneath gets it back where it was; so does the
-	// panel, but by itself, since it may have rendered nothing meanwhile.
+	// where browsers wait for the next frame. The page beneath gets it back where it was. One that had not
+	// taken it yet does so once it has something to show; the panel takes it back by itself, since it may
+	// have rendered nothing meanwhile.
 	const lastLevel = details.length - 1;
 	const previousLevelRef = useRef(lastLevel);
+	const levelsWithFocusRef = useRef(new Set<number>());
 	useLayoutEffect(() => {
 		const previousLevel = previousLevelRef.current;
+		const levelsWithFocus = levelsWithFocusRef.current;
 		previousLevelRef.current = lastLevel;
-		if (lastLevel > previousLevel) (document.activeElement as HTMLElement | null)?.blur();
-		else if (lastLevel >= 0 && lastLevel < previousLevel) forceFocus(pageSpotlightId(lastLevel));
+		if (lastLevel > previousLevel) {
+			const focused = document.activeElement as HTMLElement | null;
+			if (focused?.closest(`[data-spotlight-id="${pageSpotlightId(previousLevel)}"]`)) levelsWithFocus.add(previousLevel);
+			else levelsWithFocus.delete(previousLevel);
+			focused?.blur();
+		} else if (lastLevel < previousLevel && levelsWithFocus.has(lastLevel)) forceFocus(pageSpotlightId(lastLevel));
 	}, [lastLevel]);
 
 	return (

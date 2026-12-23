@@ -3,6 +3,7 @@ import Spotlight from '@enact/spotlight';
 import Button from '@enact/sandstone/Button';
 import ri from '@enact/ui/resolution';
 import type {Timeline} from '../hooks/useTimeline';
+import {useIsOnScreen} from '../hooks/useIsOnScreen';
 import {useSpotlightId} from '../hooks/useSpotlightId';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import {useT} from '../i18n';
@@ -51,6 +52,7 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 	const gridSpotlightId = useSpotlightId('grid');
 	const backSpotlightId = useSpotlightId('grid-back');
 	const slideshowSpotlightId = useSpotlightId('grid-slideshow');
+	const isOnScreen = useIsOnScreen();
 	const gridRef = useRef<PhotoGridHandle>(null);
 	const startSlideshow = useCallback(() => gridRef.current?.startSlideshow(), []);
 
@@ -73,21 +75,22 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 	// navigating photos right away (its cards mount in the same commit as the data), or to the Try
 	// again button that stands in for it. The back button remains reachable via remote Back (above)
 	// and via D-pad up from the top row. Only once, since retrying a failed first month makes it
-	// pending again, and never from where the user has moved in the meantime.
+	// pending again, and never from where the user has moved in the meantime, be it another page over
+	// this one.
 	const hasEnteredGridRef = useRef(false);
 	useEffect(() => {
-		if (hasEnteredGridRef.current || !(isGridReady || hasFailed)) return;
+		if (!isOnScreen || hasEnteredGridRef.current || !(isGridReady || hasFailed)) return;
 		hasEnteredGridRef.current = isGridReady;
 		const isInRail = !!document.activeElement?.closest(`#${NAVIGATION_RAIL_ID}`);
 		if (!Spotlight.getCurrent() || (isInRail && !hasHeldFocusRef.current)) Spotlight.focus(gridSpotlightId);
-	}, [isGridReady, hasFailed, gridSpotlightId]);
+	}, [isOnScreen, isGridReady, hasFailed, gridSpotlightId]);
 
 	// Empty collections have no grid to land on: rest focus on the back button.
 	useEffect(() => {
-		if (!hasNothingToShow) return;
+		if (!isOnScreen || !hasNothingToShow) return;
 		const raf = requestAnimationFrame(() => Spotlight.focus(backSpotlightId));
 		return () => cancelAnimationFrame(raf);
-	}, [hasNothingToShow, backSpotlightId]);
+	}, [isOnScreen, hasNothingToShow, backSpotlightId]);
 
 	return (
 		<Container className={css.view} onFocus={handleFocus}>
