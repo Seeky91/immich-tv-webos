@@ -7,6 +7,7 @@
 
 var assert = require('assert');
 var http = require('http');
+var url = require('url');
 var compat = require('./lib/compat');
 var pairing = require('./lib/pairing');
 var immich = require('./lib/immich');
@@ -232,12 +233,41 @@ test('GET / serves the sign-in page', function () {
 
 /* ── compat.js ── */
 
-// Must hold on every Node: with url.parse (webOS 4) these used to reach another host or port.
+// The path of webOS 4.x's Node, which has no URL class, whatever Node runs this file.
+function parseUrlWithoutClass(text) {
+	var saved = url.URL;
+	url.URL = undefined;
+	try {
+		return compat.parseUrl(text);
+	} finally {
+		url.URL = saved;
+	}
+}
+
 test('parseUrl refuses a malformed authority instead of guessing a host or a port', function () {
 	['http://immich.test:abc', 'http://immich.test:2283x', 'http://immich.test:22 83', 'http://immich.test:99999',
 		'http://192.168.1.10:2283:2283', 'http://ex ample.com', 'http://192.168.1.10 :2283', 'http://[fd00::1'].forEach(function (text) {
 		assert.strictEqual(compat.parseUrl(text), null, text);
+		assert.strictEqual(parseUrlWithoutClass(text), null, text);
 	});
+});
+
+test('without the URL class, no character cuts the host or loses the port', function () {
+	for (var code = 0; code < 0x80; code++) {
+		var c = String.fromCharCode(code);
+		// Those end the host, the port or the credentials in every URL parser.
+		if ('/?#\\:@'.indexOf(c) !== -1) continue;
+		[c + 'nas.example.com', 'photos' + c + 'old.example.com', 'nas.example.com' + c].forEach(function (host) {
+			var u = parseUrlWithoutClass('http://' + host + ':2283/photos');
+			if (!u) return;
+			assert.strictEqual(u.hostname, host.toLowerCase(), JSON.stringify(host));
+			assert.strictEqual(u.port, '2283', JSON.stringify(host));
+			assert.strictEqual(u.pathname, '/photos', JSON.stringify(host));
+		});
+	}
+	var label = new Array(64).join('a');
+	assert.strictEqual(parseUrlWithoutClass('http://' + label + '.test:2283').hostname, label + '.test');
+	assert.strictEqual(parseUrlWithoutClass('http://' + label + 'a.test:2283'), null, 'a label over 63 characters is cut too');
 });
 
 test('parseUrl keeps valid servers', function () {
@@ -246,11 +276,15 @@ test('parseUrl keeps valid servers', function () {
 		['http://192.168.1.10:2283/photos', '192.168.1.10', '2283'],
 		['https://immich_nas:8443', 'immich_nas', '8443'],
 		['http://user:pw@immich.test:2283', 'immich.test', '2283'],
+		['http://photos.b\u00fccher.test', 'photos.xn--bcher-kva.test', ''],
+		['http://nas.local.:2283', 'nas.local.', '2283'],
 	].forEach(function (c) {
-		var u = compat.parseUrl(c[0]);
-		assert.strictEqual(u.hostname, c[1], c[0]);
-		assert.strictEqual(String(u.port || ''), c[2], c[0]);
+		[compat.parseUrl(c[0]), parseUrlWithoutClass(c[0])].forEach(function (u) {
+			assert.strictEqual(u.hostname, c[1], c[0]);
+			assert.strictEqual(String(u.port || ''), c[2], c[0]);
+		});
 	});
+	assert.strictEqual(parseUrlWithoutClass('http://[fd00::1]:2283').hostname, 'fd00::1');
 });
 
 test('login reaches an IPv6 server', function () {
