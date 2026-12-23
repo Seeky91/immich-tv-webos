@@ -129,15 +129,17 @@ export function noticeTop(stretch: FailedStretch, noticeHeight: number, screenTo
  * never change height, so everything inside it stays pixel-identical whatever loaded around
  * it. With no surviving day in view (only an unloaded month's space, e.g. right after a
  * scrubber jump), the position stays at the same fraction of the month at the top.
+ *
+ * `isResting`: the user waits for the month at the top rather than being on a photo.
  */
-export function anchoredScrollTop(previous: TimelineGeometry, next: TimelineGeometry, scrollTop: number, viewportHeight: number): number {
+export function anchoredScrollTop(previous: TimelineGeometry, next: TimelineGeometry, scrollTop: number, viewportHeight: number, isResting = true): number {
 	const [start, end] = itemsInRange(previous.days, scrollTop, scrollTop + viewportHeight);
 	// Resting on the start of a month that had not loaded (app launch, scrubber jump): that start is
 	// what the user is waiting for, even if a later month was already in view below it. Browsers cut
 	// scrollTop to a whole pixel, which can leave it just above that start: hence the pixel added.
 	const topBucket = bucketIndexAtOffset(previous.bucketOffsets, previous.bucketHeights, scrollTop + 1);
 	const monthTop = previous.bucketOffsets[topBucket];
-	if (monthTop !== undefined && Math.abs(scrollTop - monthTop) < 1 && previous.bucketOffsets.length === next.bucketOffsets.length) {
+	if (isResting && monthTop !== undefined && Math.abs(scrollTop - monthTop) < 1 && previous.bucketOffsets.length === next.bucketOffsets.length) {
 		const firstDay = previous.days[start];
 		if (!firstDay || firstDay.top >= monthTop + (previous.bucketHeights[topBucket] ?? 0)) return next.bucketOffsets[topBucket] ?? scrollTop;
 	}

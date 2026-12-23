@@ -199,6 +199,59 @@ describe('TimelineGrid month skeleton', () => {
 		expect(document.activeElement).toBe(card);
 	});
 
+	describe('a first month that loads last, much higher than its estimate', () => {
+		const june = new Map([['2026-06-01', [dayGroup('2026-06-20', ['m1'])]]]);
+		const both = new Map([...june, ['2026-07-01', Array.from({length: 4}, (_, i): DayGroup => dayGroup(`2026-07-${20 - i}`, [`j${i}`]))]]);
+		// July is estimated at half a screen, with June in view under it, and turns out four screens high.
+		const layout = (loaded: Map<string, DayGroup[]>, july: number) => ({
+			...layoutFor(loaded, 1000),
+			bucketHeights: [july, 1000, 10000, 10000],
+			bucketOffsets: [0, july, july + 1000, july + 11000],
+		});
+		const open = () => {
+			mockLayout = layout(june, 500);
+			const {container, rerender} = render(<TimelineGrid contentWidth={1920} timeline={makeTimeline(june)} />);
+			const node = scroller(container);
+			return {
+				node,
+				loadJuly: () => {
+					mockLayout = layout(both, 4000);
+					rerender(<TimelineGrid contentWidth={1920} timeline={makeTimeline(both)} />);
+				},
+			};
+		};
+
+		test('is what the grid opens on', () => {
+			const {node, loadJuly} = open();
+			loadJuly();
+			expect(node.scrollTop).toBe(0);
+			expect(renderedIds()).toEqual(['j0', 'j1']);
+		});
+
+		test('leaves in place, with the focus, a photo the user has already gone to', () => {
+			const {node, loadJuly} = open();
+			const card = screen.getByText('m1');
+			act(() => card.focus());
+			loadJuly();
+			expect(node.scrollTop).toBe(3500);
+			expect(document.activeElement).toBe(card);
+		});
+	});
+
+	test('a jump opens on its month again, even after browsing photos', () => {
+		const may = new Map([['2026-05-01', [dayGroup('2026-05-20', ['m1'])]]]);
+		const layout = (loaded: Map<string, DayGroup[]>) => ({...layoutFor(loaded, 900), bucketHeights: [10000, loaded.has('2026-06-01') ? 900 : 500, 900, 10000], bucketOffsets: [0, 10000, loaded.has('2026-06-01') ? 10900 : 10500, 11800]});
+		mockLayout = layout(may);
+		const {container, rerender} = render(<TimelineGrid contentWidth={1920} timeline={makeTimeline(may)} />);
+		scrollTo(scroller(container), 10500);
+		act(() => screen.getByText('m1').focus());
+		act(() => scrubberProps?.onJump('2026-06-01'));
+		const both = new Map([...may, ['2026-06-01', [dayGroup('2026-06-20', ['j1'])]]]);
+		mockLayout = layout(both);
+		rerender(<TimelineGrid contentWidth={1920} timeline={makeTimeline(both)} />);
+		expect(scroller(container).scrollTop).toBe(10000);
+	});
+
 	test('mounts only the rows of a long day that are around the viewport, with stable card styles', () => {
 		const ids = Array.from({length: 20}, (_, i) => `r${i}`);
 		const day = dayGroup('2026-06-20', ids);

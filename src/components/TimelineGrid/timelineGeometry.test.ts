@@ -97,6 +97,12 @@ describe('anchoredScrollTop', () => {
 		expect(anchoredScrollTop(before, after, 0, 1080)).toBe(0);
 	});
 
+	test('once a photo has had the focus, keeps it in place when the first month loads above it', () => {
+		const before = months({'2026-06-01': june}, 300);
+		const after = months({'2026-07-01': july, '2026-06-01': june}, 300);
+		expect(anchoredScrollTop(before, after, 0, 1080, false)).toBe(200);
+	});
+
 	test('a jump lands on its month although browsers cut the scroll position to a whole pixel', () => {
 		// June starts at 1000.4: scrolled there, the browser reports 1000, the last pixel of July.
 		const before = months({'2026-05-01': may}, 1000.4);

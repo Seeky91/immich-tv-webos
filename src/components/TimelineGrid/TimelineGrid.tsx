@@ -173,12 +173,22 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(({
 	// Last observed scroll position, tagged with the geometry it was measured in. After a month
 	// loads it is re-anchored in render, so the render window already follows the on-screen
 	// content: rendering the new layout with the stale offset would unmount the focused card and
-	// drop focus. Only scroll events write it, never render, so no update can clobber another.
-	const [scroll, setScroll] = useState({top: 0, geometry});
+	// drop focus. Only events write it, never render, so no update can clobber another.
+	// `isResting`: the user waits for the month the grid opened on, jumped to or failed to load, and has
+	// not gone to a photo since.
+	const [scroll, setScroll] = useState({top: 0, geometry, isResting: true});
+	const {isResting} = scroll;
 	const scrollTop = useMemo(
-		() => (scroll.geometry === geometry ? scroll.top : anchoredScrollTop(scroll.geometry, geometry, scroll.top, viewportHeight)),
+		() => (scroll.geometry === geometry ? scroll.top : anchoredScrollTop(scroll.geometry, geometry, scroll.top, viewportHeight, scroll.isResting)),
 		[scroll, geometry, viewportHeight]
 	);
+	const setResting = useCallback((value: boolean) => {
+		const node = scrollRef.current;
+		if (node) setScroll({top: node.scrollTop, geometry: committedGeometryRef.current, isResting: value});
+	}, []);
+	const handlePhotoFocus = useCallback(() => {
+		if (isResting) setResting(false);
+	}, [isResting, setResting]);
 
 	// One viewport of overscan each way: the row the D-pad moves to is always mounted.
 	const windowTop = scrollTop - viewportHeight;
@@ -194,9 +204,9 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(({
 		committedGeometryRef.current = geometry;
 		const node = scrollRef.current;
 		if (!node || previous === geometry) return;
-		const target = anchoredScrollTop(previous, geometry, node.scrollTop, node.clientHeight);
+		const target = anchoredScrollTop(previous, geometry, node.scrollTop, node.clientHeight, isResting);
 		if (Math.abs(target - node.scrollTop) > 0.5) node.scrollTop = target;
-	}, [geometry]);
+	}, [geometry, isResting]);
 
 	const monthsBetween = useCallback(
 		(top: number, bottom: number, extraEachWay = 0) => {
@@ -236,7 +246,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(({
 		// Scroll is a continuous event: React may defer its update by hundreds of milliseconds
 		// on a TV, leaving the D-pad facing rows that aren't mounted yet. Rendering in the event
 		// keeps the window in step with the scroll position (children are memoized: cheap).
-		flushSync(() => setScroll((current) => (current.top === top && current.geometry === measuredIn ? current : {top, geometry: measuredIn})));
+		flushSync(() => setScroll((current) => (current.top === top && current.geometry === measuredIn ? current : {...current, top, geometry: measuredIn})));
 	}, []);
 
 	const handleJump = useCallback(
@@ -248,7 +258,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(({
 			const node = scrollRef.current;
 			if (node) node.scrollTop = target;
 			// Render the destination in this key event rather than after the async scroll event.
-			setScroll({top: target, geometry: committedGeometryRef.current});
+			setScroll({top: target, geometry: committedGeometryRef.current, isResting: true});
 			screenFirstRef.current = true;
 			timeline.requestMonths(monthsBetween(target, target + viewportHeight), {retryFailed: true});
 		},
@@ -270,10 +280,11 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(({
 			const month = timeline?.allBuckets[index];
 			if (!timeline || !month) return;
 			setRetried({index, timeBucket: month.timeBucket, offset: top - (bucketOffsets[index] ?? 0)});
+			setResting(true);
 			screenFirstRef.current = true;
 			timeline.requestMonths(monthsBetween(scrollTop, scrollTop + viewportHeight), {retryFailed: true});
 		},
-		[timeline, bucketOffsets, bucketHeights, monthsBetween, scrollTop, viewportHeight]
+		[timeline, bucketOffsets, bucketHeights, setResting, monthsBetween, scrollTop, viewportHeight]
 	);
 
 	// The Try again button is gone once its photos are there: they take the focus it had.
@@ -324,10 +335,10 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(({
 			const pos = layoutMap.get(day.group.timeBucket)?.assetLayouts[day.group.assets.findIndex((a) => a.id === viewedAssetId)];
 			const cardTop = day.top + headerHeight + (pos?.top ?? 0);
 			node.scrollTop = Math.max(0, cardTop - (node.clientHeight - (pos?.height ?? 0)) / 2);
-			flushSync(() => setScroll({top: node.scrollTop, geometry: committedGeometryRef.current}));
+			flushSync(() => setResting(false));
 		}
 		focusTimelineViewport(node, node.querySelector<HTMLElement>(cardSelector));
-	}, [closeViewer, viewedAssetId, geometry, layoutMap, headerHeight]);
+	}, [closeViewer, viewedAssetId, geometry, layoutMap, headerHeight, setResting]);
 
 	// The inset lives on each block, inside the scroller's clip box, so focus rings and scaled
 	// cards at the row edges aren't cropped.
@@ -381,7 +392,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(({
 									const layout = layoutMap.get(day.group.timeBucket);
 									const {firstCard, endCard} = cardRange(layout, day.top + headerHeight, windowTop, windowBottom, day.group.count);
 									return (
-										<div key={day.key} className={css.dateGroup} style={{transform: `translate3d(0, ${day.top}px, 0)`, ...insetStyle}}>
+										<div key={day.key} className={css.dateGroup} onFocus={handlePhotoFocus} style={{transform: `translate3d(0, ${day.top}px, 0)`, ...insetStyle}}>
 											<DayGroupContent
 												group={day.group}
 												layout={layout}
