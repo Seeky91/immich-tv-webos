@@ -16,7 +16,8 @@
 		"test": "enact test",
 		"test-watch": "enact test --watch",
 		"test-service": "node service/test.js",
-		"test-tools": "node --test tools/legacy-css.test.mjs"
+		"test-tools": "node --test tools/legacy-css.test.mjs",
+		"e2e": "node --experimental-websocket e2e/run.mjs"
 	},
 	"license": "MIT",
 	"repository": {

@@ -1,0 +1,385 @@
+// The journeys of a user with a remote. Each one starts the app anew, on a TV that remembers what `launch` gives.
+import {albums, alice, ARCHIVED, bob, KYOTO, LISBON, OSLO, people, photos, SEARCHES} from './library.mjs';
+
+const TIMELINE = photos.filter(({owner, isArchived}) => owner === alice && !isArchived);
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const photoOf = (number) => photos.find((photo) => photo.number === number);
+const isAlices = (number) => photoOf(number).owner === alice;
+const isBobs = (number) => photoOf(number).owner === bob;
+// "Dec 2025", as the date rail writes it.
+const monthOf = (number) => {
+	const [year, month] = photoOf(number).takenAt.split('-');
+	return `${MONTHS[month - 1]} ${year}`;
+};
+const numbersIn = (cards) => cards.map(({photo}) => photo);
+// Months arrive in any order: a key pressed before the first one goes to the photos that are there.
+const expectPhoto = (tv, number) => tv.expect(`photo ${number} on screen`, async () => numbersIn(await tv.photos()).includes(number));
+const album = (name) => albums.find((candidate) => candidate.name === name).photos.map(({number}) => number);
+
+// As versions before 1.7.3 stored them: these accounts must go on opening.
+const keyAccount = (server, user, addedAt = 1) => ({id: `${user.name}-key`, baseUrl: server.apiUrl, method: 'API_KEY', apiKey: user.key, addedAt});
+const passwordAccount = (server, user, addedAt = 1) => ({id: `${user.name}-password`, baseUrl: server.apiUrl, method: 'USER_CREDENTIALS', email: user.email, accessToken: user.session, addedAt});
+const remember = (...accounts) => ({immich_accounts: {version: 2, accounts, defaultAccountId: null, lastActiveAccountId: accounts[0].id}});
+
+// Both ignore a press that comes right after they show up: it was meant for the screen before.
+const DOUBLE_PRESS_MS = 700;
+
+/** Opens the app on Alice's photos, with the focus on the newest. */
+async function openPhotos(tv, server, storage) {
+	await tv.launch({...remember(keyAccount(server, alice)), ...storage});
+	await expectPhoto(tv, 0);
+	await tv.press('down');
+	await tv.expectFocusOnPhoto(0);
+}
+
+/** Opens a view from the menu. */
+async function openView(tv, name) {
+	await tv.choose(name);
+}
+
+async function openAlbum(tv, name) {
+	await openView(tv, 'Albums');
+	await tv.choose(name);
+	await tv.expectFocusOnPhoto(album(name)[0]);
+}
+
+async function openSignIn(tv, tab) {
+	await tv.launch();
+	await tv.wait(DOUBLE_PRESS_MS);
+	await tv.choose('Add account');
+	await tv.choose(tab, 'vertically');
+}
+
+const expectPhotosOf = (tv, isWanted, whose) =>
+	tv.expect(`photos of ${whose} only`, async () => {
+		const numbers = numbersIn(await tv.photos());
+		return (numbers.length > 0 && numbers.every(isWanted)) || `photos ${numbers.join(', ')}`;
+	});
+
+/** Back asks to leave the app from here, once. */
+async function expectBackToLeave(tv, where) {
+	const before = await tv.exits();
+	await tv.press('back');
+	await tv.expect(`Back to leave the app from ${where}`, async () => (await tv.exits()) === before + 1);
+}
+
+export const journeys = {
+	async 'sign in with an API key'(tv, server) {
+		await openSignIn(tv, 'API Key');
+		await tv.fill('Server URL', server.apiUrl);
+		await tv.fill('API Key', 'wrong-key');
+		await tv.choose('Connect');
+		await tv.expectText('Invalid API key');
+		await tv.choose('Clear API Key');
+		await tv.fill('API Key', alice.key);
+		await tv.choose('Connect');
+		await expectPhoto(tv, 0);
+		await expectPhotosOf(tv, isAlices, 'Alice');
+		await tv.press('down');
+		await tv.expectFocusOnPhoto(0);
+
+		await tv.relaunch();
+		await expectPhotosOf(tv, isAlices, 'Alice');
+	},
+
+	async 'sign in with an email'(tv, server) {
+		await openSignIn(tv, 'Email');
+		await tv.fill('Server URL', `${server.apiUrl}/`);
+		await tv.fill('Email', bob.email);
+		await tv.fill('Password', 'wrong');
+		await tv.choose('Connect');
+		await tv.expectText('Invalid email or password');
+		await tv.choose('Clear Password');
+		await tv.fill('Password', bob.password);
+		await tv.choose('Connect');
+		await expectPhotosOf(tv, isBobs, 'Bob');
+	},
+
+	async 'moving around the photos'(tv, server) {
+		await openPhotos(tv, server);
+		await tv.press('right');
+		await tv.expectFocusOnPhoto(1);
+		const {box} = await tv.settle();
+		const isInColumn = (other) => other.box.left < box.right && box.left < other.box.right;
+		await tv.press('down');
+		await tv.expect('the focus on the photo below', async () => {
+			const focus = await tv.settle();
+			return focus.photo > 1 && focus.isVisible && isInColumn(focus);
+		});
+		await tv.press('up');
+		await tv.expect('the focus on the photo above', async () => {
+			const focus = await tv.settle();
+			return focus.photo <= 2 && focus.isVisible && isInColumn(focus);
+		});
+
+		// Nothing on the left of the first photo of a row: the menu is next. The way back is the same.
+		await tv.press('down');
+		const row = [];
+		for (let focus = await tv.settle(); focus.photo !== null && row.length < 10; focus = await tv.settle()) {
+			row.push(focus.photo);
+			await tv.press('left');
+		}
+		await tv.goTo('Albums');
+		await tv.press('right');
+		await tv.expectFocusOnPhoto(row[row.length - 1]);
+	},
+
+	async 'long scroll'(tv, server) {
+		await openPhotos(tv, server);
+		await tv.hold('down', 4000);
+		const {photo} = await tv.settle();
+		if (!(photo > 60)) throw new Error(`the focus only went to photo ${photo}`);
+		await tv.expectFocusOnPhoto(photo);
+		await tv.expect('every photo on screen to load', async () => {
+			const missing = (await tv.photos()).filter(({hasPicture}) => !hasPicture);
+			return missing.length === 0 || `no picture for ${numbersIn(missing).join(', ')}`;
+		});
+		await tv.hold('up', 6000);
+		await tv.expect('the focus on the first row', async () => (await tv.settle()).photo < 6);
+	},
+
+	async 'jump along the date rail'(tv, server) {
+		await openPhotos(tv, server);
+		for (let i = 0; i < 10 && (await tv.settle()).role !== 'scrollbar'; i++) await tv.press('right');
+		await tv.expect('the date rail on the month on screen', async () => (await tv.focus()).value === monthOf(0));
+		await tv.press('down', 24);
+		await tv.expect('the date rail two years earlier', async () => (await tv.focus()).value === 'Dec 2023' || (await tv.focus()).value);
+		await tv.press('ok');
+		await tv.expect('the photos of that month', async () => (await tv.photos()).some(({photo, hasPicture}) => hasPicture && monthOf(photo) === 'Dec 2023'));
+		await tv.press('left');
+		await tv.expect('the focus on a photo of that month', async () => {
+			const {photo} = await tv.settle();
+			return (photo !== null && monthOf(photo) === 'Dec 2023') || `photo ${photo}`;
+		});
+		await tv.hold('up', 1500);
+		await tv.expect('photos of the next year above', async () => photoOf((await tv.settle()).photo).takenAt > '2024');
+	},
+
+	async 'photo on the whole screen'(tv, server) {
+		await openPhotos(tv, server);
+		await tv.press('right right right ok');
+		await tv.expectPicture(3);
+		await tv.expectText(`4 / ${TIMELINE.length}`);
+		await tv.press('right');
+		await tv.expectPicture(4);
+		// The archived photo stays out of the timeline.
+		await tv.press('right');
+		await tv.expectPicture(ARCHIVED + 1);
+		await tv.press('left left');
+		await tv.expectPicture(3);
+
+		// The bar fades out after a few seconds: Down brings it back, or goes to its first button.
+		await tv.press('down');
+		await tv.chooseIcon('Rotate');
+		await tv.expect('the photo on its side', async () => (await tv.picture())?.turn === 90);
+		await tv.press('back');
+		await tv.expectFocusOnPhoto(3);
+		await tv.press('ok');
+		await tv.expect('the photo still on its side', async () => (await tv.picture())?.turn === 90);
+
+		// The focus follows the photo seen last, months away from the first, and past a video.
+		const last = 47;
+		await tv.press('right', TIMELINE.findIndex(({number}) => number === last) - 3);
+		await tv.expectPicture(last);
+		await tv.press('back');
+		await tv.expectFocusOnPhoto(last);
+		await tv.press('back');
+		await tv.expect('one Back too many to leave the app', async () => (await tv.exits()) === 1);
+	},
+
+	async 'video'(tv, server) {
+		const [, video, after] = album('Concert');
+		await openPhotos(tv, server);
+		await openAlbum(tv, 'Concert');
+		await tv.goTo('0:08');
+		await tv.expectFocusOnPhoto(video);
+		await tv.press('ok');
+		await tv.expect('the video to play', async () => {
+			const seen = await tv.video();
+			return !!seen && seen.photo === video && seen.width > 0 && !seen.isPaused && seen.time > 0.3;
+		});
+		await tv.press('ok ok');
+		await tv.expect('the video to pause', async () => (await tv.video()).isPaused);
+		await tv.press('ok');
+		await tv.expect('the video to go on', async () => !(await tv.video()).isPaused);
+		// The first Back closes the transport bar.
+		await tv.press('back');
+		await tv.press('right');
+		await tv.expectPicture(after);
+		await tv.press('left');
+		await tv.expect('the video again', async () => (await tv.video())?.time > 0);
+		await tv.press('back');
+		await tv.expectFocusOnPhoto(video);
+	},
+
+	async 'slideshow'(tv, server) {
+		const [first, second, third] = album('Lighthouse');
+		await openPhotos(tv, server, {immich_slideshow: {intervalSeconds: 5, order: 'sequential'}});
+		await openAlbum(tv, 'Lighthouse');
+		await tv.choose('Slideshow', 'vertically');
+		await tv.expectPicture(first);
+		await tv.expect('the next photo by itself', async () => (await tv.picture())?.photo === second, 8000);
+		// The controls have faded out: OK brings them back, on Pause.
+		await tv.press('ok');
+		await tv.chooseIcon('Pause');
+		await tv.wait(6000);
+		await tv.expectPicture(second);
+		// They have faded out again: the arrows turn the pages.
+		await tv.press('right');
+		await tv.expectPicture(third);
+		await tv.press('back');
+		await tv.expectFocusOnPhoto(first);
+
+		// From a photo, and back to it.
+		await tv.press('right ok');
+		await tv.expectPicture(second);
+		await tv.press('down');
+		await tv.chooseIcon('Slideshow');
+		await tv.expectText('Pause');
+		await tv.expectPicture(second);
+		await tv.press('back');
+		await tv.expectNoText('Pause');
+		await tv.expectPicture(second);
+		await tv.press('back');
+		await tv.expectFocusOnPhoto(second);
+	},
+
+	async 'albums'(tv, server) {
+		await openPhotos(tv, server);
+		await openView(tv, 'Albums');
+		await tv.expectText(`${albums.length} albums`);
+		for (const {name} of albums) await tv.expectText(name);
+
+		await tv.choose('Garden');
+		await tv.expectFocusOnPhoto(album('Garden')[0]);
+		await tv.expectText('9 items');
+		// An archived photo still belongs to its albums.
+		await expectPhoto(tv, ARCHIVED);
+		await tv.press('back');
+		await tv.expectFocus('Garden');
+
+		// The arrow above the photos does the same as Back.
+		await tv.choose('Family reunion');
+		await tv.expectFocusOnPhoto(album('Family reunion')[0]);
+		await tv.goTo('Slideshow', 'vertically');
+		await tv.press('left ok');
+		await tv.expectFocus('Family reunion');
+
+		await tv.typeIn('Find an album', 'harb');
+		await tv.expectText(`1 of ${albums.length} albums`);
+		await tv.expectNoText('Garden');
+		await tv.press('back');
+		await tv.expectText('Garden');
+		await tv.expectText('Find an album');
+		await expectBackToLeave(tv, 'the albums');
+	},
+
+	async 'places'(tv, server) {
+		await openPhotos(tv, server);
+		await openView(tv, 'Places');
+		for (const {city} of [KYOTO, LISBON, OSLO]) await tv.expectText(city);
+		await tv.choose('Lisbon');
+		const taken = photos.filter(({place, isArchived}) => place === LISBON && !isArchived);
+		await tv.expectFocusOnPhoto(taken[0].number);
+		await tv.expectText(`${taken.length} items`);
+		await tv.press('back');
+		await tv.expectFocus('Lisbon');
+		await expectBackToLeave(tv, 'the places');
+	},
+
+	async 'text search'(tv, server) {
+		await openPhotos(tv, server);
+		await openView(tv, 'Search');
+		await tv.typeIn('Search your photos', 'nothing like it');
+		await tv.expectText('No results found.');
+		await tv.press('back');
+		await tv.expectFocus('Search your photos');
+
+		await tv.typeIn('Search your photos', 'beach');
+		const [first, second] = SEARCHES.beach.filter(({isArchived}) => !isArchived).map(({number}) => number);
+		await expectPhotosOf(tv, (number) => number !== ARCHIVED && SEARCHES.beach.some((photo) => photo.number === number), 'the beach');
+		await tv.press('down');
+		await tv.expectFocusOnPhoto(first);
+		await tv.press('ok');
+		await tv.expectPicture(first);
+		await tv.press('right');
+		await tv.expectPicture(second);
+		await tv.press('back');
+		await tv.expectFocusOnPhoto(second);
+		await tv.press('back');
+		await tv.expectFocus('Search your photos');
+		await tv.expect('no photo', async () => (await tv.photos()).length === 0);
+		await expectBackToLeave(tv, 'the search');
+	},
+
+	async 'photos of a person'(tv, server) {
+		const [zoe, max, stranger] = people;
+		await openPhotos(tv, server);
+		await openView(tv, 'Search');
+		for (const {name} of [zoe, max]) await tv.expect(`the face of ${name}`, async () => !!(await tv.control(name))?.hasPicture);
+		await tv.expectNoText(stranger.name);
+		await tv.choose(zoe.name);
+		await expectPhoto(tv, zoe.photos[0].number);
+		await expectPhotosOf(tv, (number) => zoe.photos.some((photo) => photo.number === number), zoe.name);
+		await tv.press('down');
+		await tv.expectFocusOnPhoto(zoe.photos[0].number);
+		await tv.press('back');
+		await tv.expectFocus(zoe.name);
+		await tv.expect('no photo', async () => (await tv.photos()).length === 0);
+	},
+
+	async 'switch accounts'(tv, server) {
+		await openPhotos(tv, server, remember(keyAccount(server, alice), passwordAccount(server, bob)));
+		await tv.choose('Account');
+		await tv.expectText('Accounts');
+		await tv.press('back');
+		await tv.expectNoText('Accounts');
+		await tv.choose('Account');
+		await tv.choose(bob.email);
+		await expectPhotosOf(tv, isBobs, 'Bob');
+		await openView(tv, 'Albums');
+		await tv.expectText('Family reunion');
+		await tv.expectNoText('Garden');
+
+		await tv.relaunch();
+		await expectPhotosOf(tv, isBobs, 'Bob');
+	},
+
+	async 'sign out'(tv, server) {
+		await openPhotos(tv, server, remember(keyAccount(server, alice), passwordAccount(server, bob)));
+		await tv.choose('Account');
+		await tv.choose('Sign out', 'vertically');
+		await tv.expectFocus('Cancel');
+		await tv.press('back');
+		await tv.expectFocus('Sign out');
+		await tv.press('ok');
+		await tv.choose('Sign out', 'vertically');
+		// The other account opens behind the panel.
+		await tv.wait(DOUBLE_PRESS_MS);
+		await tv.press('back');
+		await expectPhotosOf(tv, isBobs, 'Bob');
+
+		await tv.choose('Account');
+		await tv.choose('Sign out', 'vertically');
+		await tv.choose('Sign out', 'vertically');
+		await tv.expectText('Welcome to Immich for TV');
+		const {accounts} = await tv.stored('immich_accounts');
+		if (accounts.length) throw new Error(`${accounts.length} account still stored`);
+		await expectBackToLeave(tv, 'the welcome screen');
+	},
+
+	async 'Back held down'(tv, server) {
+		await openPhotos(tv, server);
+		await openAlbum(tv, 'Garden');
+		await tv.press('ok');
+		await tv.expectPicture(album('Garden')[0]);
+		// It closes the photo and the album, but doesn't go on to leave the app.
+		await tv.hold('back', 1500);
+		await tv.expectFocus('Garden');
+		await tv.expect('the app to stay open', async () => (await tv.exits()) === 0);
+		await tv.choose('Photos');
+		await tv.press('right');
+		await tv.expectFocusOnPhoto(0);
+		await expectBackToLeave(tv, 'the photos');
+	},
+};

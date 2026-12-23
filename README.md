@@ -145,6 +145,7 @@ npm run typecheck  # tsc --noEmit — must pass before committing
 npm run test       # unit tests
 npm run test-service # phone sign-in service tests
 npm run test-tools # build tooling tests (legacy CSS lowering)
+npm run e2e        # the app played with the remote's keys on Chromium 53 to 120 (needs Docker, see e2e/README.md)
 ```
 
 ### Package & deploy
