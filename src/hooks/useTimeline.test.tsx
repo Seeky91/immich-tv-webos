@@ -4,7 +4,7 @@ import {act, renderHook, waitFor} from '@testing-library/react';
 import {APIError} from '../api/client';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
-import type {TimelineAsset} from '../domain/types';
+import type {TimelineAsset, TimelineScope} from '../domain/types';
 import {useTimeline} from './useTimeline';
 
 const asset = (id: string, localDateTime: string): TimelineAsset => ({id, type: 'IMAGE', ratio: 1, localDateTime, durationSeconds: null});
@@ -115,6 +115,45 @@ describe('useTimeline', () => {
 		rerender({personId: 'p2'});
 		expect(result.current.loadedMonths.size).toBe(0);
 		await waitFor(() => expect(repository.getBuckets).toHaveBeenCalledWith({personId: 'p2'}));
+	});
+
+	test('caches each scope apart: the library, an album in either order, a person', async () => {
+		const repository = makeRepository();
+		const wrapper = wrapperFor(repository);
+		const scopes: TimelineScope[] = [
+			{},
+			{albumId: 'same-id', order: 'asc', isShared: false},
+			{albumId: 'same-id', order: 'desc', isShared: false},
+			{albumId: 'other-id', order: 'desc', isShared: false},
+			{personId: 'same-id'},
+			{personId: 'other-id'},
+		];
+		for (const scope of [...scopes, ...scopes]) {
+			const {result, unmount} = renderHook(() => useTimeline(scope), {wrapper});
+			await waitFor(() => expect(result.current.allBuckets).toHaveLength(2));
+			act(() => result.current.requestMonths(['2026-07-01']));
+			await waitFor(() => expect(result.current.loadedMonths.has('2026-07-01')).toBe(true));
+			unmount();
+		}
+		// Once each, whatever was opened before; the second round comes from the cache.
+		expect((repository.getBuckets as jest.Mock).mock.calls).toEqual(scopes.map((scope) => [scope]));
+		expect((repository.getBucketAssets as jest.Mock).mock.calls.map(([, scope]) => scope)).toEqual(scopes);
+	});
+
+	test('orders the days like the album, latest first everywhere else', async () => {
+		const getBucketAssets = jest.fn().mockResolvedValue([asset('a', '2026-07-14T10:00:00.000Z'), asset('b', '2026-07-20T10:00:00.000Z')]);
+		const wrapper = wrapperFor(makeRepository({getBucketAssets}));
+		const daysOf = async (scope: TimelineScope) => {
+			const {result} = renderHook(() => useTimeline(scope), {wrapper});
+			await waitFor(() => expect(result.current.allBuckets).toHaveLength(2));
+			act(() => result.current.requestMonths(['2026-07-01']));
+			await waitFor(() => expect(result.current.loadedMonths.has('2026-07-01')).toBe(true));
+			return result.current.loadedMonths.get('2026-07-01')!.map((day) => day.timeBucket);
+		};
+		expect(await daysOf({albumId: 'al1', order: 'asc', isShared: false})).toEqual(['2026-07-14', '2026-07-20']);
+		for (const scope of [{}, {albumId: 'al1', order: 'desc' as const, isShared: false}, {personId: 'p1'}]) {
+			expect(await daysOf(scope)).toEqual(['2026-07-20', '2026-07-14']);
+		}
 	});
 
 	test('stays idle until a scope is known', () => {

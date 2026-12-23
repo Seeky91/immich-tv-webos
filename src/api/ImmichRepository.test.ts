@@ -1,6 +1,7 @@
 import {APIClient} from './client';
 import {ImmichRepository} from './ImmichRepository';
 import {AuthMethod, type ApiKeyConfig, type UserCredentialsConfig} from './types';
+import type {TimelineScope} from '../domain/types';
 
 const apiKeyConfig: ApiKeyConfig = {
 	method: AuthMethod.API_KEY,
@@ -59,14 +60,24 @@ describe('ImmichRepository timeline endpoints', () => {
 		]);
 	});
 
-	test('album and person scopes use the web client filters for that page', async () => {
-		const fetch = jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce({id: [], isImage: [], ratio: [], fileCreatedAt: [], duration: []});
+	// Same filters as the web client on each page. Albums stay unfiltered (archived assets show inside
+	// albums) and honor the album order. The random draw follows the same visibility rules.
+	test.each<[string, TimelineScope, string, object]>([
+		['the library', {}, 'visibility=timeline&withPartners=true&withStacked=true', {visibility: 'timeline'}],
+		['an album, oldest first', {albumId: 'al1', order: 'asc', isShared: false}, 'albumId=al1&order=asc', {albumIds: ['al1']}],
+		['a shared album, latest first', {albumId: 'al1', order: 'desc', isShared: true}, 'albumId=al1&order=desc', {albumIds: ['al1']}],
+		['a person', {personId: 'p1'}, 'personId=p1&visibility=timeline', {visibility: 'timeline', personIds: ['p1']}],
+	])('%s: what the server is asked for', async (_, scope, params, draw) => {
+		const fetch = jest.fn(async (path: string) => (path.startsWith('/timeline/bucket?') ? {id: [], isImage: [], ratio: [], fileCreatedAt: [], duration: []} : []));
 		const repo = repoWithFetch(fetch);
-		await repo.getBuckets({albumId: 'al1', order: 'asc'});
-		await repo.getBucketAssets('2026-03-01', {personId: 'p1'});
-		// Albums stay unfiltered (archived assets show inside albums) and honor the album order.
-		expect(fetch).toHaveBeenNthCalledWith(1, '/timeline/buckets?albumId=al1&order=asc');
-		expect(fetch).toHaveBeenNthCalledWith(2, '/timeline/bucket?timeBucket=2026-03-01&personId=p1&visibility=timeline', {signal: undefined});
+		await repo.getBuckets(scope);
+		await repo.getBucketAssets('2026-03-01', scope);
+		await repo.searchRandomImages(scope, 50);
+		expect(fetch.mock.calls).toEqual([
+			[`/timeline/buckets?${params}`],
+			[`/timeline/bucket?timeBucket=2026-03-01&${params}`, {signal: undefined}],
+			['/search/random', {method: 'POST', body: JSON.stringify({...draw, type: 'IMAGE', size: 50})}],
+		]);
 	});
 
 	test('getBucketAssets reconstructs localDateTime from localOffsetHours', async () => {
@@ -296,17 +307,10 @@ describe('ImmichRepository.searchSmart', () => {
 });
 
 describe('ImmichRepository.searchRandomImages', () => {
-	test('filters random images by album, or by timeline visibility for the library and people', async () => {
+	test('turns the images drawn into timeline assets', async () => {
 		const fetch = jest.fn().mockResolvedValue([{id: 'r1', type: 'IMAGE', fileCreatedAt: '2026-03-01T00:00:00.000Z', duration: null, width: 3, height: 2}]);
-		const repo = repoWithFetch(fetch);
-		const assets = await repo.searchRandomImages({albumId: 'al1'}, 50);
-		await repo.searchRandomImages({personId: 'p1'}, 50);
-		await repo.searchRandomImages({}, 50);
-		expect(assets).toEqual([{id: 'r1', type: 'IMAGE', ratio: 1.5, localDateTime: '2026-03-01T00:00:00.000Z', durationSeconds: null}]);
-		expect(fetch.mock.calls.map(([, init]) => JSON.parse(init.body))).toEqual([
-			{albumIds: ['al1'], type: 'IMAGE', size: 50},
-			{visibility: 'timeline', personIds: ['p1'], type: 'IMAGE', size: 50},
-			{visibility: 'timeline', type: 'IMAGE', size: 50},
+		expect(await repoWithFetch(fetch).searchRandomImages({}, 50)).toEqual([
+			{id: 'r1', type: 'IMAGE', ratio: 1.5, localDateTime: '2026-03-01T00:00:00.000Z', durationSeconds: null},
 		]);
 	});
 });
