@@ -67,7 +67,7 @@ You need an LG TV running **webOS 4.0 or newer** (2018 models onward) and an Imm
 
 1. Install the [webOS Homebrew Channel](https://www.webosbrew.org/) on your TV — see its [install guide](https://www.webosbrew.org/pages/install.html).
 2. Open it, find **[Immich TV](https://repo.webosbrew.org/apps/com.seeky91.immichtv)** and install it.
-3. Launch Immich TV from your TV's apps, then sign in with your phone, your email and password, or an API key. The key needs these permissions: `user.read`, `asset.read`, `asset.view`, `album.read` and `person.read`.
+3. Launch Immich TV from your TV's apps, then sign in with your phone, your email and password, or an API key. The key needs these permissions: `user.read` (Immich 1.137 and newer: older versions don't have it), `asset.read`, `asset.view`, `album.read` and `person.read`.
 
 New versions show up in the Homebrew Channel.
 
