@@ -255,6 +255,22 @@ describe('a stored account the server no longer accepts', () => {
 	});
 });
 
+describe('a server that never answers', () => {
+	test('gives the account list back after a while', async () => {
+		jest.useFakeTimers();
+		jest.spyOn(console, 'error').mockImplementationOnce(() => {});
+		mockValidate.mockReturnValueOnce(new Promise(() => {}));
+		seed([{id: 'a', baseUrl: 'http://a', method: AuthMethod.API_KEY, apiKey: 'k', addedAt: 1}]);
+		const {result} = renderHook(() => useAccounts());
+		await act(async () => { await jest.advanceTimersByTimeAsync(29000); });
+		expect(result.current.isValidating).toBe(true);
+		await act(async () => { await jest.advanceTimersByTimeAsync(2000); });
+		jest.useRealTimers();
+		expect(result.current).toMatchObject({isValidating: false, repository: null, activeAccountId: 'a', refusedAccountId: null});
+		expect(result.current.validationError).toMatch(/^Couldn't reach the server/);
+	});
+});
+
 describe('adding an account without an active one', () => {
 	test('never reports a boot validation, which would unmount the form', async () => {
 		mockValidate.mockRejectedValueOnce(new Error('server down'));

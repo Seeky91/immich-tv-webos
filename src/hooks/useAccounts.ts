@@ -1,7 +1,7 @@
 import {useState, useEffect, useCallback, useMemo, useRef} from 'react';
 import {APIClient, unexpectedAnswer} from '../api/client';
 import {ImmichRepository, fetchCurrentUser, validateAuth} from '../api/ImmichRepository';
-import {AuthMethod, type ApiKeyConfig, type UserCredentialsConfig, type AuthSubmitResult, type AuthFormPayload} from '../api/types';
+import {AuthMethod, type ApiKeyConfig, type UserCredentialsConfig, type AuthSubmitResult, type AuthFormPayload, type AuthenticatedUser} from '../api/types';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import {
 	readAccountsStore,
@@ -36,12 +36,23 @@ const accountToConfig = (acc: Account): UserCredentialsConfig | ApiKeyConfig => 
 const resolveActiveId = (store: AccountsStore): string | null =>
 	store.defaultAccountId ?? store.lastActiveAccountId ?? store.accounts[0]?.id ?? null;
 
+// Some servers take the connection and never answer: the browser would wait without end, on a loading
+// screen with no way out. Long enough for one whose disks have to spin up.
+const OPENING_DEADLINE_MS = 30000;
+const checkStored = (account: Account): Promise<AuthenticatedUser | null> =>
+	Promise.race([
+		validateAuth(new APIClient(accountToConfig(account))),
+		new Promise<never>((_, reject) => {
+			setTimeout(() => reject(new Error('No answer from the server')), OPENING_DEADLINE_MS);
+		}),
+	]);
+
 // Versions before 1.7.3 added a copy of the account at each new sign-in, and left the default on the
 // first one: look for a copy whose session is still alive, the latest first.
 const findLiveCopy = async (account: Account): Promise<Account | undefined> => {
 	const copies = readAccountsStore().accounts.filter(a => isSameLogin(a, account) && a.accessToken !== account.accessToken);
 	for (const copy of copies.reverse()) {
-		if (await validateAuth(new APIClient(accountToConfig(copy))).catch(() => null)) return copy;
+		if (await checkStored(copy).catch(() => null)) return copy;
 	}
 	return undefined;
 };
@@ -125,7 +136,7 @@ export const useAccounts = () => {
 		setValidationError('');
 		setRefusedAccountId(null);
 		try {
-			const user = await validateAuth(new APIClient(accountToConfig(account)));
+			const user = await checkStored(account);
 			if (!isStillWanted()) return;
 			if (user) {
 				open(account, opening);
