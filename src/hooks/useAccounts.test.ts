@@ -279,6 +279,45 @@ describe('addPairedAccount', () => {
 	});
 });
 
+describe('a request refused during the visit', () => {
+	const a: Account = {id: 'a', baseUrl: 'http://a', method: AuthMethod.USER_CREDENTIALS, email: 'q@e.fr', accessToken: 't', addedAt: 1};
+	const b: Account = {id: 'b', baseUrl: 'http://b', method: AuthMethod.API_KEY, apiKey: 'kb', addedAt: 2};
+	const openAndGetRefused = async (check: () => Promise<boolean>) => {
+		seed([a, b]);
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.repository).not.toBeNull());
+		global.fetch = jest.fn(async () => ({ok: false, status: 401, statusText: '', text: async () => ''})) as unknown as typeof fetch;
+		mockValidate.mockImplementationOnce(check);
+		await act(async () => { await result.current.repository!.getAlbums().catch(() => {}); });
+		return result;
+	};
+
+	test('closes the session when the server confirms it has ended', async () => {
+		const result = await openAndGetRefused(async () => false);
+		expect(result.current.repository).toBeNull();
+		expect(result.current.activeAccountId).toBe('a');
+		expect(result.current.refusedAccountId).toBe('a');
+		expect(result.current.validationError).toMatch(/session has ended/);
+	});
+
+	test('leaves the session open when only that request was refused, or when the server cannot tell', async () => {
+		const accepted = await openAndGetRefused(async () => true);
+		expect(accepted.current.repository).not.toBeNull();
+		const unreachable = await openAndGetRefused(async () => { throw new Error('offline'); });
+		expect(unreachable.current.repository).not.toBeNull();
+		expect(unreachable.current.validationError).toBe('');
+	});
+
+	test('is ignored once another account is being opened', async () => {
+		let confirmEnd: () => void = () => {};
+		const result = await openAndGetRefused(() => new Promise((resolve) => { confirmEnd = () => resolve(false); }));
+		await act(async () => result.current.switchTo('b'));
+		await act(async () => confirmEnd());
+		expect(result.current.activeAccountId).toBe('b');
+		expect(result.current.repository).not.toBeNull();
+	});
+});
+
 describe('signing in again', () => {
 	const expired: Account = {id: 'old', baseUrl: 'http://immich.local', method: AuthMethod.USER_CREDENTIALS, email: 'q@e.fr', accessToken: 'dead', addedAt: 1};
 	const paired = {baseUrl: 'http://immich.local/', email: 'Q@e.fr', accessToken: 'fresh'};

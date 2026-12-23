@@ -19,8 +19,10 @@ export function apiBaseUrl(address: string): string {
 export class APIClient {
 	private baseUrl: string;
 	private authConfig: AuthConfig;
+	private onUnauthorized?: () => void;
 
-	constructor(config: AuthConfig) {
+	constructor(config: AuthConfig, onUnauthorized?: () => void) {
+		this.onUnauthorized = onUnauthorized;
 		this.baseUrl = apiBaseUrl(config.baseUrl);
 		this.authConfig = config;
 	}
@@ -63,6 +65,7 @@ export class APIClient {
 			});
 			if (!response.ok) {
 				console.error(`[API] ${method} ${url} failed with ${response.status}: ${response.statusText}`);
+				if (response.status === 401) this.onUnauthorized?.();
 				throw new APIError(`API request failed: ${response.statusText}`, response.status);
 			}
 

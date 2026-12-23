@@ -54,13 +54,35 @@ export const useAccounts = () => {
 		setStore(next);
 	}, []);
 
-	const open = useCallback((account: Account, opening: number) => {
-		setRepository(new ImmichRepository(new APIClient(accountToConfig(account))));
+	// The app gives way to the account panel, whatever was on screen: the viewer and the slideshow
+	// would otherwise cover the panel and keep the arrow keys.
+	const refuse = useCallback((account: Account) => {
+		setValidationError(
+			account.method === AuthMethod.API_KEY
+				? 'The server no longer accepts this API key. Add the account again with a new key.'
+				: 'Your session has ended. Add the account again to sign in.',
+		);
+		setRefusedAccountId(account.id);
+		setRepository(null);
 		setActiveAccountId(account.id);
-		setSessionId(opening);
-		setRefusedAccountId(null);
-		setIsValidating(false);
 	}, []);
+
+	const open = useCallback(
+		(account: Account, opening: number) => {
+			const config = accountToConfig(account);
+			// A single refused request doesn't prove the session is over: only close it if the server confirms.
+			const handleUnauthorized = async () => {
+				const isAccepted = await validateAuth(new APIClient(config)).catch(() => true);
+				if (!isAccepted && opening === openingRef.current) refuse(account);
+			};
+			setRepository(new ImmichRepository(new APIClient(config, handleUnauthorized)));
+			setActiveAccountId(account.id);
+			setSessionId(opening);
+			setRefusedAccountId(null);
+			setIsValidating(false);
+		},
+		[refuse],
+	);
 
 	const activate = useCallback(async (id: string | null) => {
 		const opening = ++openingRef.current;
@@ -85,18 +107,8 @@ export const useAccounts = () => {
 		try {
 			const ok = await validateAuth(new APIClient(accountToConfig(account)));
 			if (!isStillWanted()) return;
-			if (!ok) {
-				setRefusedAccountId(id);
-				setValidationError(
-					account.method === AuthMethod.API_KEY
-						? 'The server no longer accepts this API key. Add the account again with a new key.'
-						: 'Your session has ended. Add the account again to sign in.',
-				);
-				setRepository(null);
-				setActiveAccountId(id);
-				return;
-			}
-			open(account, opening);
+			if (ok) open(account, opening);
+			else refuse(account);
 		} catch (error) {
 			console.error('[useAccounts] validation failed', error);
 			if (!isStillWanted()) return;
@@ -106,7 +118,7 @@ export const useAccounts = () => {
 		} finally {
 			if (opening === openingRef.current) setIsValidating(false);
 		}
-	}, [open]);
+	}, [open, refuse]);
 
 	// Stores a new sign-in, then opens it unless another account was opened while its server was answering.
 	const openSignIn = useCallback(
@@ -253,6 +265,7 @@ export const useAccounts = () => {
 			defaultAccountId: store.defaultAccountId,
 			repository,
 			sessionId,
+			refusedAccountId,
 			isValidating,
 			validationError,
 			addAccount,
@@ -266,6 +279,7 @@ export const useAccounts = () => {
 			activeAccountId,
 			repository,
 			sessionId,
+			refusedAccountId,
 			isValidating,
 			validationError,
 			addAccount,
