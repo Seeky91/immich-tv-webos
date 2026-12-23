@@ -8,12 +8,12 @@ import {APIError} from '../api/client';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import type {TimelineAsset, TimelineScope} from '../domain/types';
+import {SCREEN, simulateScreen} from '../testing/simulatedScreen';
 import AlbumView from './AlbumView';
 import MainPanel from './MainPanel';
 
 // Real panels, grid, viewer, slideshow and Spotlight. Only the server and the page geometry are simulated:
 // four photos a month, each month high enough to fill the screen on its own.
-const SCREEN = {width: 1920, height: 1080};
 const MONTHS = ['2026-07', '2026-06', '2026-05', '2026-04', '2026-03', '2026-02'];
 const PHOTOS_PER_MONTH = 4;
 const photosOf = (month: string): TimelineAsset[] =>
@@ -104,38 +104,12 @@ const choose = async (id: string) => {
 	await settle();
 };
 
-// The page scrolls as in a browser, and each box is where its styles put it.
-const boxOf = (element: Element) => {
-	const box = (left: number, top: number, width: number, height: number) => ({left, top, width, height, right: left + width, bottom: top + height, x: left, y: top}) as DOMRect;
-	const scroller = element.closest<HTMLElement>('.scroller');
-	if (!scroller || element === scroller) return box(0, 0, SCREEN.width, SCREEN.height);
-	const block = element.closest<HTMLElement>('.dateGroup, .notice');
-	const card = element.closest<HTMLElement>('[data-asset-id]');
-	const top = Number(/translate3d\(0, ([-\d.]+)px/.exec(block?.style.transform ?? '')?.[1] ?? 0) - scroller.scrollTop;
-	if (!card) return box(0, top, SCREEN.width, 100);
-	const {style} = card;
-	return box(parseFloat(style.left), top + 100 + parseFloat(style.top), parseFloat(style.width), parseFloat(style.height));
-};
-
 beforeEach(() => {
 	jest.useFakeTimers();
 	localStorage.clear();
 	onBack.mockClear();
 	server = {late: new Map(), failing: new Set(), random: [], asked: []};
-	Object.assign(window, {innerWidth: SCREEN.width, innerHeight: SCREEN.height});
-	jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) { return boxOf(this); });
-	jest.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(SCREEN.height);
-	const offsets = new WeakMap<Element, number>();
-	jest.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(function (this: Element) { return offsets.get(this) ?? 0; });
-	jest.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(function (this: Element, value: number) {
-		offsets.set(this, Math.max(0, Math.floor(value)));
-		window.setTimeout(() => act(() => void this.dispatchEvent(new Event('scroll'))), 5);
-	});
-	jest.spyOn(window, 'Image').mockImplementation(() => {
-		const image = document.createElement('img');
-		window.setTimeout(() => image.onload?.(new Event('load')), 1);
-		return image;
-	});
+	simulateScreen();
 	Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'});
 	Spotlight.setPointerMode(false);
 });
