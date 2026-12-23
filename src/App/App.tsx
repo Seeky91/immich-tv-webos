@@ -14,6 +14,7 @@ import type {PairedAccountResult} from '../pairing/types';
 import type {AuthFormPayload, AuthSubmitResult} from '../components/AuthForm/AuthForm';
 
 import './attachErrorHandler';
+import '../utils/heldKey';
 import '../styles/tokens.less';
 
 import css from './App.module.less';

@@ -15,6 +15,15 @@
 	}
 }
 
+// For the cards of long scrolling lists: no transition while an arrow is held (utils/heldKey.ts).
+.card-focus-transition() {
+	transition: transform 0.15s ease-out;
+
+	[data-arrow-held] & {
+		transition: none;
+	}
+}
+
 // Pills and list items: Sandstone-style light fill with dark content.
 .spottable-fill-focus() {
 	&:focus {
