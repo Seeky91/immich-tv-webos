@@ -5,6 +5,7 @@ import {AccountGrid} from './AccountGrid';
 import {AuthForm, type AuthFormPayload, type AuthSubmitResult} from '../../components/AuthForm/AuthForm';
 import {createSpotlightContainer} from '../../utils/spotlight';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
+import {AuthMethod} from '../../api/types';
 import type {Account} from '../../utils/accountsStore';
 import type {PairingDriver, PairedAccountResult} from '../../pairing/types';
 import bannerImage from '../../assets/immich-banner.webp';
@@ -22,6 +23,12 @@ interface AccountPanelProps {
 	accounts: Account[];
 	activeAccountId: string | null;
 	defaultAccountId: string | null;
+	// Why the active account is not open, if it is not.
+	problem?: string;
+	// Its server answered, but no longer accepts its session or key: trying again is pointless.
+	isRefused?: boolean;
+	// Another account is being opened behind the panel.
+	isSwitching?: boolean;
 	onSwitch: (id: string) => void;
 	onSetDefault: (id: string | null) => void;
 	onRemove: (id: string) => void;
@@ -36,6 +43,9 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 	accounts,
 	activeAccountId,
 	defaultAccountId,
+	problem,
+	isRefused = false,
+	isSwitching = false,
 	onSwitch,
 	onSetDefault,
 	onRemove,
@@ -47,7 +57,8 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 	// Both modes start on 'grid'. In first-launch mode 'grid' renders the welcome screen
 	// (since accounts.length === 0 means no cards to draw); the user clicks the CTA
 	// to transition into 'form'.
-	const [subMode, setSubMode] = useState<'grid' | 'form'>('grid');
+	// 'reconnect' is the form started from the active account.
+	const [subMode, setSubMode] = useState<'grid' | 'form' | 'reconnect'>('grid');
 
 	const goForm = useCallback(() => setSubMode('form'), []);
 	const goGrid = useCallback(() => setSubMode('grid'), []);
@@ -61,7 +72,13 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 		}
 	}, []);
 
-	const activeBaseUrl = accounts.find(a => a.id === activeAccountId)?.baseUrl ?? '';
+	const activeAccount = accounts.find(a => a.id === activeAccountId);
+
+	const recover = useCallback(() => {
+		if (isRefused) setSubMode('reconnect');
+		else if (activeAccountId) onSwitch(activeAccountId);
+	}, [activeAccountId, isRefused, onSwitch]);
+	const signInLabel = activeAccount?.method === AuthMethod.API_KEY ? 'Enter a new key' : 'Sign in again';
 
 	const handleSubmit = useCallback(
 		async (payload: AuthFormPayload): Promise<AuthSubmitResult> => {
@@ -89,7 +106,7 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 	// the overlay. First-launch grid has no back target (root of app) so we leave the key
 	// unhandled: the Back bridge then exits the app.
 	const backHandler = useMemo<(() => void) | undefined>(() => {
-		if (subMode === 'form') return goGrid;
+		if (subMode !== 'grid') return goGrid;
 		if (mode === 'overlay') return onCloseOverlay;
 		return undefined;
 	}, [mode, subMode, goGrid, onCloseOverlay]);
@@ -130,7 +147,7 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 	}, [mode]);
 
 	if (mode === 'first-launch') {
-		if (subMode === 'form') {
+		if (subMode !== 'grid') {
 			return (
 				<div className={css.firstLaunchForm}>
 					<AuthForm
@@ -169,6 +186,10 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 						accounts={accounts}
 						activeAccountId={activeAccountId}
 						defaultAccountId={defaultAccountId}
+						problem={problem}
+						recoverLabel={isRefused ? signInLabel : 'Try again'}
+						onRecover={recover}
+						isSwitching={isSwitching}
 						onSwitch={onSwitch}
 						onSetDefault={onSetDefault}
 						onRemove={onRemove}
@@ -176,7 +197,9 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 					/>
 				) : (
 					<AuthForm
-						initialUrl={activeBaseUrl}
+						initialUrl={activeAccount?.baseUrl ?? ''}
+						initialEmail={subMode === 'reconnect' ? activeAccount?.email : undefined}
+						initialMethod={subMode === 'reconnect' ? activeAccount?.method : undefined}
 						onSubmit={handleSubmit}
 						onBack={accounts.length > 0 ? goGrid : undefined}
 						pairingDriver={pairingDriver}

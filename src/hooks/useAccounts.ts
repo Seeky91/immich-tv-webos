@@ -59,8 +59,8 @@ export const useAccounts = () => {
 	const refuse = useCallback((account: Account) => {
 		setValidationError(
 			account.method === AuthMethod.API_KEY
-				? 'The server no longer accepts this API key. Add the account again with a new key.'
-				: 'Your session has ended. Add the account again to sign in.',
+				? 'The server no longer accepts this API key.'
+				: 'Your session has ended.',
 		);
 		setRefusedAccountId(account.id);
 		setRepository(null);
@@ -78,6 +78,7 @@ export const useAccounts = () => {
 			setRepository(new ImmichRepository(new APIClient(config, handleUnauthorized)));
 			setActiveAccountId(account.id);
 			setSessionId(opening);
+			setValidationError('');
 			setRefusedAccountId(null);
 			setIsValidating(false);
 		},
@@ -148,7 +149,6 @@ export const useAccounts = () => {
 	// form that is submitting must stay mounted to show its error and keep its inputs.
 	const addAccount = useCallback(
 		async (input: AuthFormPayload): Promise<AuthSubmitResult> => {
-			setValidationError('');
 			const startedAt = openingRef.current;
 			try {
 				let account: Account;
@@ -200,7 +200,6 @@ export const useAccounts = () => {
 	// only validates it and reuses the regular persist → repository tail.
 	const addPairedAccount = useCallback(
 		async (input: PairedAccountResult): Promise<AuthSubmitResult> => {
-			setValidationError('');
 			const startedAt = openingRef.current;
 			try {
 				const client = new APIClient({

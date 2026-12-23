@@ -32,9 +32,9 @@ jest.mock('@enact/sandstone/Button', () => ({
 jest.mock('@enact/sandstone/TabLayout', () => {
 	// eslint-disable-next-line @typescript-eslint/no-require-imports
 	const ReactLib = require('react');
-	const TabLayoutMock = ({children}: any) => {
+	const TabLayoutMock = ({children, index = 0}: any) => {
 		const tabs = ReactLib.Children.toArray(children);
-		const [active, setActive] = ReactLib.useState(0);
+		const [active, setActive] = ReactLib.useState(index);
 		return (
 			<div>
 				<div role="tablist">
@@ -53,8 +53,7 @@ jest.mock('@enact/sandstone/TabLayout', () => {
 });
 
 jest.mock('@enact/sandstone/BodyText', () => ({
-	__esModule: true,
-	default: ({children}: any) => <p>{children}</p>,
+	BodyText: ({children}: any) => <p>{children}</p>,
 }));
 
 jest.mock('@enact/sandstone/Icon', () => ({
@@ -294,5 +293,69 @@ describe('AccountPanel', () => {
 		// Still on the form, not kicked back to the grid
 		screen.getByRole('button', {name: /Connect/i});
 		expect(onCloseOverlay).not.toHaveBeenCalled();
+	});
+
+	describe('when the active account does not open', () => {
+		const down = "Couldn't reach the server.";
+		const renderPanel = (props: Partial<React.ComponentProps<typeof AccountPanel>>) =>
+			render(
+				<AccountPanel
+					mode="overlay"
+					accounts={[acc]}
+					activeAccountId="a"
+					defaultAccountId={null}
+					{...noopHandlers}
+					{...props}
+				/>,
+			);
+		const card = () => screen.getByText('me@example.com').closest('[role="button"]')!;
+
+		test('says why and tries again, from the button as from its card', () => {
+			const onSwitch = jest.fn();
+			renderPanel({problem: down, onSwitch});
+			expect(screen.getByText(down, {exact: false})).toBeTruthy();
+			fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+			fireEvent.click(card());
+			expect(onSwitch.mock.calls).toEqual([['a'], ['a']]);
+		});
+
+		test('refused session: signing in again starts from the address and email of the account', () => {
+			const onSwitch = jest.fn();
+			renderPanel({problem: 'Your session has ended.', isRefused: true, onSwitch});
+			expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+			fireEvent.click(screen.getByRole('button', {name: 'Sign in again'}));
+			expect(screen.getByDisplayValue('http://x')).toBeTruthy();
+			expect(screen.getByDisplayValue('me@example.com')).toBeTruthy();
+			expect(onSwitch).not.toHaveBeenCalled();
+		});
+
+		test('adding another account does not start from that email', () => {
+			renderPanel({problem: 'Your session has ended.', isRefused: true});
+			fireEvent.click(screen.getByText(/Add account/i).closest('[role="button"]')!);
+			expect(screen.getByDisplayValue('http://x')).toBeTruthy();
+			expect(screen.queryByDisplayValue('me@example.com')).toBeNull();
+		});
+
+		test.each([
+			['without phone sign-in', undefined],
+			['with phone sign-in', {start: jest.fn(), status: jest.fn(), cancel: jest.fn()}],
+		])('refused API key: opens on the API Key tab, %s', (_, pairingDriver) => {
+			const key: Account = {id: 'a', baseUrl: 'http://x', method: AuthMethod.API_KEY, apiKey: 'k', addedAt: 1};
+			renderPanel({accounts: [key], problem: 'Key refused.', isRefused: true, pairingDriver, onAddPairedAccount: async () => ({success: true})});
+			fireEvent.click(screen.getByRole('button', {name: 'Enter a new key'}));
+			expect(screen.getByPlaceholderText('API Key')).toBeTruthy();
+		});
+	});
+
+	test('the card of the account on screen is a way back while another one is being opened', () => {
+		const onSwitch = jest.fn();
+		const props = {mode: 'overlay' as const, accounts: [acc], activeAccountId: 'a', defaultAccountId: null, ...noopHandlers, onSwitch};
+		const {rerender} = render(<AccountPanel {...props} />);
+		const card = screen.getByText('me@example.com').closest('[role="button"]')!;
+		fireEvent.click(card);
+		expect(onSwitch).not.toHaveBeenCalled();
+		rerender(<AccountPanel {...props} isSwitching />);
+		fireEvent.click(card);
+		expect(onSwitch).toHaveBeenCalledWith('a');
 	});
 });

@@ -1,8 +1,10 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import Button from '@enact/sandstone/Button';
 import Icon from '@enact/sandstone/Icon';
 import Spotlight from '@enact/spotlight';
 import {AccountCard} from '../../components/AccountCard/AccountCard';
 import {AccountActionBar} from '../../components/AccountActionBar/AccountActionBar';
+import {ErrorMessage} from '../../components/ErrorMessage';
 import {SpottableDiv, createSpotlightContainer} from '../../utils/spotlight';
 import type {Account} from '../../utils/accountsStore';
 import css from './AccountGrid.module.less';
@@ -11,6 +13,10 @@ interface AccountGridProps {
 	accounts: Account[];
 	activeAccountId: string | null;
 	defaultAccountId: string | null;
+	problem?: string;
+	recoverLabel: string;
+	onRecover: () => void;
+	isSwitching: boolean;
 	onSwitch: (id: string) => void;
 	onSetDefault: (id: string | null) => void;
 	onRemove: (id: string) => void;
@@ -24,6 +30,10 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 	accounts,
 	activeAccountId,
 	defaultAccountId,
+	problem,
+	recoverLabel,
+	onRecover,
+	isSwitching,
 	onSwitch,
 	onSetDefault,
 	onRemove,
@@ -36,23 +46,25 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 		[accounts],
 	);
 
-	// Per-card select handler: clicking the active card just refreshes focus;
-	// clicking any other card triggers the switch.
+	// Per-card select handler: clicking the active card just refreshes focus, unless it has to be
+	// opened again or another one is on its way; clicking any other card triggers the switch.
 	const selectHandlers = useMemo(
 		() =>
 			Object.fromEntries(
 				sorted.map(a => [
 					a.id,
 					(): void => {
-						if (a.id === activeAccountId) {
-							setFocusedId(a.id);
-						} else {
+						if (a.id !== activeAccountId || isSwitching) {
 							onSwitch(a.id);
+						} else if (problem) {
+							onRecover();
+						} else {
+							setFocusedId(a.id);
 						}
 					},
 				]),
 			),
-		[sorted, activeAccountId, onSwitch],
+		[sorted, activeAccountId, isSwitching, problem, onRecover, onSwitch],
 	);
 
 	const focusHandlers = useMemo(
@@ -71,6 +83,14 @@ export const AccountGrid: React.FC<AccountGridProps> = ({
 	return (
 		<GridContainer className={css.wrap} spotlightId={GRID_SPOTLIGHT_ID}>
 			<h4 className={css.heading}>Accounts</h4>
+			{problem ? (
+				<div className={css.problem}>
+					<ErrorMessage message={problem} className={css.problemText} />
+					<Button size="small" backgroundOpacity="opaque" onClick={onRecover}>
+						{recoverLabel}
+					</Button>
+				</div>
+			) : null}
 			<div className={css.grid}>
 				{sorted.map(a => (
 					<div key={a.id} onFocus={focusHandlers[a.id]}>

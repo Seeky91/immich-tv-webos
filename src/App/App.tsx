@@ -25,6 +25,7 @@ const AppBase: React.FC = () => {
 		defaultAccountId,
 		repository,
 		sessionId,
+		refusedAccountId,
 		isValidating,
 		validationError,
 		addAccount,
@@ -112,9 +113,6 @@ const AppBase: React.FC = () => {
 	// tree so that a session ending behind it doesn't reset the form being filled in.
 	return (
 		<div className={css.app}>
-			{validationError && (
-				<div className={css.toast}>{validationError}</div>
-			)}
 			{repository && (
 				<QueryClientProvider client={queryClient}>
 					<RepositoryProvider key={sessionId} repository={repository}>
@@ -132,6 +130,9 @@ const AppBase: React.FC = () => {
 					accounts={accounts}
 					activeAccountId={activeAccountId}
 					defaultAccountId={defaultAccountId}
+					problem={repository ? undefined : validationError}
+					isRefused={!!refusedAccountId && refusedAccountId === activeAccountId}
+					isSwitching={isValidating}
 					onSwitch={handleSwitch}
 					onSetDefault={setAsDefault}
 					onRemove={removeAccount}

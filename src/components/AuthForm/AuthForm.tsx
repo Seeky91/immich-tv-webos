@@ -14,6 +14,8 @@ export type {AuthSubmitResult, AuthFormPayload};
 
 interface AuthFormProps {
 	initialUrl: string;
+	initialEmail?: string;
+	initialMethod?: AuthMethod;
 	onSubmit: (payload: AuthFormPayload) => Promise<AuthSubmitResult>;
 	onBack?: () => void;
 	pairingDriver?: PairingDriver | null;
@@ -27,14 +29,15 @@ const LabeledField: React.FC<{label: string; children: React.ReactNode}> = ({lab
 	</div>
 );
 
-export const AuthForm: React.FC<AuthFormProps> = ({initialUrl, onSubmit, onBack, pairingDriver, onPairedLogin}) => {
+export const AuthForm: React.FC<AuthFormProps> = ({initialUrl, initialEmail = '', initialMethod, onSubmit, onBack, pairingDriver, onPairedLogin}) => {
 	const [url, setUrl] = useState(initialUrl);
-	const [email, setEmail] = useState('');
+	const [email, setEmail] = useState(initialEmail);
 	const [password, setPassword] = useState('');
 	const [apiKey, setApiKey] = useState('');
 	const [error, setError] = useState('');
 	const [submitting, setSubmitting] = useState(false);
-	const [tabIndex, setTabIndex] = useState(0);
+	const hasPhoneTab = !!(pairingDriver && onPairedLogin);
+	const [tabIndex, setTabIndex] = useState(() => (initialMethod === AuthMethod.API_KEY ? (hasPhoneTab ? 2 : 1) : 0));
 	const userNavigatedRef = useRef(false);
 
 	const submit = useCallback(
