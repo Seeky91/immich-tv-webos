@@ -28,7 +28,6 @@ const AlbumView: React.FC<AlbumViewProps> = ({albumId, onBack, contentWidth}) =>
 			onRetry={album ? refetchTimeline : refetchAlbum}
 			isEmpty={!album || timeline.allBuckets.length === 0}
 			emptyText="This album is empty."
-			spotlightId="album-grid"
 			onBack={onBack}
 			contentWidth={contentWidth}
 		/>

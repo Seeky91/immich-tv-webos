@@ -18,13 +18,12 @@ function openAlbum(groups: {timeBucket: string; count: number; assets: never[]}[
 			isLoading={false}
 			error={null}
 			isEmpty={!groups.length}
-			spotlightId="album-grid"
 			onRetry={jest.fn()}
 			onBack={() => {}}
 			contentWidth={1600}
 		/>
 	);
-	const back = document.querySelector<HTMLElement>('[data-spotlight-id="album-grid-back"]')!;
+	const back = document.querySelector<HTMLElement>('[data-spotlight-id^="grid-back"]')!;
 	back.focus();
 	return back;
 }

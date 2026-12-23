@@ -3,6 +3,7 @@ import Spotlight from '@enact/spotlight';
 import Button from '@enact/sandstone/Button';
 import ri from '@enact/ui/resolution';
 import type {Timeline} from '../hooks/useTimeline';
+import {useSpotlightId} from '../hooks/useSpotlightId';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import {createSpotlightContainer} from '../utils/spotlight';
 import {GRID_INSET_LEFT_PX, NAVIGATION_RAIL_ID} from '../utils/constants';
@@ -26,7 +27,6 @@ interface AssetGridViewProps {
 	onRetry: () => void;
 	isEmpty: boolean;
 	emptyText?: string;
-	spotlightId: string;
 	onBack: () => void;
 	contentWidth: number;
 }
@@ -42,11 +42,13 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 	onRetry,
 	isEmpty,
 	emptyText = '',
-	spotlightId,
 	onBack,
 	contentWidth,
 }) => {
 	useWebOSKeys({onBack});
+	const gridSpotlightId = useSpotlightId('grid');
+	const backSpotlightId = useSpotlightId('grid-back');
+	const slideshowSpotlightId = useSpotlightId('grid-slideshow');
 	const gridRef = useRef<PhotoGridHandle>(null);
 	const startSlideshow = useCallback(() => gridRef.current?.startSlideshow(), []);
 
@@ -75,12 +77,10 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 		if (hasEnteredGridRef.current || !(isGridReady || hasFailed)) return;
 		hasEnteredGridRef.current = isGridReady;
 		const isInRail = !!document.activeElement?.closest(`#${NAVIGATION_RAIL_ID}`);
-		if (!Spotlight.getCurrent() || (isInRail && !hasHeldFocusRef.current)) Spotlight.focus(spotlightId);
-	}, [isGridReady, hasFailed, spotlightId]);
+		if (!Spotlight.getCurrent() || (isInRail && !hasHeldFocusRef.current)) Spotlight.focus(gridSpotlightId);
+	}, [isGridReady, hasFailed, gridSpotlightId]);
 
 	// Empty collections have no grid to land on: rest focus on the back button.
-	const backSpotlightId = `${spotlightId}-back`;
-	const slideshowSpotlightId = `${spotlightId}-slideshow`;
 	useEffect(() => {
 		if (!hasNothingToShow) return;
 		const raf = requestAnimationFrame(() => Spotlight.focus(backSpotlightId));
@@ -119,7 +119,7 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 					</Button>
 				)}
 			</div>
-			<GridContainer spotlightId={spotlightId} className={css.listContainer}>
+			<GridContainer spotlightId={gridSpotlightId} className={css.listContainer}>
 				<QueryStateView isLoading={isLoading} error={error} isEmpty={isEmpty} onRetry={onRetry} loadingText="Loading…" emptyText={emptyText}>
 					<PhotoGrid ref={gridRef} groups={groups} timeline={timeline} contentWidth={contentWidth} />
 				</QueryStateView>

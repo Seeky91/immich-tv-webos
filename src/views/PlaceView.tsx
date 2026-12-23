@@ -25,7 +25,6 @@ const PlaceView: React.FC<PlaceViewProps> = ({city, onBack, contentWidth}) => {
 			onRetry={refetch}
 			isEmpty={groups.length === 0}
 			emptyText="No photos found for this place."
-			spotlightId="place-grid"
 			onBack={onBack}
 			contentWidth={contentWidth}
 		/>

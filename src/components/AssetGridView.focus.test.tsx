@@ -33,7 +33,6 @@ function Album({loaded = [], failed = [], error = null}: {loaded?: string[]; fai
 				isLoading={false}
 				error={error}
 				isEmpty={!!error}
-				spotlightId="album-grid"
 				onRetry={jest.fn()}
 				onBack={() => {}}
 				contentWidth={1600}
@@ -51,12 +50,12 @@ describe('opening an album whose months answer in any order', () => {
 		expect(slideshow()).toBeTruthy();
 		expect(focus).not.toHaveBeenCalled();
 		rerender(<Album loaded={[OLDER, NEWEST]} />);
-		expect(focus.mock.calls).toEqual([['album-grid']]);
+		expect(focus.mock.calls).toEqual([[expect.stringMatching(/^grid-/)]]);
 	});
 
 	test('a first month that fails does not keep focus out of the grid, where Try again is', () => {
 		render(<Album failed={[NEWEST]} />);
-		expect(focus.mock.calls).toEqual([['album-grid']]);
+		expect(focus.mock.calls).toEqual([[expect.stringMatching(/^grid-/)]]);
 	});
 
 	test('retrying the failed first month neither hides Slideshow nor takes focus again', () => {
@@ -81,14 +80,14 @@ describe('opening an album whose months answer in any order', () => {
 		const {rerender} = render(<Album />);
 		rail().focus();
 		rerender(<Album loaded={[NEWEST]} />);
-		expect(focus.mock.calls).toEqual([['album-grid']]);
+		expect(focus.mock.calls).toEqual([[expect.stringMatching(/^grid-/)]]);
 	});
 
 	test('a key pressed before a failure does not either', () => {
 		const {rerender} = render(<Album />);
 		rail().focus();
 		rerender(<Album error={new Error('HTTP 500')} />);
-		expect(focus.mock.calls).toEqual([['album-grid']]);
+		expect(focus.mock.calls).toEqual([[expect.stringMatching(/^grid-/)]]);
 	});
 
 	test('focus the user has taken from the view to the rail stays there', () => {

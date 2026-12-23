@@ -191,7 +191,7 @@ describe.each(DETAILS)('%s', (_, tab, card, content) => {
 		await openApp();
 		await openTab(tab);
 		await choose(screen.getByText(card));
-		await choose(document.querySelector<HTMLElement>('[data-spotlight-id$="-grid-back"]')!);
+		await choose(document.querySelector<HTMLElement>('[data-spotlight-id^="grid-back"]')!);
 		expect(focused()).toContain(card);
 		expect(exits()).toBe(0);
 	});
