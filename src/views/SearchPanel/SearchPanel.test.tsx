@@ -195,6 +195,14 @@ describe('before a search', () => {
 		expect(asked()).toEqual([{text: 'sunset'}, {text: 'sunset'}, {text: 'soleil couchant'}]);
 	});
 
+	test('an idea is known however the keyboard writes it', async () => {
+		setLanguagePreference('fr');
+		await openSearch();
+		for (const typed of ['Feu d’artifice', 'feu d\'artifice', ' FEU  D‘ARTIFICE ', 'foret', 'feux']) await searchFor(typed);
+		expect(asked().map(({text}) => text)).toEqual(['fireworks', 'fireworks', 'fireworks', 'forest', 'feux']);
+		expect(field().textContent).toBe('feux');
+	});
+
 	test('says when the server is out of reach, and gives the focus back to the field once it answers', async () => {
 		const getPeople = jest.fn().mockRejectedValue(new APIError('Bad gateway', 502));
 		await openSearch({getPeople});

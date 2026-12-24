@@ -17,7 +17,7 @@ const UNDATED = '–';
 let nameCollator: Intl.Collator | undefined;
 
 // Case- and accent-insensitive: "noel" finds "Noël 2016".
-function fold(text: string): string {
+export function fold(text: string): string {
 	return text
 		.normalize('NFD')
 		.replace(/[\u0300-\u036f]/g, '')
