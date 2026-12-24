@@ -9,6 +9,9 @@ import type {DayGroup, PhotoSearch, SearchResults} from '../domain/types';
 import {withDeadline} from '../utils/deadline';
 import {arrowsAtRest} from '../utils/heldKey';
 
+/** The server gives no more at a time: a longer list takes one request after another. */
+const LONG_LIST = 1000;
+
 /** The photos of a page that a search stands for, day by day. */
 export const useSearch = (search: PhotoSearch): {
 	groups: DayGroup[];
@@ -48,12 +51,13 @@ export const useCanSearchByText = (): boolean =>
 
 /**
  * What the user looks for. Each search has a number of its own: the same one made again asks the server again, and
- * nothing that comes in late can take the place of another.
+ * nothing that comes in late can take the place of another. A long list is not read again at every return, and less often.
  */
 export function useSearchResults(search: PhotoSearch | null, number: number) {
 	const repository = useRepository();
 	const queryClient = useQueryClient();
 	const queryKey: QueryKey = ['search-results', number];
+	const isLong = (queryClient.getQueryData<SearchResults>(queryKey)?.assets.length ?? 0) > LONG_LIST;
 	return useLastFailure(
 		useQuery({
 			queryKey,
@@ -65,12 +69,13 @@ export function useSearchResults(search: PhotoSearch | null, number: number) {
 				return withoutGone(known, found);
 			},
 			...ASSETS_QUERY_CONFIG,
-			...REFRESH_ON_RETURN,
+			refetchOnMount: true,
+			refetchOnWindowFocus: true,
 			retry: (failureCount, error) => !(search?.text && textSearchProblem(error)) && ASSETS_QUERY_CONFIG.retry(failureCount, error),
 			enabled: useIsOnScreen() && !!search,
-			staleTime: 0,
+			staleTime: isLong ? ASSETS_QUERY_CONFIG.staleTime : 0,
 			gcTime: 0,
-			refetchInterval: REFRESH_INTERVAL_MS,
+			refetchInterval: isLong ? ASSETS_QUERY_CONFIG.staleTime : REFRESH_INTERVAL_MS,
 		})
 	);
 }

@@ -755,6 +755,22 @@ describe('photos deleted on the server while the app is open', () => {
 		expect(focused()).toBe('search-field');
 	});
 
+	test('many photos, which take several answers: the server is asked every five minutes only', async () => {
+		server.photos = Array.from({length: 1001}, (_, i) => photo(`p${i}`));
+		await openSearch();
+		await choose(chip('type'));
+		await choose('Photos');
+		search.mockClear();
+		await settle(2 * TWO_MINUTES);
+		act(() => void document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
+		await settle();
+		expect(search).not.toHaveBeenCalled();
+		deletePhotos('p0');
+		await settle(TWO_MINUTES);
+		expect(search).toHaveBeenCalledTimes(1);
+		expect(texts()).toContain('1,000 results');
+	});
+
 	test('a check that fails changes nothing', async () => {
 		await openSearch();
 		await searchFor('snow');
