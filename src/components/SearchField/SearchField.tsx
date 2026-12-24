@@ -14,6 +14,8 @@ interface SearchFieldProps {
 	popupHint?: string;
 	/** For a page of which it is the main part. */
 	isLarge?: boolean;
+	/** Where Left goes, when what is nearest on that side is not what it should lead to. */
+	leftTarget?: string;
 	onTypingChange?: (isTyping: boolean) => void;
 }
 
@@ -34,7 +36,7 @@ const ClearGlyph = () => (
  * Search box for a remote: it shows the current text, opens a popup to type in, and keeps a
  * one-press clear button beside it while there is text.
  */
-export const SearchField: React.FC<SearchFieldProps> = ({value, onChange, placeholder, spotlightId, popupTitle, popupHint, isLarge, onTypingChange}) => {
+export const SearchField: React.FC<SearchFieldProps> = ({value, onChange, placeholder, spotlightId, popupTitle, popupHint, isLarge, leftTarget, onTypingChange}) => {
 	const t = useT();
 	const [isPopupOpen, setIsPopupOpen] = useState(false);
 
@@ -61,7 +63,7 @@ export const SearchField: React.FC<SearchFieldProps> = ({value, onChange, placeh
 
 	return (
 		<div className={isLarge ? `${css.searchField} ${css.large}` : css.searchField}>
-			<SpottableDiv className={value ? `${css.field} ${css.filled}` : css.field} role="button" onClick={openPopup} spotlightId={spotlightId}>
+			<SpottableDiv className={value ? `${css.field} ${css.filled}` : css.field} role="button" onClick={openPopup} spotlightId={spotlightId} data-spot-left={leftTarget}>
 				<SearchGlyph />
 				<span className={css.text}>{value || placeholder}</span>
 			</SpottableDiv>

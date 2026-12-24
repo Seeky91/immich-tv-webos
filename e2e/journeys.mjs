@@ -579,6 +579,10 @@ export const journeys = {
 		await openPhotos(tv, server);
 		await openView(tv, 'Search');
 		await tv.expectFocus(DESCRIBE);
+		await tv.press('left');
+		await tv.expect('the focus in the menu', async () => isInMenu(await tv.settle()));
+		await tv.press('right');
+		await tv.expectFocus(DESCRIBE);
 		await tv.typeIn(DESCRIBE, 'nothing like it');
 		await tv.expectText('No results found.');
 		await tv.expectFocus('nothing like it');

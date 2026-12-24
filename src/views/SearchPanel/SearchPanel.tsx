@@ -13,6 +13,7 @@ import {textSearchProblem, useCanSearchByText, useSearchResults} from '../../hoo
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
 import {useT} from '../../i18n';
 import type {RoutePanelProps} from '../../types/navigation';
+import {NAVIGATION_RAIL_ID} from '../../utils/constants';
 import {createSpotlightContainer, focusIfLost, forceFocus} from '../../utils/spotlight';
 import {chipSpotlightId, FILTER_KINDS, FilterChip} from './FilterChip';
 import {FilterPanel} from './FilterPanel';
@@ -144,6 +145,7 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth, openedDetail, onO
 						popupTitle={t('searchDescribe')}
 						popupHint={t('searchDescribeHint')}
 						isLarge
+						leftTarget={`#${NAVIGATION_RAIL_ID}`}
 					/>
 				) : (
 					<div className={css.notice}>{t('searchTextOff')}</div>

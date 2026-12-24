@@ -208,6 +208,15 @@ describe('a search, still loading', () => {
 		expect(focused()).toBe('photo-1');
 	});
 
+	test('Left goes from the field to the menu, although a filter is below on the left', async () => {
+		await open('Search');
+		focus('Describe a photo');
+		fireEvent.keyDown(document.activeElement!, {key: 'ArrowLeft', keyCode: 37});
+		fireEvent.keyUp(document.activeElement!, {key: 'ArrowLeft', keyCode: 37});
+		await settle();
+		expect(focused()).toBe('Search');
+	});
+
 	test('chosen again in the menu, it gives the focus back to the photo that had it', async () => {
 		await searchFor();
 		await release();
