@@ -76,6 +76,7 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth, openedDetail, onO
 			// Typed with the pointer, which would keep the focus from the photos.
 			Spotlight.setPointerMode(false);
 			if (description) visit?.waitForContent(FIELD_ID);
+			else setSort('relevance');
 			setCriteria((current) => ({...current, text: description, number: nextNumber()}));
 		},
 		[visit]

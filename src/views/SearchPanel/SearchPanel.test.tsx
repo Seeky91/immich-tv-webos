@@ -246,6 +246,18 @@ describe('the photos found', () => {
 		expect(screen.queryByText('Best match')).toBeNull();
 	});
 
+	test('are in the order of relevance again once the description is cleared, as after Back', async () => {
+		await openSearch();
+		for (const clear of [() => choose(screen.getByRole('button', {name: 'Clear'})), () => press('GoBack')]) {
+			await searchFor('snow');
+			expect(shown()).toEqual(['b', 'c', 'a']);
+			await choose('Date');
+			expect(shown()).toEqual(['c', 'b', 'a']);
+			await clear();
+			expect(focused()).toBe('search-field');
+		}
+	});
+
 	test('are said to be the first ones when the server has more', async () => {
 		server.photos = Array.from({length: 1200}, (_, i) => photo(`p${i}`));
 		server.hasMore = true;
