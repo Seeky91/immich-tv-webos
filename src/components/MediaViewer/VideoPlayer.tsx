@@ -125,7 +125,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({src, onControlsAvailabl
 	useEffect(() => {
 		const handleKeyDown = ({keyCode, repeat}: KeyboardEvent) => {
 			const player = apiRef.current;
-			if (!player || repeat) return;
+			// Held, a jump goes on as long as the key is.
+			if (!player || (repeat && keyCode !== REWIND && keyCode !== FAST_FORWARD)) return;
 			const isPaused = player.getMediaState().paused;
 			if (keyCode === PLAY || (keyCode === PLAY_PAUSE && isPaused)) {
 				player.play();

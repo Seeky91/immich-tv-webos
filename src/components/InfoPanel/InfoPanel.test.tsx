@@ -22,7 +22,7 @@ const BOAT: AssetDetails = {
 	fileName: 'P1040482.RW2', width: 4592, height: 3448, fileSize: 19100000, people: [{id: 'louis', name: 'Louis'}],
 };
 const asset = (id: string, type: TimelineAsset['type'] = 'IMAGE'): TimelineAsset => ({id, type, ratio: 1.5, localDateTime: '2026-06-19T18:42:00.000Z', durationSeconds: null, city: null, country: null});
-const {city: _, country: __, ...found} = asset('found');
+const {city: _city, country: _country, ...found} = asset('found');
 const assets = [asset('a'), asset('b'), asset('v', 'VIDEO'), found];
 const getAssetAt = (index: number) => assets[index] ?? null;
 

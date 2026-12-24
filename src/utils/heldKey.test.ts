@@ -1,7 +1,6 @@
 import {fireEvent} from '@testing-library/react';
 import {arrowsAtRest, isArrowHeld} from './heldKey';
 
-const isHeld = () => document.documentElement.hasAttribute('data-arrow-held');
 const down = (key: string) => fireEvent.keyDown(document.body, {key});
 const up = (key: string) => fireEvent.keyUp(document.body, {key});
 

@@ -269,6 +269,18 @@ describe('media keys of the remote, on a video whose bar has never been opened',
 		expect(play).toHaveBeenCalled();
 	});
 
+	test('fast forward held goes on jumping; a held Pause acts once', () => {
+		openVideo(0);
+		for (const reached of [10, 20, 30]) {
+			fireEvent.keyDown(document.activeElement!, {keyCode: FAST_FORWARD, repeat: reached > 10});
+			expect(video()!.currentTime).toBe(reached);
+			fireEvent.timeUpdate(video()!);
+		}
+		fireEvent.keyUp(document.activeElement!, {keyCode: FAST_FORWARD});
+		for (const repeat of [false, true, true]) fireEvent.keyDown(document.activeElement!, {keyCode: PAUSE, repeat});
+		expect(pause).toHaveBeenCalledTimes(1);
+	});
+
 	// A change of speed sends webOS back to an earlier picture, once when it starts and once when it ends.
 	test.each([
 		['fast forward', FAST_FORWARD, 30],
