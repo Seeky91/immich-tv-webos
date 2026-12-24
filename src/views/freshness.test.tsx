@@ -125,11 +125,11 @@ const press = async (key: keyof typeof KEYS, times = 1) => {
 		await act(() => jest.advanceTimersByTimeAsync(50));
 	}
 };
-const choose = async (text: string) => {
+const choose = async (text: string, wait?: number) => {
 	const control = Array.from(document.querySelectorAll<HTMLElement>(`.${spottableClass}`)).find((element) => !element.closest('.behind') && element.textContent!.includes(text))!;
 	act(() => void Spotlight.focus(control as never));
 	fireEvent.click(control);
-	await settle();
+	await settle(wait);
 };
 const card = (id: string) => Array.from(document.querySelectorAll<HTMLElement>(`[data-asset-id="${id}"]`)).find((element) => !element.closest('.behind'));
 const focusPhoto = async (id: string) => {
@@ -144,10 +144,10 @@ const focusedPhoto = () => {
 	return id && isInView(id) ? id : `not a photo on screen: ${id}`;
 };
 const picture = () => document.querySelector('[data-spotlight-id="media-viewer"] img')?.getAttribute('src');
-const setForeground = async (isForeground: boolean) => {
+const setForeground = async (isForeground: boolean, wait?: number) => {
 	jest.spyOn(document, 'visibilityState', 'get').mockReturnValue(isForeground ? 'visible' : 'hidden');
 	act(() => void document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
-	await settle();
+	await settle(wait);
 };
 const comeBack = async () => {
 	await setForeground(false);
@@ -372,6 +372,36 @@ describe('the order of an album changes on the server', () => {
 		server.order = 'asc';
 		await choose('Italy');
 		expect(focusedPhoto()).toBe('2026-07-20#0');
+	});
+});
+
+describe('the user leaves during a check, and is soon back', () => {
+	const leaveForAlbums = () => choose('Albums', 100);
+	const goHome = () => setForeground(false, 100);
+	const closeAlbum = async () => { await press('GoBack'); await settle(100); };
+	// The server has answered it all, before the change: the check waits for the arrows to rest.
+	test.each([
+		{to: 'another view', leave: leaveForAlbums, comeBackFrom: () => choose('Photos', 100)},
+		{to: 'another app', leave: goHome, comeBackFrom: () => setForeground(true, 100)},
+		{to: 'the list of albums', album: 'Italy', leave: closeAlbum, comeBackFrom: () => choose('Italy', 100)},
+	])('to $to: what has changed meanwhile is there', async ({album, leave, comeBackFrom}) => {
+		await openPhotos();
+		if (album) {
+			await choose('Albums');
+			await choose(album);
+		}
+		server.delay = 200;
+		await setForeground(false);
+		await setForeground(true, 300);
+		await press('ArrowRight', 3);
+		await leave();
+		addPhoto('new', '2026-08-02');
+		server.albums.Italy!.push('new');
+		deletePhotos('2026-07-20#3');
+		await comeBackFrom();
+		await settle(3000);
+		expect(card('new')).toBeTruthy();
+		expect(card('2026-07-20#3')).toBeUndefined();
 	});
 });
 
@@ -757,7 +787,7 @@ describe('a server that does not answer', () => {
 		await comeBack();
 		server.isSilent = false;
 		addPhoto('new', '2026-07-21');
-		await comeBack();
+		await settle();
 		expect(card('new')).toBeUndefined();
 		await settle(40 * 1000);
 		expect(isInView('new')).toBe(true);

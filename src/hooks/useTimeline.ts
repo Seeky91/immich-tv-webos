@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {onlineManager, useQuery, useQueryClient} from '@tanstack/react-query';
+import {focusManager, onlineManager, useQuery, useQueryClient} from '@tanstack/react-query';
 import {ASSETS_QUERY_CONFIG, CHECK_DEADLINE_MS, REFRESH_INTERVAL_MS, REFRESH_ON_RETURN, useLastFailure} from './queryConfig';
 import {useIsOnScreen} from './useIsOnScreen';
 import {useRepository} from '../domain/RepositoryContext';
@@ -103,7 +103,7 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 	 * Reads the index and, from the second time on, what has changed since, to show it all at once. An error leaves what
 	 * is on screen as it is, until the next time.
 	 */
-	const readTimeline = async (): Promise<TimelineData> => {
+	const readTimeline = async (isLeft?: AbortSignal): Promise<TimelineData> => {
 		const own = queryClient.getQueryData<TimelineData>(queryKey);
 		if (own && !onScreenRef.current) {
 			isRefreshDueRef.current = true;
@@ -111,7 +111,7 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 		}
 		const known = own ?? other;
 		const asked = scope ?? MAIN_TIMELINE;
-		const buckets = await (known ? withDeadline(CHECK_DEADLINE_MS, (signal) => repository.getBuckets(asked, signal)) : repository.getBuckets(asked));
+		const buckets = await (known ? withDeadline(CHECK_DEADLINE_MS, (signal) => repository.getBuckets(asked, signal), isLeft) : repository.getBuckets(asked));
 		// The months read for a slideshow are not kept up to date below: the next one reads them again.
 		queryClient.removeQueries({queryKey: ['timeline-month', key], predicate: ({state}) => state.fetchStatus === 'idle'});
 		if (!known) return {buckets, loaded: NO_LOADED_MONTHS};
@@ -120,6 +120,7 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 			await arrowsAtRest();
 			// Months may have loaded, and the user may have moved, since the last turn.
 			const current = queryClient.getQueryData<TimelineData>(queryKey) ?? known;
+			if (isLeft?.aborted) return current;
 			const onScreen = onScreenRef.current;
 			if (!onScreen) {
 				isRefreshDueRef.current = true;
@@ -128,15 +129,37 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 			}
 			const missing = monthsToRead(current, buckets, onScreen).filter((timeBucket) => !read.has(timeBucket));
 			if (!missing.length) return withFreshIndex(current, buckets, read);
-			await withDeadline(CHECK_DEADLINE_MS, (signal) => Promise.all(missing.map(async (timeBucket) => read.set(timeBucket, await readMonth(timeBucket, signal)))));
+			await withDeadline(CHECK_DEADLINE_MS, (signal) => Promise.all(missing.map(async (timeBucket) => read.set(timeBucket, await readMonth(timeBucket, signal)))), isLeft);
 		}
+	};
+
+	/**
+	 * A check ends as the user leaves, for another view or another app. The one due on the way back would otherwise join
+	 * it, and be content with what the server said before: the arrows can hold it back for long.
+	 */
+	const stayRef = useRef<AbortController | null>(null);
+	useEffect(() => {
+		if (!isOnScreen) return undefined;
+		const leave = () => stayRef.current?.abort();
+		const unsubscribe = focusManager.subscribe((isInForeground) => { if (!isInForeground) leave(); });
+		return () => {
+			unsubscribe();
+			leave();
+		};
+	}, [isOnScreen, queryKey]);
+	const checkTimeline = (): Promise<TimelineData> => {
+		const own = queryClient.getQueryData<TimelineData>(queryKey);
+		if (!own) return readTimeline();
+		const {signal} = (stayRef.current = new AbortController());
+		const left = new Promise<TimelineData>((resolve) => signal.addEventListener('abort', () => resolve(queryClient.getQueryData<TimelineData>(queryKey) ?? own)));
+		return Promise.race([readTimeline(signal), left]);
 	};
 
 	const query = useQuery({
 		...ASSETS_QUERY_CONFIG,
 		...REFRESH_ON_RETURN,
 		queryKey,
-		queryFn: readTimeline,
+		queryFn: checkTimeline,
 		placeholderData: other,
 		staleTime: 0,
 		gcTime: 30 * 60 * 1000,
