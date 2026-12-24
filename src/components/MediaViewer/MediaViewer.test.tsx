@@ -9,7 +9,7 @@ import type {TimelineAsset} from '../../domain/types';
 import {photoDetails, videoAutoplay} from '../../utils/settings';
 import {MediaViewer} from './MediaViewer';
 
-const asset = (id: string, type: TimelineAsset['type']): TimelineAsset => ({id, type, ratio: 1.5, localDateTime: '2026-09-19T10:00:00.000Z', durationSeconds: null});
+const asset = (id: string, type: TimelineAsset['type']): TimelineAsset => ({id, type, ratio: 1.5, localDateTime: '2026-09-19T10:00:00.000Z', durationSeconds: null, city: null});
 const repository = {previewUrl: (id: string) => `/preview/${id}`, thumbnailUrl: (id: string) => `/thumbnail/${id}`, videoPlaybackUrl: (id: string) => `/video/${id}`} as PhotoRepository;
 const assets = [asset('a', 'IMAGE'), asset('b', 'IMAGE'), asset('v', 'VIDEO'), asset('w', 'VIDEO')];
 const getAssetAt = (index: number) => assets[index] ?? null;

@@ -9,7 +9,7 @@ import type {PhotoRepository} from '../../domain/PhotoRepository';
 import {RepositoryProvider} from '../../domain/RepositoryContext';
 import type {Album, AssetDetails, TimelineAsset} from '../../domain/types';
 import {setLanguagePreference} from '../../i18n';
-import {videoAutoplay} from '../../utils/settings';
+import {photoDetails, videoAutoplay} from '../../utils/settings';
 import {MediaViewer} from '../MediaViewer/MediaViewer';
 
 const NOTHING: AssetDetails = {
@@ -21,8 +21,9 @@ const BOAT: AssetDetails = {
 	camera: 'Panasonic DMC-GX80', lens: 'LUMIX G VARIO 12-32/F3.5-5.6', fNumber: 1.8, exposureTime: '1/320', iso: 1600, focalLength: 14,
 	fileName: 'P1040482.RW2', width: 4592, height: 3448, fileSize: 19100000, people: [{id: 'louis', name: 'Louis'}],
 };
-const asset = (id: string, type: TimelineAsset['type'] = 'IMAGE'): TimelineAsset => ({id, type, ratio: 1.5, localDateTime: '2026-06-19T18:42:00.000Z', durationSeconds: null});
-const assets = [asset('a'), asset('b'), asset('v', 'VIDEO')];
+const asset = (id: string, type: TimelineAsset['type'] = 'IMAGE'): TimelineAsset => ({id, type, ratio: 1.5, localDateTime: '2026-06-19T18:42:00.000Z', durationSeconds: null, city: null, country: null});
+const {city: _, country: __, ...found} = asset('found');
+const assets = [asset('a'), asset('b'), asset('v', 'VIDEO'), found];
 const getAssetAt = (index: number) => assets[index] ?? null;
 
 const getAssetDetails = jest.fn<Promise<AssetDetails>, [string, AbortSignal]>();
@@ -211,6 +212,43 @@ test('a photo that fails beside it can still be tried again', async () => {
 	press('GoBack');
 	expect(panel()).toBeNull();
 	expect(document.activeElement).toBe(retry);
+});
+
+describe('a photo that came without its place, from a search', () => {
+	const details = () => document.querySelector('.chrome .info')?.textContent;
+
+	test('has it asked for once the user stops on it, and shown with its date', async () => {
+		open(3);
+		await wait(250);
+		expect(getAssetDetails).not.toHaveBeenCalled();
+		expect(details()).not.toContain('Flagstaff');
+		await wait(100);
+		await flush();
+		expect(getAssetDetails.mock.calls.map(([id]) => id)).toEqual(['found']);
+		expect(getAlbumsOf).not.toHaveBeenCalled();
+		expect(details()).toContain('Flagstaff, United States');
+		// The panel does not ask again.
+		await openInfo();
+		expect(getAssetDetails).toHaveBeenCalledTimes(1);
+		expect(lines()).toContain('P1040482.RW2');
+	});
+
+	test('has it asked for only if it shows', async () => {
+		const turnTo = open(0);
+		await wait(10000);
+		turnTo(3);
+		await wait(1000);
+		expect(getAssetDetails).not.toHaveBeenCalled();
+		press('ArrowUp');
+		await flush();
+		expect(details()).toContain('Flagstaff');
+
+		act(() => photoDetails.set(false));
+		open(3);
+		await wait(1000);
+		expect(getAssetDetails).toHaveBeenCalledTimes(1);
+		act(() => photoDetails.set(true));
+	});
 });
 
 describe('over a video', () => {

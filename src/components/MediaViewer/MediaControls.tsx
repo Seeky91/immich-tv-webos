@@ -1,7 +1,8 @@
-import React, {useCallback} from 'react';
+import React, {useCallback, useMemo} from 'react';
 import {Glyph} from '../Glyph/Glyph';
 import {MediaInfo} from '../MediaInfo/MediaInfo';
 import {RoundButton} from '../RoundButton';
+import {useAssetDetails} from '../../hooks/useAssetInfo';
 import {useT} from '../../i18n';
 import {photoDetails} from '../../utils/settings';
 import {createSpotlightContainer} from '../../utils/spotlight';
@@ -34,6 +35,13 @@ interface MediaControlsProps {
 	onActionBarFocusChange: (focused: boolean) => void;
 }
 
+/** Neither a search nor the timeline of Immich v2 says where a photo was taken: it is asked for one by one. */
+const MediaInfoWithoutPlace: React.FC<{asset: TimelineAsset; isShown: boolean}> = ({asset, isShown}) => {
+	const details = useAssetDetails(asset.id, isShown);
+	const located = useMemo(() => (details ? {...asset, city: details.city, country: details.country} : asset), [asset, details]);
+	return <MediaInfo asset={located} />;
+};
+
 export const MediaControls: React.FC<MediaControlsProps> = React.memo(
 	({rootRef, asset, position, controlsVisible, canGoPrev, canGoNext, onPrev, onNext, actions, onActionBarFocusChange}) => {
 		const t = useT();
@@ -49,7 +57,7 @@ export const MediaControls: React.FC<MediaControlsProps> = React.memo(
 		return (
 			<div ref={rootRef} className={controlsVisible ? chrome.chrome : `${chrome.chrome} ${chrome.hidden}`}>
 				<div className={chrome.topBar}>
-					{showsDetails && <MediaInfo asset={asset} />}
+					{showsDetails && (asset.city === undefined ? <MediaInfoWithoutPlace asset={asset} isShown={controlsVisible} /> : <MediaInfo asset={asset} />)}
 					{position && <span className={chrome.pill}>{position}</span>}
 				</div>
 
