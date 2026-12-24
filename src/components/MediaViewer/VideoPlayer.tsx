@@ -49,6 +49,8 @@ const HIDDEN_BACK_LABEL = 'immich-tv-internal-back-hidden';
 export const PLAYER_SPOTLIGHT_ID = 'videoPlayer';
 
 const JUMP_SECONDS = 10;
+// Between two jumps while the key is held: a remote repeats it some ten times a second.
+const HELD_JUMP_MS = 300;
 
 const PLAYER_PROPS = {
 	autoCloseTimeout: 5000,
@@ -131,11 +133,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({src, onControlsAvailabl
 	// Sandstone only hears the media keys of the remote once its bar has been opened. And it winds a video by changing its
 	// speed: webOS then starts again from an earlier picture, 3 to 6 s back, as it does when the speed is back to normal.
 	useEffect(() => {
+		let jumpedAt = -Infinity;
 		const handleKeyDown = ({keyCode, repeat}: KeyboardEvent) => {
 			const [player, video] = [apiRef.current, getVideo()];
 			if (!player || !video) return;
 			if (keyCode === REWIND || keyCode === FAST_FORWARD) {
 				// Goes on as long as the key is held.
+				if (repeat && performance.now() - jumpedAt < HELD_JUMP_MS) return;
+				jumpedAt = performance.now();
 				player.jump(keyCode === REWIND ? -JUMP_SECONDS : JUMP_SECONDS);
 				player.showControls();
 				return;
