@@ -193,6 +193,19 @@ describe('about', () => {
 		expect(status()).toMatch(/^The server answers/);
 	});
 
+	test('OK pressed again while a slow server answers does not start over', async () => {
+		await openAbout();
+		getServerVersion.mockClear();
+		getServerVersion.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve('4.0.1'), 3000)));
+		for (let i = 0; i < 4; i++) {
+			testAgain();
+			await settle(800);
+		}
+		await settle(10 * 1000);
+		expect(getServerVersion).toHaveBeenCalledTimes(1);
+		expect(status()).toMatch(/^The server answers/);
+	});
+
 	test('does not wait for ever', async () => {
 		getServerVersion.mockReturnValue(new Promise(() => {}));
 		await openAbout();

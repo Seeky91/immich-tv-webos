@@ -1,3 +1,4 @@
+import {useCallback} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {APIError} from '../api/client';
 import {useRepository} from '../domain/RepositoryContext';
@@ -25,9 +26,11 @@ export function useServerCheck() {
 		refetchOnWindowFocus: false,
 		refetchOnReconnect: false,
 	});
+	// One at a time: started over at each press, a slow server would never be given the time to answer.
+	const check = useCallback(() => refetch({cancelRefetch: false}), [refetch]);
 	const outcome = () => {
 		if (error instanceof APIError && error.isUnexpectedAnswer) return t('authNotImmich');
 		return error ? presentError(error) : t('settingsTestPassed', {ms: data?.ms ?? 0});
 	};
-	return {serverVersion: data?.version, status: isFetching ? t('settingsTesting') : outcome(), check: refetch};
+	return {serverVersion: data?.version, status: isFetching ? t('settingsTesting') : outcome(), check};
 }
