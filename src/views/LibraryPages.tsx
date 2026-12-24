@@ -12,26 +12,46 @@ import {useStoreValue} from '../utils/valueStore';
 const VIDEOS: SearchQuery = {type: 'videos'};
 const ARCHIVE: TimelineScope = {kind: 'archive'};
 
-// No timeline of videos on the server, hence no date rail here. Nor a slideshow, which leaves videos out.
-export const VideosPage: React.FC<PageProps> = ({onBack, contentWidth}) => {
+interface SearchPageProps extends PageProps {
+	/** Keeps its identity between two renders. */
+	query: SearchQuery;
+	title: string;
+	empty: string;
+	hasSlideshow?: boolean;
+}
+
+/** What a search finds, under a title and how many there are. The server has no timeline of it, hence no date rail. */
+const SearchPage: React.FC<SearchPageProps> = ({query, title, empty, hasSlideshow, onBack, contentWidth}) => {
 	const t = useT();
-	const {groups, isLoading, error, refetch} = useSearch(VIDEOS);
+	const {groups, isLoading, error, refetch} = useSearch(query);
 	const count = useMemo(() => groups.reduce((sum, group) => sum + group.count, 0), [groups]);
 	return (
 		<AssetGridView
-			title={t('videos')}
-			subtitle={count >= METADATA_SEARCH_LIMIT ? t('videosLatest', {count}) : t('itemCount', {count})}
+			title={title}
+			subtitle={t(count >= METADATA_SEARCH_LIMIT ? 'latestItems' : 'itemCount', {count})}
 			groups={groups}
-			hasSlideshow={false}
+			hasSlideshow={hasSlideshow}
 			isLoading={isLoading}
 			error={error}
 			onRetry={refetch}
 			isEmpty={groups.length === 0}
-			emptyText={t('videosEmpty')}
+			emptyText={empty}
 			onBack={onBack}
 			contentWidth={contentWidth}
 		/>
 	);
+};
+
+export const PlacePage: React.FC<PageProps & {city: string}> = ({city, ...page}) => {
+	const t = useT();
+	const query = useMemo<SearchQuery>(() => ({type: 'city', value: city}), [city]);
+	return <SearchPage {...page} query={query} title={city} empty={t('placeEmpty')} />;
+};
+
+// No slideshow, which leaves videos out.
+export const VideosPage: React.FC<PageProps> = (page) => {
+	const t = useT();
+	return <SearchPage {...page} query={VIDEOS} title={t('videos')} empty={t('videosEmpty')} hasSlideshow={false} />;
 };
 
 export const RecentPage: React.FC<PageProps> = (page) => {

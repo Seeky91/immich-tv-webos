@@ -1,10 +1,9 @@
 import React from 'react';
 import AlbumView from './AlbumView';
-import {ArchivePage, RecentPage, VideosPage} from './LibraryPages';
+import {ArchivePage, PlacePage, RecentPage, VideosPage} from './LibraryPages';
 import PeoplePage from './PeoplePage/PeoplePage';
 import PersonPage from './PersonPage';
 import PlacesPage from './PlacesPage';
-import PlaceView from './PlaceView';
 import type {DetailView, PageProps} from '../types/navigation';
 
 interface DetailPageProps extends PageProps {
@@ -24,7 +23,7 @@ export function DetailPage({detail, onOpenDetail, ...page}: DetailPageProps): Re
 		case 'places':
 			return <PlacesPage {...page} onOpenDetail={onOpenDetail} />;
 		case 'place':
-			return <PlaceView {...page} city={detail.city} />;
+			return <PlacePage {...page} city={detail.city} />;
 		case 'videos':
 			return <VideosPage {...page} />;
 		case 'recent':

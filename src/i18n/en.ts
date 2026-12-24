@@ -53,7 +53,7 @@ export const messages = {
 	recentlyAdded: 'Recently added',
 	archive: 'Archive',
 	videosEmpty: 'No videos yet.',
-	videosLatest: 'The latest {count}',
+	latestItems: 'The latest {count}',
 	archiveEmpty: 'The archive is empty.',
 
 	// Favorites

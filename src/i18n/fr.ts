@@ -52,7 +52,7 @@ const messages: Messages = {
 	recentlyAdded: 'Récemment ajoutés',
 	archive: 'Archive',
 	videosEmpty: 'Aucune vidéo pour l’instant.',
-	videosLatest: 'Les {count} plus récentes',
+	latestItems: 'Les {count} plus récentes',
 	archiveEmpty: 'L’archive est vide.',
 
 	// Favorites
