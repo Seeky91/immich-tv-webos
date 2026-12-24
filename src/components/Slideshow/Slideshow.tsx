@@ -41,14 +41,23 @@ const PLAY_PAUSE_KEYCODES = new Set([415, 19, 179]);
 const Container = createSpotlightContainer({enterTo: 'default-element'});
 const swallowKey = () => {};
 
+// Chromium 68 (webOS 5) may collect a picture that nothing holds while it is being decoded: the promise never settles, and
+// the slideshow stood still.
+const underWay = new Set<HTMLImageElement>();
+
 // Decoding ahead of the swap keeps the crossfade from stuttering on the first frame.
-function preload(url: string): Promise<void> {
-	return new Promise((resolve, reject) => {
-		const img = new Image();
-		img.onload = () => (img.decode ? img.decode().then(resolve, resolve) : resolve());
-		img.onerror = reject;
-		img.src = url;
-	});
+async function preload(url: string): Promise<void> {
+	const img = new Image();
+	underWay.add(img);
+	try {
+		await new Promise<void>((resolve, reject) => {
+			img.onload = () => (img.decode ? img.decode().then(resolve, resolve) : resolve());
+			img.onerror = reject;
+			img.src = url;
+		});
+	} finally {
+		underWay.delete(img);
+	}
 }
 
 interface SlideLayerProps {

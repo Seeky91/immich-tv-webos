@@ -1,3 +1,5 @@
+import {setFlagsFromString} from 'v8';
+import {runInNewContext} from 'vm';
 import React from 'react';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {RepositoryProvider} from '../../domain/RepositoryContext';
@@ -76,6 +78,29 @@ test('loads the initial photo and advances after its display interval', async ()
 	await act(async () => { jest.advanceTimersByTime(10000); });
 	await load(preloads[1]!);
 	expect(screen.getAllByAltText('').map(image => image.getAttribute('src'))).toContain('/preview/b');
+});
+
+// Otherwise Chromium 68 never tells that it is ready, and the slideshow stands still.
+test('a picture stays in memory for as long as it is being decoded', async () => {
+	jest.useRealTimers();
+	setFlagsFromString('--expose_gc');
+	const collectGarbage = runInNewContext('gc') as () => void;
+	let picture: {deref: () => {onload: () => void} | undefined} | undefined;
+	(window.Image as unknown as jest.SpyInstance).mockRestore();
+	const {Image} = window;
+	window.Image = function DecodedForever() {
+		const image = {decode: () => new Promise(() => {})};
+		picture = new (globalThis as any).WeakRef(image);
+		return image;
+	} as unknown as typeof Image;
+	playlist.next.mockResolvedValue(photo('a'));
+	mount();
+	await waitFor(() => expect(picture).toBeDefined());
+	await act(async () => { picture!.deref()!.onload(); });
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	collectGarbage();
+	window.Image = Image;
+	expect(picture!.deref()).toBeDefined();
 });
 
 test('reports an empty playlist after the asynchronous load completes', async () => {
