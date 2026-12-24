@@ -135,7 +135,8 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 
 	/**
 	 * A check ends as the user leaves, for another view or another app. The one due on the way back would otherwise join
-	 * it, and be content with what the server said before: the arrows can hold it back for long.
+	 * it, and be content with what the server said before: the arrows can hold it back for long. So does the first reading
+	 * of a library that the other one stands in for.
 	 */
 	const stayRef = useRef<AbortController | null>(null);
 	useEffect(() => {
@@ -148,10 +149,16 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 		};
 	}, [isOnScreen, queryKey]);
 	const checkTimeline = (): Promise<TimelineData> => {
-		const own = queryClient.getQueryData<TimelineData>(queryKey);
-		if (!own) return readTimeline();
+		if (!queryClient.getQueryData<TimelineData>(queryKey) && !other) return readTimeline();
 		const {signal} = (stayRef.current = new AbortController());
-		const left = new Promise<TimelineData>((resolve) => signal.addEventListener('abort', () => resolve(queryClient.getQueryData<TimelineData>(queryKey) ?? own)));
+		const left = new Promise<TimelineData>((resolve) => {
+			signal.addEventListener('abort', () => {
+				const own = queryClient.getQueryData<TimelineData>(queryKey);
+				if (own) resolve(own);
+				// As if nothing had been asked: the other library goes on standing in for this one, and is never taken for it.
+				else void queryClient.cancelQueries({queryKey, exact: true});
+			});
+		});
 		return Promise.race([readTimeline(signal), left]);
 	};
 

@@ -701,6 +701,30 @@ describe('the photos of partners', () => {
 		expect(Math.abs(topOf(focused) - top)).toBeLessThanOrEqual(1);
 	});
 
+	test.each([
+		{isOn: false, to: 'another view'},
+		{isOn: true, to: 'another view'},
+		{isOn: false, to: 'another app'},
+	])('the user leaves for $to as the choice ($isOn) applies, and is soon back: what has changed meanwhile is there', async ({isOn, to}) => {
+		partnerPhotos.set(!isOn);
+		addPartner();
+		await openPhotos();
+		await choose('Albums');
+		act(() => partnerPhotos.set(isOn));
+		server.delay = 200;
+		await choose('Photos', 300);
+		// The server has answered it all: only the arrows hold it back.
+		await press('ArrowRight', 3);
+		await (to === 'another app' ? setForeground(false, 100) : choose('Albums', 100));
+		addPhoto('new', '2026-07-21');
+		deletePhotos('2026-07-20#3');
+		await (to === 'another app' ? setForeground(true, 100) : choose('Photos', 100));
+		await settle(3000);
+		expect(card('new')).toBeTruthy();
+		expect(card('2026-07-20#3')).toBeUndefined();
+		expect(!!card('partner0')).toBe(isOn);
+	});
+
 	test('are not among those of a photo opened before the server has answered, nor after', async () => {
 		addPartner();
 		await openPhotos();

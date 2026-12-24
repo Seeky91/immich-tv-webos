@@ -1161,6 +1161,19 @@ export const journeys = {
 		changes.remove(0);
 		await openView(tv, 'Photos');
 		await tv.expect('photo 1 to come first', async () => numbersIn(await tv.photos())[0] === 1 || numbersIn(await tv.photos()).join(' '));
+
+		// Nor does the first reading after another choice, whose photos the ones before stand in for.
+		await openSettings(tv, 'Display');
+		await tv.press('right');
+		await tv.choose('Photos from partners', 'vertically');
+		server.asked.length = 0;
+		await openView(tv, 'Photos');
+		await tv.expect('the months to be asked for', async () => server.asked.includes('/api/timeline/bucket'));
+		await openView(tv, 'Albums');
+		await tv.expectText('Garden');
+		changes.remove(1);
+		await openView(tv, 'Photos');
+		await tv.expect('photo 2 to come first', async () => numbersIn(await tv.photos())[0] === 2 || numbersIn(await tv.photos()).join(' '));
 	},
 
 	async 'changes far from the first photos'(tv, server) {
