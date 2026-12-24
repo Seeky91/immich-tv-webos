@@ -12,8 +12,9 @@ export interface VideoPlayerApi {
 	areControlsVisible: () => boolean;
 	showControls: () => void;
 	hideControls: () => void;
-	play: () => void;
-	pause: () => void;
+	/** False when it does nothing, as while the video loads. */
+	play: () => boolean;
+	pause: () => boolean;
 	jump: (seconds: number) => void;
 	getMediaState: () => {paused: boolean};
 }
@@ -106,13 +107,14 @@ TransportBar.displayName = 'TransportBar';
 
 export const VideoPlayer: React.FC<VideoPlayerProps> = ({src, onControlsAvailable, onError, onInfo, isCovered, apiRef}) => {
 	const sourceRef = useRef<HTMLSourceElement>(null);
+	// Reached through its source: Sandstone's getVideoNode() returns its Media component, not the node.
+	const getVideo = () => sourceRef.current?.parentElement as HTMLVideoElement | null | undefined;
 
 	// Neither React nor Sandstone unloads the element on unmount: a video left while it is still
 	// loading would stay alive, player included. Without a source, load() drops everything and
-	// reports no error. The element is reached through its source: Sandstone's getVideoNode() returns
-	// its Media component, not the node.
+	// reports no error.
 	useEffect(() => {
-		const video = sourceRef.current?.parentElement as HTMLVideoElement | null | undefined;
+		const video = getVideo();
 		return () => {
 			if (!video) return;
 			video.textContent = '';
@@ -120,23 +122,32 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({src, onControlsAvailabl
 		};
 	}, []);
 
+	// The element is the same for the videos that follow one another.
+	useEffect(() => {
+		const video = getVideo();
+		if (video) video.autoplay = true;
+	}, [src]);
+
 	// Sandstone only hears the media keys of the remote once its bar has been opened. And it winds a video by changing its
 	// speed: webOS then starts again from an earlier picture, 3 to 6 s back, as it does when the speed is back to normal.
 	useEffect(() => {
 		const handleKeyDown = ({keyCode, repeat}: KeyboardEvent) => {
-			const player = apiRef.current;
-			// Held, a jump goes on as long as the key is.
-			if (!player || (repeat && keyCode !== REWIND && keyCode !== FAST_FORWARD)) return;
-			const isPaused = player.getMediaState().paused;
-			if (keyCode === PLAY || (keyCode === PLAY_PAUSE && isPaused)) {
-				player.play();
+			const [player, video] = [apiRef.current, getVideo()];
+			if (!player || !video) return;
+			if (keyCode === REWIND || keyCode === FAST_FORWARD) {
+				// Goes on as long as the key is held.
+				player.jump(keyCode === REWIND ? -JUMP_SECONDS : JUMP_SECONDS);
+				player.showControls();
 				return;
 			}
-			if (keyCode === PAUSE || keyCode === PLAY_PAUSE) player.pause();
-			else if (keyCode === REWIND) player.jump(-JUMP_SECONDS);
-			else if (keyCode === FAST_FORWARD) player.jump(JUMP_SECONDS);
-			else return;
-			player.showControls();
+			if (repeat || (keyCode !== PLAY && keyCode !== PAUSE && keyCode !== PLAY_PAUSE)) return;
+			let plays = keyCode === PLAY || (keyCode === PLAY_PAUSE && player.getMediaState().paused);
+			if (!(plays ? player.play() : player.pause())) {
+				// The video loads: it starts by itself once it is ready, unless it is told not to.
+				plays = keyCode === PLAY || (keyCode === PLAY_PAUSE && !video.autoplay);
+				video.autoplay = plays;
+			}
+			if (!plays) player.showControls();
 		};
 		window.addEventListener('keydown', handleKeyDown);
 		return () => window.removeEventListener('keydown', handleKeyDown);

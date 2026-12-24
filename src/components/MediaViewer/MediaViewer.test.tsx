@@ -269,6 +269,20 @@ describe('media keys of the remote, on a video whose bar has never been opened',
 		expect(play).toHaveBeenCalled();
 	});
 
+	// Sandstone refuses both until then. The element starts by itself if it says so once it is ready.
+	test.each([['Pause', PAUSE], ['one key for both', PLAY_PAUSE]])('%s keeps a video that loads from starting, until Play; the next one starts', (_, key) => {
+		const {rerender} = render(viewer(2));
+		expect(video()!.autoplay).toBe(true);
+		press(key);
+		expect(video()!.autoplay).toBe(false);
+		expect(isBarOpen()).toBe(true);
+		press(key === PAUSE ? PLAY : key);
+		expect(video()!.autoplay).toBe(true);
+		press(key);
+		rerender(viewer(3));
+		expect(video()!.autoplay).toBe(true);
+	});
+
 	test('fast forward held goes on jumping; a held Pause acts once', () => {
 		openVideo(0);
 		for (const reached of [10, 20, 30]) {
