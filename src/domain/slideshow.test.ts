@@ -256,6 +256,80 @@ describe('createSlideshowPlaylist', () => {
 		jest.useRealTimers();
 	});
 
+	describe('with a server that takes its time', () => {
+		beforeEach(() => jest.useFakeTimers());
+		afterEach(() => jest.useRealTimers());
+
+		const after = <T,>(seconds: number, value: T) => new Promise<T>((resolve) => { setTimeout(() => resolve(value), seconds * 1000); });
+		const slowPlaylist = (order: SlideshowOrder, scope: TimelineScope, fetchMonth: jest.Mock, searchRandomImages = jest.fn(), start: TimelineAsset | null = null) =>
+			createSlideshowPlaylist({
+				order,
+				start,
+				repository: {searchRandomImages} as unknown as PhotoRepository,
+				timeline: {scope, allBuckets: months.map((timeBucket) => ({timeBucket, count: 3})), fetchMonth},
+				assets: [],
+			});
+		// As the slideshow does: one more try some time after each failure.
+		const show = async (playlist: SlideshowPlaylist, count: number, seconds: number) => {
+			const shown: string[] = [];
+			let isOver = false;
+			void (async () => {
+				while (!isOver && shown.length < count) {
+					const asset = await playlist.next().catch(() => after(10, null));
+					if (asset) shown.push(asset.id);
+				}
+			})();
+			await jest.advanceTimersByTimeAsync(seconds * 1000);
+			isOver = true;
+			return shown;
+		};
+		const ids = (timeBuckets: string[]) => timeBuckets.flatMap(monthImages).map((asset) => asset.id);
+
+		test.each([40, 75])('in order, months that take %s s are all shown, in order', async (seconds) => {
+			const fetchMonth = jest.fn((timeBucket: string) => after(seconds, [{timeBucket, assets: monthImages(timeBucket), count: 3}]));
+			expect(await show(slowPlaylist('sequential', MAIN_TIMELINE, fetchMonth), 18, 900)).toEqual(ids(months));
+			// The next ones are asked for a little ahead by then.
+			expect(fetchMonth.mock.calls.length).toBeLessThanOrEqual(2 * months.length);
+		});
+
+		test('from a photo whose month comes after the next one, only what follows it is shown', async () => {
+			const fetchMonth = jest.fn((timeBucket: string) => after(timeBucket === months[0] ? 60 : 1, [{timeBucket, assets: monthImages(timeBucket), count: 3}]));
+			const [, start, last] = monthImages(months[0]!);
+			const shown = await show(slowPlaylist('sequential', MAIN_TIMELINE, fetchMonth, undefined, start), 17, 300);
+			expect(shown[0]).toBe(start!.id);
+			expect(shown.slice().sort()).toEqual([start!.id, last!.id, ...ids(months.slice(1))].sort());
+		});
+
+		test('shuffled here, their photos are all shown, each one once', async () => {
+			const fetchMonth = jest.fn((timeBucket: string) => after(40, [{timeBucket, assets: monthImages(timeBucket), count: 3}]));
+			expect((await show(slowPlaylist('shuffle', sharedAlbum, fetchMonth), 18, 60)).sort()).toEqual(ids(months).sort());
+		});
+
+		test('shuffled by the server, a draw that comes late is shown', async () => {
+			const searchRandomImages = jest.fn(() => after(40, [image('r1'), image('r2')]));
+			expect(await show(slowPlaylist('shuffle', MAIN_TIMELINE, jest.fn(), searchRandomImages), 2, 60)).toEqual(['r1', 'r2']);
+		});
+
+		test('in order, a month refused or that never comes is passed over', async () => {
+			const fetchMonth = jest.fn((timeBucket: string) => {
+				if (timeBucket === months[1]) return Promise.reject(new Error('502'));
+				return after(timeBucket === months[3] ? 1e6 : 1, [{timeBucket, assets: monthImages(timeBucket), count: 3}]);
+			});
+			expect(await show(slowPlaylist('sequential', MAIN_TIMELINE, fetchMonth), 12, 100)).toEqual(ids([months[0]!, months[2]!, months[4]!, months[5]!]));
+			expect(fetchMonth).toHaveBeenCalledTimes(6);
+		});
+
+		test('a server that says nothing is asked for one month at a time, and shown as soon as it answers', async () => {
+			let answers = false;
+			const fetchMonth = jest.fn((timeBucket: string) => after(answers ? 1 : 1e6, [{timeBucket, assets: monthImages(timeBucket), count: 3}]));
+			const playlist = slowPlaylist('sequential', MAIN_TIMELINE, fetchMonth);
+			expect(await show(playlist, 1, 600)).toEqual([]);
+			expect(fetchMonth.mock.calls.length).toBeLessThanOrEqual(16);
+			answers = true;
+			expect(await show(playlist, 4, 60)).toHaveLength(4);
+		});
+	});
+
 	test.each(['main', 'recent'] as const)('%s without the photos of partners is shuffled here: the server would draw among them too', async (kind) => {
 		const fetchMonth = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets: monthImages(timeBucket), count: 3}]));
 		const shown = await drain(albumShuffle(fetchMonth, {kind, withPartners: false}), months.length * 3);

@@ -10,12 +10,33 @@ type BatchSource = () => Promise<TimelineAsset[] | null>;
 
 /** How long the slideshow waits for the server, or for a photo: without any answer, nothing else would make it go on. */
 export const SLIDESHOW_DEADLINE_MS = 30 * 1000;
+// How long an answer that is late may still serve.
+const LATE_ANSWER_MS = 4 * SLIDESHOW_DEADLINE_MS;
 
 const HISTORY_LIMIT = 500;
 const RANDOM_BATCH_SIZE = 50;
 const SHUFFLED_MONTHS_PER_BATCH = 6;
 
 const isImage = (asset: TimelineAsset) => asset.type === 'IMAGE';
+
+/**
+ * Past its deadline a batch is a failure, for it may never come, and the next attempt asks for the one after it. If it was
+ * only late, it is given then, first.
+ */
+function withLateBatches(pull: BatchSource): BatchSource {
+	let expected: ReturnType<BatchSource>[] = [];
+	const forget = (batch: ReturnType<BatchSource>) => {
+		expected = expected.filter((other) => other !== batch);
+	};
+	return async () => {
+		const asked = pull();
+		expected.push(asked);
+		asked.catch(() => forget(asked));
+		const first = await withDeadline(SLIDESHOW_DEADLINE_MS, () => Promise.race(expected.map((batch) => batch.then((assets) => ({batch, assets})))));
+		forget(first.batch);
+		return first.assets;
+	};
+}
 
 /** Endless image sequence with a bounded back-history, fed batch by batch from a source. */
 export class SlideshowPlaylist {
@@ -133,12 +154,11 @@ function timelineSource(buckets: TimelineBucket[], fetchMonth: (timeBucket: stri
 		if (!buckets.length || monthsWithoutImages > buckets.length) return null;
 		const bucket = buckets[index % buckets.length]!;
 		index++;
+		// Only for the first month, which may come after the second one.
+		const lastShown = skipThrough;
+		skipThrough = undefined;
 		let assets = (await fetchMonth(bucket.timeBucket)).flatMap((group) => group.assets);
-		if (skipThrough) {
-			const at = assets.findIndex((asset) => asset.id === skipThrough);
-			if (at >= 0) assets = assets.slice(at + 1);
-			skipThrough = undefined;
-		}
+		if (lastShown) assets = assets.slice(assets.findIndex((asset) => asset.id === lastShown) + 1);
 		monthsWithoutImages = assets.some(isImage) ? 0 : monthsWithoutImages + 1;
 		return assets;
 	};
@@ -151,6 +171,7 @@ function shuffledTimelineSource({allBuckets, fetchMonth}: SlideshowTimelineSourc
 	let months: TimelineBucket[] = [];
 	let unseen: TimelineAsset[] = [];
 	let hasImages = true;
+	const awaited = new Set<string>();
 	return async () => {
 		if (!months.length && !unseen.length) {
 			// A full lap without a single image: the scope only holds videos.
@@ -158,17 +179,20 @@ function shuffledTimelineSource({allBuckets, fetchMonth}: SlideshowTimelineSourc
 			months = shuffled(allBuckets);
 			hasImages = false;
 		}
-		// A month that fails is left out until the next lap, unless there is nothing else to show.
+		// A month that fails is left out until the next lap, unless there is nothing else to show. One that is late is drawn
+		// from as soon as it comes, once even if the next lap has asked for it again.
 		let failure: unknown = null;
-		const loaded = await Promise.all(
-			months.splice(0, SHUFFLED_MONTHS_PER_BATCH).map(({timeBucket}) =>
-				fetchMonth(timeBucket).catch((error: unknown): DayGroup[] => {
-					failure = error;
-					return [];
-				})
-			)
-		);
-		unseen = shuffled(unseen.concat(loaded.flatMap((groups) => groups.flatMap((group) => group.assets)).filter(isImage)));
+		const fail = (error: unknown) => {
+			failure = error;
+		};
+		const answers = months.splice(0, SHUFFLED_MONTHS_PER_BATCH).map(({timeBucket}) => {
+			awaited.add(timeBucket);
+			return fetchMonth(timeBucket).then((groups) => {
+				if (awaited.delete(timeBucket)) unseen = unseen.concat(groups.flatMap((group) => group.assets).filter(isImage));
+			}, fail);
+		});
+		await withDeadline(SLIDESHOW_DEADLINE_MS, () => Promise.all(answers)).catch(fail);
+		unseen = shuffled(unseen);
 		if (unseen.length || failure) hasImages = true;
 		if (!unseen.length && failure) throw failure;
 		return unseen.splice(0, RANDOM_BATCH_SIZE);
@@ -176,10 +200,10 @@ function shuffledTimelineSource({allBuckets, fetchMonth}: SlideshowTimelineSourc
 }
 
 function randomSource(repository: PhotoRepository, scope: RandomScope): BatchSource {
-	return async () => {
-		const batch = await withDeadline(SLIDESHOW_DEADLINE_MS, (signal) => repository.searchRandomImages(scope, RANDOM_BATCH_SIZE, signal));
+	return withLateBatches(async () => {
+		const batch = await withDeadline(LATE_ANSWER_MS, (signal) => repository.searchRandomImages(scope, RANDOM_BATCH_SIZE, signal));
 		return batch.length ? batch : null;
-	};
+	});
 }
 
 function shuffleSource(repository: PhotoRepository, timeline: SlideshowTimelineSource): BatchSource {
@@ -233,8 +257,8 @@ interface PlaylistOptions extends SlideshowSource {
 export function createSlideshowPlaylist({order, start, repository, timeline, assets}: PlaylistOptions): SlideshowPlaylist {
 	let source: BatchSource;
 	if (timeline) {
-		const fetchMonth = (timeBucket: string) => withDeadline(SLIDESHOW_DEADLINE_MS, () => timeline.fetchMonth(timeBucket));
-		if (order === 'sequential') source = timelineSource(timeline.allBuckets, fetchMonth, start);
+		const fetchMonth = (timeBucket: string) => withDeadline(LATE_ANSWER_MS, () => timeline.fetchMonth(timeBucket));
+		if (order === 'sequential') source = withLateBatches(timelineSource(timeline.allBuckets, fetchMonth, start));
 		else source = shuffleSource(repository, {...timeline, fetchMonth});
 	} else {
 		source = listSource(assets, start ? assets.findIndex((asset) => asset.id === start.id) : -1, order);
