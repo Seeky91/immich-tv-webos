@@ -823,6 +823,26 @@ describe('photos deleted on the server while the app is open', () => {
 		expect(focused()).toBe('search-field');
 	});
 
+	test('leave it although the user has left the app during a check, which the arrows held back, and is soon back', async () => {
+		const setForeground = async (isForeground: boolean) => {
+			jest.spyOn(document, 'visibilityState', 'get').mockReturnValue(isForeground ? 'visible' : 'hidden');
+			act(() => void document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
+			await settle();
+		};
+		await openSearch();
+		await searchFor('snow');
+		await press('ArrowRight');
+		await setForeground(false);
+		await setForeground(true);
+		expect(search).toHaveBeenCalledTimes(2);
+		await setForeground(false);
+		deletePhotos('b');
+		await setForeground(true);
+		await settle(3000);
+		expect(shown()).toEqual(['c', 'a']);
+		expect(focused()).toBe('c');
+	});
+
 	test.each([
 		['the start of the page', false, 'search-field'],
 		['the way to look further', true, 'search-remove-filter'],

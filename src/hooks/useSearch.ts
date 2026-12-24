@@ -1,5 +1,5 @@
-import {useMemo} from 'react';
-import {useQuery, useQueryClient, type QueryKey} from '@tanstack/react-query';
+import {useEffect, useMemo} from 'react';
+import {focusManager, useQuery, useQueryClient} from '@tanstack/react-query';
 import {ASSETS_QUERY_CONFIG, CHECK_DEADLINE_MS, REFRESH_INTERVAL_MS, REFRESH_ON_RETURN, useLastFailure, useRepositoryQuery} from './queryConfig';
 import {useIsOnScreen} from './useIsOnScreen';
 import {APIError} from '../api/client';
@@ -56,8 +56,17 @@ export const useCanSearchByText = (): boolean =>
 export function useSearchResults(search: PhotoSearch | null, number: number) {
 	const repository = useRepository();
 	const queryClient = useQueryClient();
-	const queryKey: QueryKey = ['search-results', number];
+	const queryKey = useMemo(() => ['search-results', number], [number]);
 	const isLong = (queryClient.getQueryData<SearchResults>(queryKey)?.assets.length ?? 0) > LONG_LIST;
+	// A check ends as the user leaves the app: the one due on the way back would otherwise join it, and be content with
+	// what the server said before.
+	useEffect(
+		() =>
+			focusManager.subscribe((isInForeground) => {
+				if (!isInForeground) void queryClient.cancelQueries({queryKey, predicate: ({state}) => state.data !== undefined});
+			}),
+		[queryClient, queryKey]
+	);
 	return useLastFailure(
 		useQuery({
 			queryKey,
