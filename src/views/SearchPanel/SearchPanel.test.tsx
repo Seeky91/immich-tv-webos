@@ -323,6 +323,16 @@ describe('the focus as photos come in', () => {
 		expect(focused()).toBe('b');
 	});
 
+	test('typed with the pointer: the first photo has it all the same', async () => {
+		await openSearch();
+		mockTyped = 'snow';
+		Spotlight.setPointerMode(true);
+		fireEvent.click(field());
+		fireEvent.click(screen.getByText('validate'));
+		await answer();
+		expect(focused()).toBe('b');
+	});
+
 	test('stays where the user has taken it meanwhile', async () => {
 		await openSearch();
 		await choose('Snow');

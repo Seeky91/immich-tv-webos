@@ -14,6 +14,8 @@ const BACK_BUTTON = '[data-leaves-page]';
 export class Visit {
 	private isDue = true;
 	private hasHeldFocus = false;
+	/** What keeps the focus until the content comes, if anything does. */
+	private starterId: string | null = null;
 
 	constructor(readonly containerId: string, private readonly isOverView: boolean) {}
 
@@ -24,9 +26,10 @@ export class Visit {
 	/** Moves the focus into the view, which has something to give it to, unless the user has taken it elsewhere. */
 	enter(target: string | HTMLElement = this.containerId): void {
 		if (!this.isDue) return;
-		this.isDue = false;
+		const isWaiting = isFocusLost() || this.isFocusWaiting();
+		this.stay();
 		// Typed around ReactNode, but Spotlight deals in DOM nodes at runtime.
-		if (isFocusLost() || this.isFocusWaiting()) Spotlight.focus(target as string);
+		if (isWaiting) Spotlight.focus(target as string);
 	}
 
 	/**
@@ -36,6 +39,7 @@ export class Visit {
 	 */
 	private isFocusWaiting(): boolean {
 		const focused = document.activeElement;
+		if (this.starterId) return this.isStarter(focused);
 		if (focused?.matches(BACK_BUTTON)) return true;
 		return this.isOverView ? !this.hasHeldFocus && !!focused?.closest(MENU) : !!focused?.closest(MENU_ENTRY);
 	}
@@ -43,13 +47,27 @@ export class Visit {
 	/** The focus is in the view. On anything but the way out, it goes where the user takes it from now on. */
 	hold(focused: Element): void {
 		this.hasHeldFocus = true;
-		if (!focused.matches(BACK_BUTTON)) this.isDue = false;
+		if (!focused.matches(BACK_BUTTON) && !this.isStarter(focused)) this.stay();
 	}
 
-	/** What had the focus made way for a new try: the focus is due to what comes in. */
-	waitForContent(): void {
+	private isStarter(element: Element | null): boolean {
+		return !!this.starterId && element?.getAttribute('data-spotlight-id') === this.starterId;
+	}
+
+	/**
+	 * What is on its way is due the focus: what had it made way for a new try, or keeps it meanwhile if it is given here.
+	 * From there, wherever it goes is the user's choice.
+	 */
+	waitForContent(starterId: string | null = null): void {
 		this.isDue = true;
 		this.hasHeldFocus = false;
+		this.starterId = starterId;
+	}
+
+	/** The focus is where the user wants it: nothing that comes in takes it. */
+	stay(): void {
+		this.isDue = false;
+		this.starterId = null;
 	}
 
 	/** Gives the focus to what is left in the view if nothing has it, or to the menu for want of anything. */

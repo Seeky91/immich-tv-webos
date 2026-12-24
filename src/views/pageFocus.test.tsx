@@ -60,7 +60,7 @@ const focused = () => {
 // What can have the focus on the page on top, or in the menu.
 const control = (name: string) => {
 	const all = Array.from(document.querySelectorAll<HTMLElement>(`.${spottableClass}`)).filter((element) => !element.closest('.behind'));
-	const found = all.find((element) => element.getAttribute('aria-label') === name || textOf(element).startsWith(name)) ?? all.find((element) => textOf(element).includes(name));
+	const found = all.find((element) => [element.getAttribute('aria-label'), element.getAttribute('data-asset-id')].includes(name) || textOf(element).startsWith(name)) ?? all.find((element) => textOf(element).includes(name));
 	if (!found) throw new Error(`no ${name} among ${all.map(textOf).join(', ')}`);
 	return found;
 };
@@ -169,6 +169,51 @@ describe('a view of the menu, still loading', () => {
 		focus('Search');
 		await release();
 		expect(focused()).toBe('Search');
+	});
+});
+
+describe('a search, still loading', () => {
+	const FIELD = 'Sunset';
+	const searchFor = async () => {
+		await open('Search');
+		hold();
+		await choose('Sunset');
+		expect(focused()).toBe(FIELD);
+	};
+
+	test('the photos take the focus from the field, but not from the menu, where the user has gone', async () => {
+		await searchFor();
+		await release();
+		expect(focused()).toBe('photo-1');
+
+		hold();
+		await choose('Clear');
+		await choose('Snow');
+		focus('Search');
+		await release();
+		expect(focused()).toBe('Search');
+	});
+
+	test('it fails, Try again has the focus, then the field until the photos come in', async () => {
+		await searchFor();
+		server.isDown = true;
+		await release();
+		await settle(10000);
+		expect(focused()).toBe('Try again');
+		server.isDown = false;
+		hold();
+		await choose('Try again');
+		expect(focused()).toBe(FIELD);
+		await release();
+		expect(focused()).toBe('photo-1');
+	});
+
+	test('chosen again in the menu, it gives the focus back to the photo that had it', async () => {
+		await searchFor();
+		await release();
+		focus('photo-2');
+		await choose('Search');
+		expect(focused()).toBe('photo-2');
 	});
 });
 

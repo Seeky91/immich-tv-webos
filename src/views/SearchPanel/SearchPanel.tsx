@@ -1,5 +1,6 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
 import Button from '@enact/sandstone/Button';
+import Spotlight from '@enact/spotlight';
 import {SlideshowButton} from '../../components/HeaderButton/HeaderButton';
 import {OptionPills} from '../../components/OptionPills/OptionPills';
 import {PhotoGrid, type PhotoGridHandle} from '../../components/PhotoGrid';
@@ -7,12 +8,12 @@ import {QueryStateView} from '../../components/QueryStateView';
 import {SearchField} from '../../components/SearchField/SearchField';
 import {groupAssetsByDay, newestFirst, UNDATED} from '../../domain/transforms';
 import type {DayGroup, TimelineAsset} from '../../domain/types';
-import {useFocusOnVisit} from '../../hooks/useFocusOnVisit';
+import {VisitContext} from '../../hooks/useFocusOnVisit';
 import {textSearchProblem, useCanSearchByText, useSearchResults} from '../../hooks/useSearch';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
 import {useT} from '../../i18n';
 import type {RoutePanelProps} from '../../types/navigation';
-import {createSpotlightContainer, focusIfLost, forceFocus, isFocusLost} from '../../utils/spotlight';
+import {createSpotlightContainer, focusIfLost, forceFocus} from '../../utils/spotlight';
 import {chipSpotlightId, FILTER_KINDS, FilterChip} from './FilterChip';
 import {FilterPanel} from './FilterPanel';
 import {filterKey, filterLabel, toPhotoSearch, withFilter, type Filter, type FilterKind} from './filters';
@@ -60,28 +61,26 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth, openedDetail, onO
 	}, [assets, isByRelevance]);
 	const resultsId = `search-results-${number}-${sort}`;
 
-	useFocusOnVisit(true, startId);
-	// The field has gone, once the server has said that it is of no use.
+	const visit = useContext(VisitContext);
+	// What there is to go to: the start of the page, or the photos found once they are there. Then what is left, if these
+	// all go, or if the field does: the server may say later that it is of no use.
+	const focusTarget = !search ? startId : isLoading || error ? null : groups.length ? resultsId : filters.length ? REMOVE_FILTER_ID : startId;
 	useEffect(() => {
-		if (!canSearchByText) focusIfLost(startId);
-	}, [canSearchByText, startId]);
+		if (!visit || !focusTarget) return;
+		visit.enter(focusTarget);
+		focusIfLost(focusTarget);
+	}, [visit, focusTarget]);
 
-	// Where the focus is as a search starts. The photos found take it from there, or from nowhere: anywhere else, the user
-	// has moved it.
-	const waitingAtRef = useRef<string | null>(null);
-	const focusTarget = !search || isLoading || error ? null : groups.length ? resultsId : filters.length ? REMOVE_FILTER_ID : startId;
-	useEffect(() => {
-		if (!focusTarget) return;
-		const waitingAt = waitingAtRef.current;
-		const isWaiting = !!waitingAt && document.activeElement?.getAttribute('data-spotlight-id') === waitingAt;
-		waitingAtRef.current = null;
-		if (isWaiting || isFocusLost()) forceFocus(focusTarget);
-	}, [number, focusTarget]);
-
-	const describe = useCallback((description: string) => {
-		waitingAtRef.current = description ? FIELD_ID : null;
-		setCriteria((current) => ({...current, text: description, number: nextNumber()}));
-	}, []);
+	const describe = useCallback(
+		(description: string) => {
+			// Typed with the pointer, which would keep the focus from the photos.
+			Spotlight.setPointerMode(false);
+			if (description) visit?.waitForContent(FIELD_ID);
+			else visit?.stay();
+			setCriteria((current) => ({...current, text: description, number: nextNumber()}));
+		},
+		[visit]
+	);
 	const chooseIdea = useCallback(
 		(description: string) => {
 			forceFocus(FIELD_ID);
@@ -101,10 +100,12 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth, openedDetail, onO
 			forceFocus(chipSpotlightId(kind));
 			setOpenFilter(null);
 			if (filterKey(filter) === filterKey(filters.find((other) => other.kind === kind))) return;
-			waitingAtRef.current = chipSpotlightId(kind);
-			setCriteria((current) => ({...current, filters: withFilter(current.filters, kind, filter), number: nextNumber()}));
+			const next = withFilter(filters, kind, filter);
+			if (text || next.length) visit?.waitForContent(chipSpotlightId(kind));
+			else visit?.stay();
+			setCriteria((current) => ({...current, filters: next, number: nextNumber()}));
 		},
-		[filters]
+		[text, filters, visit]
 	);
 	const lastFilter = filters[filters.length - 1];
 	const removeLastFilter = useCallback(() => lastFilter && applyFilter(lastFilter.kind, null), [applyFilter, lastFilter]);
@@ -115,6 +116,12 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth, openedDetail, onO
 		setCriteria({...NOTHING, number: nextNumber()});
 		setSort('relevance');
 	}, [startId]);
+	// Try again goes away with the focus.
+	const tryAgain = useCallback(() => {
+		forceFocus(startId);
+		visit?.waitForContent(startId);
+		retry();
+	}, [startId, visit, retry]);
 	useWebOSKeys({onBack: search && !isTyping && !openFilter && !openedDetail ? leaveResults : undefined});
 
 	const gridRef = useRef<PhotoGridHandle>(null);
@@ -165,7 +172,7 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth, openedDetail, onO
 						isLoading={isLoading}
 						error={error}
 						isEmpty={!count}
-						onRetry={retry}
+						onRetry={tryAgain}
 						loadingText={t('searchLoading')}
 						errorText={problem ? t(problem === 'off' ? 'searchTextOff' : 'searchTextFailed') : undefined}
 						emptyText={
