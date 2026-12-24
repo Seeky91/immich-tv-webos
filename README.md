@@ -30,7 +30,7 @@
 - 🔍 **Full-screen viewer** — date, time and place at a glance, controls that fade away to leave the photo alone, and a rotate button for sideways shots (a local viewing preference: nothing is written to your server).
 - 🎞️ **Slideshow** — from any photo, album or place: crossfades, shuffle, adjustable interval, and the TV screen saver stays away while it runs.
 - 📁 **Albums and places** — every album, and every city your photos were taken in, each with its own timeline.
-- 🔎 **Search** — Immich smart search ("street market", "dog on the beach") and the people Immich recognized.
+- 🔎 **Search** — Describe a photo ("street market", "dog on the beach"), see the best matches first or the latest ones, and keep only a person, a place, a month or a type.
 - ▶️ **Videos** — playback with TV-friendly controls.
 - 📱 **Sign in with your phone** — scan a QR code and type your credentials on your phone instead of with the remote. Pairing stays on your home network, and your password is used for one login and never stored.
 - 👥 **Several accounts** — add servers or family members and switch between them.
