@@ -4,7 +4,7 @@ import {getDirection} from '@enact/spotlight';
 import ri from '@enact/ui/resolution';
 import {Face} from '../../components/Face/Face';
 import {Glyph} from '../../components/Glyph/Glyph';
-import {formatNumber, useT} from '../../i18n';
+import {useT} from '../../i18n';
 import {createSpotlightContainer, forceFocus, SpottableDiv} from '../../utils/spotlight';
 import type {FilterOption} from './filters';
 import css from './OptionList.module.less';
@@ -38,7 +38,7 @@ interface RowProps {
 const Row: React.FC<RowProps> = React.memo(({listId, index, option, isMarked, isFace, onChoose}) => {
 	const t = useT();
 	const choose = useCallback(() => onChoose(option), [onChoose, option]);
-	const {label, count, filter} = option;
+	const {label, filter} = option;
 	const style = isFace
 		? {top: ri.scale(TOP + Math.floor(index / FACES_IN_A_ROW) * FACE_PITCH), left: ri.scale(TOP + (index % FACES_IN_A_ROW) * FACE_WIDTH)}
 		: {top: ri.scale(TOP + index * ROW_PITCH)};
@@ -55,7 +55,6 @@ const Row: React.FC<RowProps> = React.memo(({listId, index, option, isMarked, is
 		>
 			{isFace && <div className={css.face}>{filter?.kind === 'person' ? <Face personId={filter.person.id} /> : <Glyph name="profile" size={112} />}</div>}
 			<span className={css.label}>{label}</span>
-			{count !== undefined && <span className={css.count}>{formatNumber(count)}</span>}
 		</SpottableDiv>
 	);
 });

@@ -21,8 +21,6 @@ export interface FilterOption {
 	label: string;
 	/** Null: all the photos. */
 	filter: Filter | null;
-	/** How many choices it leads to, where that is told. */
-	count?: number;
 	/** What it leads to: the cities of a country, the months of a year. */
 	details?: FilterOption[];
 }
@@ -103,7 +101,7 @@ export function placeOptions(places: Place[], t: Translate): FilterOption[] {
 	const byName = Array.from(countries.values())
 		.map(({names, cities}) => {
 			const filter: Filter = {kind: 'place', countries: names};
-			return {...toOption(filter, countryLabel(names), [toOption(filter, t('filterCountry')), ...cities]), count: cities.length};
+			return toOption(filter, countryLabel(names), [toOption(filter, t('filterCountry')), ...cities]);
 		})
 		.sort((a, b) => a.label.localeCompare(b.label, language));
 	return [...byName, ...others];

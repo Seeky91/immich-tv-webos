@@ -390,7 +390,9 @@ describe('a filter', () => {
 	test('opens on what is chosen; arrows go from countries to cities and back; OK keeps the photos of one', async () => {
 		await openSearch();
 		await choose(chip('place'));
-		expect(options()).toEqual([['All places', 'France1', 'Italy2']]);
+		// Neither shown nor read out, the number of its cities: it would be taken for that of its photos.
+		expect(options()).toEqual([['All places', 'France', 'Italy']]);
+		expect(within(dialog()!).getAllByRole('option', {name: 'Italy'})).toHaveLength(1);
 		expect(focusedText()).toBe('All places');
 		await press('ArrowDown', 2);
 		expect(options()[1]).toEqual(['Whole country', 'Florence', 'Rome']);
@@ -398,7 +400,7 @@ describe('a filter', () => {
 		expect(focusedText()).toBe('Whole country');
 		await press('ArrowDown', 2);
 		await press('ArrowLeft');
-		expect(focusedText()).toBe('Italy2');
+		expect(focusedText()).toBe('Italy');
 		await press('ArrowRight');
 		await press('ArrowDown', 9);
 		expect(focusedText()).toBe('Rome');
@@ -482,7 +484,7 @@ describe('a filter', () => {
 		server.places = [place('Bodrum', 'Türkiye'), place('Izmir', 'Turkey'), place('Kars', 'Turkey'), place('Atlantis', null)];
 		await openSearch();
 		await choose(chip('place'));
-		expect(options()).toEqual([['All places', 'Turkey3', 'Atlantis']]);
+		expect(options()).toEqual([['All places', 'Turkey', 'Atlantis']]);
 		await press('ArrowDown');
 		expect(options()[1]).toEqual(['Whole country', 'Bodrum', 'Izmir', 'Kars']);
 		fireEvent.click(document.activeElement!);
@@ -499,7 +501,7 @@ describe('a filter', () => {
 		server.places = [place('Ghent', 'Belgium'), place('Cairo', 'Egypt'), place('Berlin', 'Germany'), place('Madrid', 'Spain')];
 		await openSearch();
 		await choose(chip('place'));
-		expect(options()[0]).toEqual(['Tous les lieux', 'Allemagne1', 'Belgique1', 'Égypte1', 'Espagne1']);
+		expect(options()[0]).toEqual(['Tous les lieux', 'Allemagne', 'Belgique', 'Égypte', 'Espagne']);
 	});
 
 	test('filters add up, and the last one chosen is taken away in one press when nothing matches', async () => {
@@ -572,8 +574,8 @@ describe('a filter', () => {
 		await press('ArrowDown');
 		server.places = [place('Aachen', 'Belgium'), ...server.places];
 		await settle(2 * TWO_MINUTES);
-		expect(options()[0]).toEqual(['All places', 'France1', 'Italy2']);
-		expect(focusedText()).toBe('France1');
+		expect(options()[0]).toEqual(['All places', 'France', 'Italy']);
+		expect(focusedText()).toBe('France');
 	});
 
 	test('hundreds of choices: only those around the screen are mounted, and the one in focus is in view', async () => {
