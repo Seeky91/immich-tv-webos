@@ -8,6 +8,9 @@ export const monthKey = (isoDate: string): string => isoDate.slice(0, 7);
 /** The date that places a photo in its timeline. */
 export const timelineDate = (asset: TimelineAsset): string => asset.addedAt ?? asset.localDateTime;
 
+/** The `timeBucket` of photos shown in one block, without a date above them. */
+export const UNDATED = '';
+
 // Day buckets are sorted by `order`; within-day order is preserved from the input array
 // (Immich pre-sorts album assets by its `order` preference, so insertion order is already correct).
 export function groupAssetsByDay(assets: TimelineAsset[], order: AssetOrder = 'desc'): DayGroup[] {

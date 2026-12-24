@@ -2,7 +2,7 @@ import {useMemo} from 'react';
 import ri from '@enact/ui/resolution';
 import {calculateJustifiedLayout} from '../utils/justifiedLayout';
 import type {JustifiedLayoutResult} from '../utils/justifiedLayout';
-import {ROW_HEIGHTS_PX, GRID_GAP_PX, GRID_HORIZONTAL_PADDING_PX, BUCKET_HEADER_HEIGHT_PX, BUCKET_HEADER_MARGIN_PX} from '../utils/constants';
+import {ROW_HEIGHTS_PX, GRID_GAP_PX, GRID_HORIZONTAL_PADDING_PX, headerHeightOf} from '../utils/constants';
 import {thumbnailSize} from '../utils/settings';
 import {useStoreValue} from '../utils/valueStore';
 import type {TimelineBucket, DayGroup} from '../domain/types';
@@ -22,7 +22,7 @@ interface UseTimelineLayoutOptions {
 
 export const useTimelineLayout = ({allBuckets, loadedMonths, loadedGroups, viewportWidth}: UseTimelineLayoutOptions) => {
 	const rowHeight = ri.scale(ROW_HEIGHTS_PX[useStoreValue(thumbnailSize)]);
-	const headerBlock = ri.scale(BUCKET_HEADER_HEIGHT_PX) + ri.scale(BUCKET_HEADER_MARGIN_PX);
+	const headerBlock = ri.scale(headerHeightOf());
 
 	const layoutMap = useMemo(() => {
 		const map = new Map<string, JustifiedLayoutResult>();
@@ -45,10 +45,10 @@ export const useTimelineLayout = ({allBuckets, loadedMonths, loadedGroups, viewp
 	const heightMap = useMemo(() => {
 		const map = new Map<string, number>();
 		for (const [timeBucket, layout] of layoutMap) {
-			map.set(timeBucket, headerBlock + layout.totalHeight);
+			map.set(timeBucket, ri.scale(headerHeightOf(timeBucket)) + layout.totalHeight);
 		}
 		return map;
-	}, [layoutMap, headerBlock]);
+	}, [layoutMap]);
 
 	// Frozen estimate for unloaded months, mirroring the Immich web client: assume 3:2 assets
 	// with a 0.7 packing factor, plus one header. Depending only on the count and the size of the grid

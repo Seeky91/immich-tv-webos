@@ -12,13 +12,14 @@ import {useTimelineLayout} from '../../hooks/useTimelineLayout';
 import {focusTimelineViewport, useTimelineViewportFocus} from '../../hooks/useTimelineViewportFocus';
 import {useT} from '../../i18n';
 import {createSpotlightContainer, isFocusLost} from '../../utils/spotlight';
+import {UNDATED} from '../../domain/transforms';
 import type {JustifiedLayoutResult} from '../../utils/justifiedLayout';
 import {
-	BUCKET_HEADER_HEIGHT_PX,
 	DATE_SCRUBBER_WIDTH_PX,
 	FAILED_NOTICE_HEIGHT_PX,
 	GRID_INSET_LEFT_PX,
 	GRID_INSET_RIGHT_PX,
+	headerHeightOf,
 } from '../../utils/constants';
 import type {Timeline} from '../../hooks/useTimeline';
 import type {DayGroup, TimelineAsset, TimelineBucket} from '../../domain/types';
@@ -90,7 +91,7 @@ const DayGroupContent: React.FC<DayGroupContentProps> = React.memo(({group, layo
 	);
 	return (
 		<>
-			<DateHeader timeBucket={group.timeBucket} />
+			{group.timeBucket === UNDATED ? <div className={css.undated} /> : <DateHeader timeBucket={group.timeBucket} />}
 			<div className={css.assetsGrid} style={layout ? {height: layout.totalHeight} : undefined}>
 				{group.assets.slice(firstCard, endCard).map((asset, offset) => (
 					<AssetCard key={asset.id} asset={asset} onSelect={onSelect} style={cardStyles?.[firstCard + offset]} />
@@ -200,7 +201,7 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 	// drop focus. Only events write it, never render, so no update can clobber another.
 	const [scroll, setScroll] = useState<ScrollPosition>({top: 0, geometry, focusedDay: null, isFocusElsewhere: false});
 	const {focusedDay, isFocusElsewhere} = scroll;
-	const headerHeight = ri.scale(BUCKET_HEADER_HEIGHT_PX);
+	const headerHeight = ri.scale(headerHeightOf(dayGroups[0]?.timeBucket));
 	const scrollTop = useMemo(() => {
 		if (scroll.geometry === geometry || isNewStart(scroll.geometry, geometry, scroll.top, headerHeight)) return scroll.top;
 		const anchored = anchoredScrollTop(scroll.geometry, geometry, scroll.top, viewportHeight, dayToKeep(scroll, scroll.geometry, geometry));

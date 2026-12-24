@@ -3,6 +3,7 @@ import {act, renderHook} from '@testing-library/react';
 import {useTimelineLayout} from './useTimelineLayout';
 import {calculateJustifiedLayout} from '../utils/justifiedLayout';
 import {ROW_HEIGHTS_PX} from '../utils/constants';
+import {UNDATED} from '../domain/transforms';
 import {thumbnailSize} from '../utils/settings';
 import type {DayGroup, TimelineAsset, TimelineBucket} from '../domain/types';
 
@@ -29,6 +30,13 @@ const render = (loadedGroups: DayGroup[], width = 1640) =>
 	renderHook((props) => useTimelineLayout(props), {
 		initialProps: {allBuckets: [] as TimelineBucket[], loadedMonths: new Map<string, DayGroup[]>(), loadedGroups, viewportWidth: width},
 	});
+
+test('photos in no order of date only have the room of a ring above them, not that of a heading', () => {
+	const groups = [group(UNDATED, [1.5, 0.67]), group('2026-03-15', [1.5, 0.67])];
+	const {heightMap, layoutMap} = render(groups).result.current;
+	const above = groups.map(({timeBucket}) => heightMap.get(timeBucket)! - layoutMap.get(timeBucket)!.totalHeight);
+	expect(above).toEqual([ri.scale(32), ri.scale(152)]);
+});
 
 describe('useTimelineLayout layoutMap', () => {
 	test('produces, for each loaded group, the same layout as a fresh justified layout', () => {
