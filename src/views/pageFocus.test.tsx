@@ -264,6 +264,20 @@ describe('what had the focus is gone', () => {
 		await choose('Back');
 		expect(focused()).toBe('Ana');
 	});
+
+	test('every photo of a place, while one is on the whole screen: it stays there until Back', async () => {
+		await open('Explore', 'Lisbon');
+		await choose('photo-1');
+		const viewer = () => document.querySelector('[data-spotlight-id="media-viewer-stage"]');
+		server.photos = [];
+		await comeBack();
+		expect(viewer()).toBeTruthy();
+		fireEvent.keyDown(document.activeElement!, {key: 'GoBack', keyCode: 461});
+		fireEvent.keyUp(document.activeElement!, {key: 'GoBack', keyCode: 461});
+		await settle();
+		expect(viewer()).toBeNull();
+		expect(focused()).toBe('Back');
+	});
 });
 
 describe('a library without a photo', () => {
