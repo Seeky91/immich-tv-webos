@@ -506,6 +506,61 @@ describe('a request refused during the visit', () => {
 		expect(unreachable.current.validationError).toBe('');
 	});
 
+	test('several refusals at once make a single check; the next one, a new check', async () => {
+		let answer: () => void = () => {};
+		const result = await openAndGetRefused(() => new Promise((resolve) => { answer = () => resolve({}); }));
+		mockValidate.mockClear();
+		const getRefused = () => act(async () => { await result.current.repository!.getAlbums().catch(() => {}); });
+		await getRefused();
+		await getRefused();
+		expect(mockValidate).not.toHaveBeenCalled();
+		await act(async () => answer());
+
+		mockValidate.mockResolvedValueOnce(null);
+		await getRefused();
+		expect(result.current.repository).toBeNull();
+	});
+
+	test('a check left without an answer does not hold back the next ones for ever', async () => {
+		jest.useFakeTimers();
+		try {
+			seed([a]);
+			const {result} = renderHook(() => useAccounts());
+			await act(() => jest.advanceTimersByTimeAsync(10));
+			global.fetch = jest.fn(async () => ({ok: false, status: 401, statusText: '', text: async () => ''})) as unknown as typeof fetch;
+			const getRefused = () => act(async () => { await result.current.repository!.getAlbums().catch(() => {}); });
+			mockValidate.mockImplementationOnce(() => new Promise(() => {})).mockResolvedValueOnce(null);
+			await getRefused();
+			expect(result.current.repository).not.toBeNull();
+			await act(() => jest.advanceTimersByTimeAsync(31 * 1000));
+			await getRefused();
+			expect(result.current.repository).toBeNull();
+			expect(result.current.refusedAccountId).toBe('a');
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	test('the check ends with the account, and says nothing of the next one', async () => {
+		const {validateAuth: realValidate} = jest.requireActual('../api/ImmichRepository');
+		seed([a, b]);
+		const {result} = renderHook(() => useAccounts());
+		await waitFor(() => expect(result.current.repository).not.toBeNull());
+		const checks: AbortSignal[] = [];
+		global.fetch = jest.fn((url: string, {signal}: {signal: AbortSignal}) => {
+			if (!url.endsWith('/users/me')) return Promise.resolve({ok: false, status: 401, statusText: '', text: async () => ''});
+			checks.push(signal);
+			return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))));
+		}) as unknown as typeof fetch;
+		mockValidate.mockImplementationOnce(realValidate);
+		await act(async () => { await Promise.all([1, 2, 3].map(() => result.current.repository!.getAlbums().catch(() => {}))); });
+		expect(checks.map(({aborted}) => aborted)).toEqual([false]);
+		await act(async () => result.current.switchTo('b'));
+		expect(checks.map(({aborted}) => aborted)).toEqual([true]);
+		expect(result.current).toMatchObject({activeAccountId: 'b', refusedAccountId: null, validationError: ''});
+		expect(result.current.repository).not.toBeNull();
+	});
+
 	test('is ignored once another account is being opened', async () => {
 		let confirmEnd: () => void = () => {};
 		const result = await openAndGetRefused(() => new Promise((resolve) => { confirmEnd = () => resolve(null); }));

@@ -398,16 +398,16 @@ export class ImmichRepository implements PhotoRepository {
 }
 
 // The user a session or a key belongs to; null when the server refuses it.
-export async function validateAuth(client: APIClient): Promise<AuthenticatedUser | null> {
+export async function validateAuth(client: APIClient, signal?: AbortSignal): Promise<AuthenticatedUser | null> {
 	try {
-		return await fetchCurrentUser(client);
+		return await fetchCurrentUser(client, signal);
 	} catch (error) {
 		if (error instanceof APIError && error.status === 401) return null;
 		throw error;
 	}
 }
 
-export async function fetchCurrentUser(client: APIClient): Promise<AuthenticatedUser> {
-	const user = await client.fetch<AuthenticatedUser | null>('/users/me');
+export async function fetchCurrentUser(client: APIClient, signal?: AbortSignal): Promise<AuthenticatedUser> {
+	const user = await client.fetch<AuthenticatedUser | null>('/users/me', {signal});
 	return {id: user?.id, email: user?.email};
 }

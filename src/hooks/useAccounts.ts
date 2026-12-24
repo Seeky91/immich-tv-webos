@@ -17,8 +17,10 @@ import {
 	type AccountsStore,
 } from '../utils/accountsStore';
 import {translate} from '../i18n';
+import {withDeadline} from '../utils/deadline';
 import {randomId} from '../utils/uuid';
 import {makeAuthErrorMessage} from './_authHelpers';
+import {CHECK_DEADLINE_MS} from './queryConfig';
 import type {PairedAccountResult} from '../pairing/types';
 
 const accountToConfig = (acc: Account): UserCredentialsConfig | ApiKeyConfig => {
@@ -103,13 +105,18 @@ export const useAccounts = () => {
 
 	const open = useCallback(
 		(account: Account, opening: number) => {
-			const config = accountToConfig(account);
-			// A single refused request doesn't prove the session is over: only close it if the server confirms.
+			let isChecking = false;
+			// A single refused request doesn't prove the session is over: only close it if the server confirms. One check
+			// at a time, by the same client: it ends as the account is left, and its own refusal comes here too.
 			const handleUnauthorized = async () => {
-				const isRefused = await validateAuth(new APIClient(config)).then(user => !user, () => false);
+				if (isChecking) return;
+				isChecking = true;
+				const isRefused = await withDeadline(CHECK_DEADLINE_MS, signal => validateAuth(client, signal)).then(user => !user, () => false);
+				isChecking = false;
 				if (isRefused && opening === openingRef.current) refuse(account);
 			};
-			setRepository(new ImmichRepository(new APIClient(config, handleUnauthorized), account.userId));
+			const client = new APIClient(accountToConfig(account), handleUnauthorized);
+			setRepository(new ImmichRepository(client, account.userId));
 			setActiveAccountId(account.id);
 			setSessionId(opening);
 			setValidationError('');
