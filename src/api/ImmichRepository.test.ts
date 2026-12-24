@@ -26,7 +26,7 @@ describe('ImmichRepository people', () => {
 		const fetch = jest.fn().mockResolvedValue({people, hasNextPage: true});
 		const result = await repoWithFetch(fetch).getPeople();
 		expect(result).toEqual(people.filter(({isHidden}) => !isHidden).map(({id, name}) => ({id, name})));
-		expect(fetch.mock.calls).toEqual([['/people?page=1&size=500']]);
+		expect(fetch.mock.calls).toEqual([['/people?page=1&size=500', {signal: undefined}]]);
 	});
 
 	test('reads every page when asked for everyone, and shows once someone who moved between two', async () => {
@@ -37,6 +37,17 @@ describe('ImmichRepository people', () => {
 		});
 		expect(await repoWithFetch(fetch).getPeople({all: true})).toEqual([{id: 'a', name: 'Alice'}, {id: 'b', name: ''}, {id: 'c', name: ''}]);
 		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
+	// Chromium 53 cannot interrupt a request: nothing more is asked once it is answered.
+	test('stops between two pages when nobody waits for the others any more', async () => {
+		const reading = new AbortController();
+		const fetch = jest.fn(async () => {
+			reading.abort();
+			return {people: [], hasNextPage: true};
+		});
+		await expect(repoWithFetch(fetch).getPeople({all: true, signal: reading.signal})).rejects.toThrow();
+		expect(fetch.mock.calls).toEqual([['/people?page=1&size=500', {signal: reading.signal}]]);
 	});
 });
 

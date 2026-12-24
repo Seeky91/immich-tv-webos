@@ -13,7 +13,7 @@ export interface PhotoRepository {
 	getAlbum(albumId: string): Promise<AlbumDetails>;
 
 	/** The first ones only, or everyone. Those with a name come before the others. */
-	getPeople(options?: {all: boolean}): Promise<Person[]>;
+	getPeople(options?: {all: boolean; signal?: AbortSignal}): Promise<Person[]>;
 
 	getPlaces(): Promise<Place[]>;
 

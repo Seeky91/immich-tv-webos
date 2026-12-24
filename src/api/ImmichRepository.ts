@@ -212,15 +212,17 @@ export class ImmichRepository implements PhotoRepository {
 		};
 	}
 
-	public async getPeople({all} = {all: false}): Promise<Person[]> {
+	public async getPeople({all, signal}: {all: boolean; signal?: AbortSignal} = {all: false}): Promise<Person[]> {
 		const people = new Map<string, Person>();
 		for (let page = 1; page <= (all ? PEOPLE_MAX_PAGES : 1); page++) {
-			const response = await this.client.fetch<PeopleResponse>(`/people?page=${page}&size=${PEOPLE_PAGE_SIZE}`);
+			const response = await this.client.fetch<PeopleResponse>(`/people?page=${page}&size=${PEOPLE_PAGE_SIZE}`, {signal});
 			// Someone named between two pages can be on both.
 			for (const {id, name, isHidden} of response.people) {
 				if (!isHidden) people.set(id, {id, name: name.trim()});
 			}
 			if (!response.hasNextPage) break;
+			// Chromium 53 cannot interrupt a request, but the next one would start.
+			if (signal?.aborted) throw new APIError('Nobody waits for this list any more');
 		}
 		return Array.from(people.values());
 	}

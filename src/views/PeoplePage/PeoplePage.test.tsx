@@ -43,7 +43,7 @@ async function open(people: Person[], known?: Person[]) {
 	everyone = people;
 	const queryClient = new QueryClient();
 	if (known) queryClient.setQueryData(['people'], known);
-	render(
+	const view = render(
 		<QueryClientProvider client={queryClient}>
 			<RepositoryProvider repository={{getPeople, faceUrl: (id: string) => `/face/${id}`} as unknown as PhotoRepository}>
 				<Page spotlightId="page-0" isOnTop>
@@ -53,6 +53,7 @@ async function open(people: Person[], known?: Person[]) {
 		</QueryClientProvider>
 	);
 	await settle();
+	return view;
 }
 
 beforeEach(() => {
@@ -71,7 +72,7 @@ afterEach(() => {
 
 test('asks for everyone, those with a name first, and gives the focus to the first', async () => {
 	await open([...crowd(0, 2), {id: 'p7', name: 'Zoe'}]);
-	expect(getPeople).toHaveBeenCalledWith({all: true});
+	expect(getPeople).toHaveBeenCalledWith(expect.objectContaining({all: true}));
 	expect(mounted()).toEqual([7, 0, 1]);
 	expect(focused()).toBe('people-p7');
 	expect(screen.getByText('No name')).toBeTruthy();
@@ -143,6 +144,28 @@ test('says that there is no one, or that the server is down, without losing the 
 	);
 	await settle(10000);
 	expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Try again'}));
+});
+
+test('the reading of a long list stops with the page, and starts again with it', async () => {
+	getPeople.mockReturnValue(new Promise(() => {}));
+	const {unmount} = await open([], crowd(9, 0));
+	const {signal} = getPeople.mock.calls[0]![0];
+	expect(signal.aborted).toBe(false);
+	unmount();
+	expect(signal.aborted).toBe(true);
+	await open([], crowd(9, 0));
+	expect(getPeople).toHaveBeenCalledTimes(2);
+});
+
+test.each([[500, 'at once', 0], [501, 'after a while only', 5]])('coming back, %i people are read again %s', async (count, _, minutes) => {
+	await open(crowd(count, 0));
+	await settle(1000);
+	getPeople.mockClear();
+	await comeBack();
+	expect(getPeople).toHaveBeenCalledTimes(minutes ? 0 : 1);
+	await settle(minutes * 60 * 1000);
+	await comeBack();
+	expect(getPeople).toHaveBeenCalled();
 });
 
 test('the rest of a long list does not come: those already there stay, and Try again, under them, gets it', async () => {

@@ -1,6 +1,10 @@
-/** The answer to a request that nobody waits for on screen: past the time it is given, it is a failure like another. */
-export async function withDeadline<T>(ms: number, request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+/**
+ * The answer to a request that nobody waits for on screen: past the time it is given, it is a failure like another.
+ * `isLeft` lets it go before, if nobody wants it any more.
+ */
+export async function withDeadline<T>(ms: number, request: (signal: AbortSignal) => Promise<T>, isLeft?: AbortSignal): Promise<T> {
 	const controller = new AbortController();
+	isLeft?.addEventListener('abort', () => controller.abort());
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const deadline = new Promise<never>((_, reject) => {
 		timer = setTimeout(() => {
