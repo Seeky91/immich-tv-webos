@@ -12,6 +12,9 @@ export interface TimelineData {
 	loaded: ReadonlyMap<string, LoadedMonth>;
 }
 
+/** As after a first import, under Recently added: 30,000 photos are an answer of 6 MB. */
+const HUGE_MONTH = 10000;
+
 /** Loaded, but the index has said otherwise since: its photos stay until they are read again. */
 export function isOutOfDate({buckets, loaded}: TimelineData, timeBucket: string): boolean {
 	const month = loaded.get(timeBucket);
@@ -20,14 +23,19 @@ export function isOutOfDate({buckets, loaded}: TimelineData, timeBucket: string)
 
 /**
  * The months to read before a fresh index can be shown. The loaded months on screen, whatever their count says: a photo
- * added and another deleted leave it as it was. And at the start of the timeline, the new months that come in above.
+ * added and another deleted leave it as it was. Only a huge one has to have another count. And at the start of the
+ * timeline, the new months that come in above.
  */
 export function monthsToRead({buckets, loaded}: TimelineData, freshBuckets: TimelineBucket[], onScreen: string[]): string[] {
 	const isKnown = (timeBucket: string) => buckets.some((bucket) => bucket.timeBucket === timeBucket);
 	const isAtStart = !!buckets[0] && onScreen.includes(buckets[0].timeBucket);
+	const isWorthReading = ({timeBucket, count}: TimelineBucket) => {
+		const month = loaded.get(timeBucket);
+		return !!month && onScreen.includes(timeBucket) && (count <= HUGE_MONTH || count !== month.indexCount);
+	};
 	return freshBuckets
-		.map(({timeBucket}) => timeBucket)
-		.filter((timeBucket, index) => (loaded.has(timeBucket) && onScreen.includes(timeBucket)) || (isAtStart && index < onScreen.length && !isKnown(timeBucket)));
+		.filter((bucket, index) => isWorthReading(bucket) || (isAtStart && index < onScreen.length && !isKnown(bucket.timeBucket)))
+		.map(({timeBucket}) => timeBucket);
 }
 
 /** The timeline under a fresh index, with the months read since. The other loaded months stay as they are. */
