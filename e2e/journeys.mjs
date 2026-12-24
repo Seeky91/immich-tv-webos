@@ -975,6 +975,20 @@ export const journeys = {
 		await tv.expect('photo 1 to come first', async () => numbersIn(await tv.photos())[0] === 1 || numbersIn(await tv.photos()).join(' '));
 	},
 
+	async 'leaving Photos during a check'(tv, server) {
+		await openPhotos(tv, server);
+		// The months are asked for before the change, and the arrows of the way to Albums and back put off their showing.
+		server.delays.set('/timeline/bucket?', 300);
+		server.asked.length = 0;
+		await tv.leaveAndComeBack();
+		await tv.expect('the months to be asked for', async () => server.asked.includes('/api/timeline/bucket'));
+		await openView(tv, 'Albums');
+		await tv.expectText('Garden');
+		changes.remove(0);
+		await openView(tv, 'Photos');
+		await tv.expect('photo 1 to come first', async () => numbersIn(await tv.photos())[0] === 1 || numbersIn(await tv.photos()).join(' '));
+	},
+
 	async 'changes far from the first photos'(tv, server) {
 		await openPhotos(tv, server);
 		await tv.hold('down', 2500);
