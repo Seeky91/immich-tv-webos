@@ -327,11 +327,14 @@ describe('while the next photo is on its way', () => {
 		fireEvent.keyDown(window, {key, keyCode});
 		await wait(0);
 	};
-	const open = async () => {
+	const start = async () => {
 		const photos = ['a', 'b', 'c', 'd'].map(photo);
 		(createSlideshowPlaylist as jest.Mock).mockReturnValue(new SlideshowPlaylist(() => Promise.resolve(photos)));
 		mount();
 		await wait(0);
+	};
+	const open = async () => {
+		await start();
 		await show('a');
 		expect(front()).toBe('/preview/a');
 	};
@@ -400,6 +403,62 @@ describe('while the next photo is on its way', () => {
 		await press('ArrowLeft', 37);
 		await show('b');
 		expect(front()).toBe('/preview/b');
+	});
+
+	describe('Left, with nothing before the one on screen', () => {
+		beforeEach(() => { mockIsOsdVisible = false; });
+
+		test('then a pause: the one on screen stays', async () => {
+			await open();
+			await wait(12);
+			await press('ArrowLeft', 37);
+			await press('Pause', 19);
+			await show('b');
+			expect(front()).toBe('/preview/a');
+			await press('Pause', 19);
+			await wait(10);
+			await show('b');
+			expect(front()).toBe('/preview/b');
+		});
+
+		test('then Right: none is left out', async () => {
+			await open();
+			await wait(12);
+			await press('ArrowLeft', 37);
+			await press('ArrowRight', 39);
+			await show('b');
+			expect(front()).toBe('/preview/b');
+		});
+
+		test('twice after Right: the slideshow goes on', async () => {
+			await open();
+			await press('ArrowRight', 39);
+			await wait(12);
+			await press('ArrowLeft', 37);
+			await press('ArrowLeft', 37);
+			await show('a');
+			expect(front()).toBe('/preview/a');
+			await wait(10);
+			await show('b');
+			expect(front()).toBe('/preview/b');
+		});
+
+		test('not even the first one yet: it still comes', async () => {
+			await start();
+			await press('ArrowLeft', 37);
+			await show('a');
+			expect(front()).toBe('/preview/a');
+			expect(screen.queryByText('No photos to show.')).toBeNull();
+		});
+	});
+
+	test('Left takes back one of the presses of Right, on the first photo too', async () => {
+		mockIsOsdVisible = false;
+		await open();
+		for (let i = 0; i < 3; i++) await press('ArrowRight', 39);
+		await press('ArrowLeft', 37);
+		await show('c');
+		expect(front()).toBe('/preview/c');
 	});
 
 	test('a pause does not hold back the one the user asked for', async () => {

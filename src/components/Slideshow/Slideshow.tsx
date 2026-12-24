@@ -243,21 +243,19 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 	useEffect(() => holdScreenSaver(), []);
 
 	const handleExit = useCallback(() => onExit(current), [onExit, current]);
-	const askFor = useCallback(
-		(pick: () => Promise<TimelineAsset | null>) => {
-			if (current && isUnderWayRef.current && automaticRef.current === generationRef.current) {
-				// The one that comes by itself isn't there yet: the user goes from the one on screen. It is still due if that leads
-				// nowhere, before the first photo.
-				playlist.returnTo(current.id);
-				void advance(() => pick().then((asset) => asset ?? playlist.next()));
-			} else {
-				void advance(pick);
-			}
+	const turn = useCallback(
+		(way: 'next' | 'previous') => {
+			// The one that comes by itself isn't there yet: the user goes from the one on screen.
+			const from = isUnderWayRef.current && automaticRef.current === generationRef.current ? current?.id : undefined;
+			// What is on its way must not be given up for nothing.
+			if (way === 'previous' && !playlist.hasPrevious(from)) return;
+			if (from) playlist.returnTo(from);
+			void advance(() => playlist[way]());
 		},
 		[advance, playlist, current]
 	);
-	const handleNext = useCallback(() => askFor(() => playlist.next()), [askFor, playlist]);
-	const handlePrevious = useCallback(() => askFor(() => playlist.previous()), [askFor, playlist]);
+	const handleNext = useCallback(() => turn('next'), [turn]);
+	const handlePrevious = useCallback(() => turn('previous'), [turn]);
 	const togglePaused = useCallback(() => {
 		const shown = upcoming ?? current;
 		// The next photo may be on its way: the one on screen stays, and that one comes once the slideshow goes on.

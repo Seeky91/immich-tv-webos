@@ -65,14 +65,24 @@ export class SlideshowPlaylist {
 	}
 
 	previous(): Promise<TimelineAsset | null> {
-		return this.position > this.dropped ? this.moveTo(this.position - 1) : Promise.resolve(null);
+		return this.hasPrevious() ? this.moveTo(this.position - 1) : Promise.resolve(null);
 	}
 
 	/** Back to a photo already given: those after it come again. */
 	returnTo(id: string): void {
+		const index = this.indexOf(id);
+		if (index >= 0) this.position = this.dropped + index;
+	}
+
+	/** Whether there is one to go back to, from this photo or else from the last one asked for. */
+	hasPrevious(id?: string): boolean {
+		return id === undefined ? this.position > this.dropped : this.indexOf(id) > 0;
+	}
+
+	private indexOf(id: string): number {
 		let index = this.position - this.dropped;
 		while (index >= 0 && this.history[index]?.id !== id) index--;
-		if (index >= 0) this.position = this.dropped + index;
+		return index;
 	}
 
 	// Moves at once, even if the photo is still on its way: the next key counts from there.
