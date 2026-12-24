@@ -1,0 +1,82 @@
+@import '../../styles/_mixins.less';
+
+.page {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	overflow: hidden;
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	height: 112px;
+	padding: 44px @page-inset-x 0;
+	white-space: nowrap;
+}
+
+.title {
+	flex-shrink: 0;
+	margin: 0 80px 0 0;
+	font-size: var(--font-display);
+	font-weight: 600;
+	line-height: 88px;
+	color: @text;
+}
+
+.notice {
+	color: @text-muted;
+	font-size: var(--font-caption);
+}
+
+.sort {
+	flex-shrink: 0;
+	margin-left: auto;
+}
+
+.filters {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	height: 96px;
+	padding: 40px @page-inset-x 0;
+}
+
+.summary {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	margin-left: auto;
+}
+
+.count {
+	margin-left: 76px;
+	color: @text-muted;
+	font-size: var(--font-caption);
+	white-space: nowrap;
+}
+
+// Photos scroll out of sight a little below the filters.
+.results {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	margin-top: 32px;
+}
+
+.photos {
+	height: 100%;
+}
+
+.empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+
+	// As in ErrorRetry.
+	> :first-child {
+		margin-bottom: 32px;
+	}
+}

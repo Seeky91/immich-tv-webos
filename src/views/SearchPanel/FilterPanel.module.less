@@ -1,0 +1,54 @@
+@import '../../styles/_mixins.less';
+
+@keyframes appear {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+// Under the chip of the filter that is open, and over all the rest of the page. The menu stays as it is.
+.scrim {
+	position: absolute;
+	z-index: 2;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background: @scrim;
+	.animation(appear 0.15s ease-out);
+}
+
+.panel {
+	position: absolute;
+	z-index: 3;
+	top: 316px;
+	display: flex;
+	border-radius: @radius-card;
+	background: @surface-raised;
+	overflow: hidden;
+}
+
+// Two columns: always as large, whatever the second one holds.
+.split {
+	width: 1720px;
+	height: 1360px;
+}
+
+.details {
+	flex: 1;
+	min-width: 0;
+	border-left: 2px solid @hairline;
+}
+
+.message {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0 64px;
+	border-left: 2px solid @hairline;
+	color: @text-muted;
+	font-size: var(--font-body);
+	line-height: 64px;
+	text-align: center;
+}

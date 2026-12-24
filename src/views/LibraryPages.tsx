@@ -1,34 +1,33 @@
 import React, {useMemo} from 'react';
-import {METADATA_SEARCH_LIMIT} from '../api/ImmichRepository';
 import {AssetGridView} from '../components/AssetGridView';
 import {TimelinePage} from '../components/TimelinePage';
-import type {TimelineScope} from '../domain/types';
-import {useSearch, type SearchQuery} from '../hooks/useSearch';
+import type {PhotoSearch, TimelineScope} from '../domain/types';
+import {useSearch} from '../hooks/useSearch';
 import {useT} from '../i18n';
 import type {PageProps} from '../types/navigation';
 import {partnerPhotos} from '../utils/settings';
 import {useStoreValue} from '../utils/valueStore';
 
-const VIDEOS: SearchQuery = {type: 'videos'};
+const VIDEOS: PhotoSearch = {type: 'VIDEO'};
 const ARCHIVE: TimelineScope = {kind: 'archive'};
 
 interface SearchPageProps extends PageProps {
 	/** Keeps its identity between two renders. */
-	query: SearchQuery;
+	search: PhotoSearch;
 	title: string;
 	empty: string;
 	hasSlideshow?: boolean;
 }
 
 /** What a search finds, under a title and how many there are. The server has no timeline of it, hence no date rail. */
-const SearchPage: React.FC<SearchPageProps> = ({query, title, empty, hasSlideshow, onBack, contentWidth}) => {
+const SearchPage: React.FC<SearchPageProps> = ({search, title, empty, hasSlideshow, onBack, contentWidth}) => {
 	const t = useT();
-	const {groups, isLoading, error, refetch} = useSearch(query);
+	const {groups, hasMore, isLoading, error, refetch} = useSearch(search);
 	const count = useMemo(() => groups.reduce((sum, group) => sum + group.count, 0), [groups]);
 	return (
 		<AssetGridView
 			title={title}
-			subtitle={t(count >= METADATA_SEARCH_LIMIT ? 'latestItems' : 'itemCount', {count})}
+			subtitle={t(hasMore ? 'latestItems' : 'itemCount', {count})}
 			groups={groups}
 			hasSlideshow={hasSlideshow}
 			isLoading={isLoading}
@@ -44,14 +43,14 @@ const SearchPage: React.FC<SearchPageProps> = ({query, title, empty, hasSlidesho
 
 export const PlacePage: React.FC<PageProps & {city: string}> = ({city, ...page}) => {
 	const t = useT();
-	const query = useMemo<SearchQuery>(() => ({type: 'city', value: city}), [city]);
-	return <SearchPage {...page} query={query} title={city} empty={t('placeEmpty')} />;
+	const search = useMemo<PhotoSearch>(() => ({city}), [city]);
+	return <SearchPage {...page} search={search} title={city} empty={t('placeEmpty')} />;
 };
 
 // No slideshow, which leaves videos out.
 export const VideosPage: React.FC<PageProps> = (page) => {
 	const t = useT();
-	return <SearchPage {...page} query={VIDEOS} title={t('videos')} empty={t('videosEmpty')} hasSlideshow={false} />;
+	return <SearchPage {...page} search={VIDEOS} title={t('videos')} empty={t('videosEmpty')} hasSlideshow={false} />;
 };
 
 export const RecentPage: React.FC<PageProps> = (page) => {

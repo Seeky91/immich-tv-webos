@@ -1,4 +1,4 @@
-import type {Album, AlbumDetails, Person, Place, RandomScope, TimelineAsset, TimelineBucket, TimelineScope} from './types';
+import type {Album, AlbumDetails, Person, PhotoSearch, Place, RandomScope, SearchResults, TimelineAsset, TimelineBucket, TimelineScope} from './types';
 
 export interface PhotoRepository {
 	/** The account is left: nothing more is asked in its name. */
@@ -17,9 +17,10 @@ export interface PhotoRepository {
 
 	getPlaces(): Promise<Place[]>;
 
-	searchSmart(query: string): Promise<TimelineAsset[]>;
-	searchByCity(city: string): Promise<TimelineAsset[]>;
-	getVideos(): Promise<TimelineAsset[]>;
+	/** Never archived photos, nor those in the trash. */
+	search(search: PhotoSearch, signal?: AbortSignal): Promise<SearchResults>;
+	/** Whether the server looks for photos from a description: its owner can turn that off. */
+	canSearchByText(): Promise<boolean>;
 	searchRandomImages(scope: RandomScope, size: number): Promise<TimelineAsset[]>;
 
 	/** "3.4.3" */

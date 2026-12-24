@@ -1,0 +1,62 @@
+@import '../../styles/_mixins.less';
+
+.home {
+	padding: 100px 0 0 @page-inset-x;
+}
+
+.heading {
+	margin: 0;
+	font-size: var(--font-title);
+	font-weight: 600;
+	line-height: 72px;
+	color: @text;
+}
+
+// As high as the people it stands in for, heading included.
+.failure {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 568px;
+	padding-right: @page-inset-x;
+}
+
+.ideas {
+	display: flex;
+	flex-wrap: wrap;
+	padding-top: 32px;
+}
+
+.idea {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	width: 790px;
+	height: 168px;
+	margin: 0 32px 32px 0;
+	padding: 0 52px;
+	border-radius: @radius-card;
+	background: @surface;
+	color: @text;
+	font-size: var(--font-body);
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+	.spottable-fill-focus();
+}
+
+.ideaIcon {
+	flex-shrink: 0;
+	color: @text-muted;
+
+	.idea:focus & {
+		color: inherit;
+	}
+}
+
+.ideaLabel {
+	margin-left: 40px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}

@@ -18,10 +18,10 @@ export const BackButton: React.FC<HeaderButtonProps> = (props) => {
 	);
 };
 
-export const SlideshowButton: React.FC<HeaderButtonProps> = (props) => {
+export const SlideshowButton: React.FC<HeaderButtonProps & {isSmall?: boolean}> = ({isSmall, ...props}) => {
 	const t = useT();
 	return (
-		<SpottableButton {...props} className={css.pill}>
+		<SpottableButton {...props} className={isSmall ? `${css.pill} ${css.small}` : css.pill}>
 			<Glyph name="play" size={56} />
 			<span className={css.label}>{t('slideshow')}</span>
 		</SpottableButton>

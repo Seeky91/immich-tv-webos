@@ -7,7 +7,7 @@ import {FloatingLayerDecorator} from '@enact/ui/FloatingLayer';
 import {platformBack} from '@enact/webos/application';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
-import type {TimelineAsset, TimelineScope} from '../domain/types';
+import type {PhotoSearch, TimelineAsset, TimelineScope} from '../domain/types';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
 import type {DetailView, RoutePanelProps} from '../types/navigation';
 import AppLayout from './AppLayout';
@@ -39,7 +39,8 @@ const repository = {
 	getBuckets: async () => [{timeBucket: '2026-03-01', count: 3}],
 	getBucketAssets: async (_: string, scope: TimelineScope) => send(scope.kind === 'album' ? scope.albumId : 'library'),
 	getAlbum: async (id: string) => ({id, albumName: `Album ${id}`, description: '', albumThumbnailAssetId: null, assetCount: 3, createdAt: '', order: 'desc', isShared: false}),
-	searchByCity: send,
+	search: async ({city}: PhotoSearch) => ({assets: await send(city!), hasMore: false}),
+	canSearchByText: async () => true,
 	getPeople: async () => send('under').then(() => [{id: 'zoe', name: 'Zoe'}, {id: 'max', name: 'Max'}]),
 	getPlaces: async () => send('under').then(() => ['Lyon', 'Oslo'].map((city) => ({city, country: null, thumbnailAssetId: 'x', photoDate: '2026-03-01'}))),
 	faceUrl: (id: string) => `/face/${id}`,

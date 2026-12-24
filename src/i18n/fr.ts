@@ -78,11 +78,42 @@ const messages: Messages = {
 	placeEmpty: 'Aucune photo pour ce lieu.',
 
 	// Search
-	searchPhotos: 'Chercher une photo',
-	searchPhotosHint: 'Décrivez-la\u00A0: «\u00A0chien sur la plage\u00A0», «\u00A0gâteau d’anniversaire\u00A0»',
-	searchStart: 'Choisissez une personne ou lancez une recherche',
+	searchDescribe: 'Décrivez une photo',
+	searchDescribeHint: 'Par exemple «\u00A0chien sur la plage\u00A0» ou «\u00A0gâteau d’anniversaire\u00A0»',
+	searchIdeas: 'Idées de recherche',
 	searchLoading: 'Recherche en cours…',
 	searchNoResults: 'Aucun résultat.',
+	searchRemoveFilter: 'Retirer «\u00A0{filter}\u00A0»',
+	searchTextOff: 'La recherche par description est désactivée sur ce serveur. Les filtres marchent sans elle.',
+	searchTextFailed: 'La reconnaissance d’images du serveur ne répond pas. Les filtres marchent sans description.',
+	resultCount: {one: '{count} résultat', other: '{count} résultats'},
+	resultCountFirst: '{count} premiers résultats',
+	searchSort: 'Trier les résultats',
+	searchSortRelevance: 'Pertinence',
+	searchSortDate: 'Date',
+
+	// Its ideas
+	ideaSunset: 'Coucher de soleil',
+	ideaBeach: 'Plage',
+	ideaSnow: 'Neige',
+	ideaBirthday: 'Anniversaire',
+	ideaCat: 'Chat',
+	ideaForest: 'Forêt',
+	ideaFireworks: 'Feu d’artifice',
+	ideaFamilyMeal: 'Repas de famille',
+
+	// Its filters
+	filterPerson: 'Personne',
+	filterPersonAny: 'Tout le monde',
+	filterPlace: 'Lieu',
+	filterPlaceAny: 'Tous les lieux',
+	filterCountry: 'Tout le pays',
+	filterDate: 'Date',
+	filterDateAny: 'Toutes les dates',
+	filterYear: 'Toute l’année',
+	filterDateNone: 'Aucune photo pour l’instant.',
+	filterType: 'Type',
+	filterTypeAny: 'Tout',
 
 	// Viewer
 	viewerRotate: 'Pivoter',

@@ -8,6 +8,9 @@ export const monthKey = (isoDate: string): string => isoDate.slice(0, 7);
 /** The date that places a photo in its timeline. */
 export const timelineDate = (asset: TimelineAsset): string => asset.addedAt ?? asset.localDateTime;
 
+// ISO dates: comparing them as plain strings is enough, and spares old engines the rules of a language.
+export const newestFirst = (a: TimelineAsset, b: TimelineAsset): number => (a.localDateTime < b.localDateTime ? 1 : a.localDateTime > b.localDateTime ? -1 : 0);
+
 /** The `timeBucket` of photos shown in one block, without a date above them. */
 export const UNDATED = '';
 

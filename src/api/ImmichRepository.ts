@@ -1,7 +1,8 @@
 import {APIError, unexpectedAnswer, type APIClient} from './client';
 import type {AuthenticatedUser, ColumnarAssetResponse, ImmichAlbum, ImmichAlbumDetails, ImmichAsset, PeopleResponse, ServerVersion} from './types';
 import type {PhotoRepository} from '../domain/PhotoRepository';
-import {MAIN_TIMELINE, type Album, type AlbumDetails, type Person, type Place, type RandomScope, type TimelineAsset, type TimelineBucket, type TimelineScope} from '../domain/types';
+import {newestFirst} from '../domain/transforms';
+import {MAIN_TIMELINE, type Album, type AlbumDetails, type Person, type PhotoSearch, type Place, type RandomScope, type SearchResults, type TimelineAsset, type TimelineBucket, type TimelineScope} from '../domain/types';
 import {toDurationSeconds} from '../utils/FormattingService';
 
 interface ImmichSearchResponse {
@@ -11,12 +12,12 @@ interface ImmichSearchResponse {
 const PEOPLE_PAGE_SIZE = 500;
 // Far beyond any library: only there so that a server that always promises more is not asked for ever.
 const PEOPLE_MAX_PAGES = 40;
-const SEARCH_PAGE_SIZE = 500;
+// The server puts all the photos in order, down to those that have nothing to do with the description.
+const SMART_SEARCH_SIZE = 500;
 // Pages are fetched sequentially and laid out in one go (neither cities nor videos have a timeline scope): keep it TV-sized.
 const METADATA_SEARCH_PAGE_SIZE = 1000;
 const METADATA_SEARCH_MAX_PAGES = 3;
-/** The most photos or videos a search by city or by type brings back. */
-export const METADATA_SEARCH_LIMIT = METADATA_SEARCH_PAGE_SIZE * METADATA_SEARCH_MAX_PAGES;
+const HOUR_MS = 60 * 60 * 1000;
 // How long the albums already received wait for the shared ones.
 const SHARED_ALBUMS_WAIT_MS = 10 * 1000;
 
@@ -57,6 +58,34 @@ function randomScopeFilter(scope: RandomScope): object {
 		case 'person':
 			return {visibility: 'timeline', personIds: [scope.personId]};
 	}
+}
+
+type OneCountrySearch = Omit<PhotoSearch, 'countries'> & {country?: string};
+
+// Archived photos stay out, as in the web client: Immich v3 and later return them unless a visibility is given.
+function searchFilter({personId, city, country, taken, type}: OneCountrySearch): object {
+	return {visibility: 'timeline', city, country, type, personIds: personId && [personId], ...(taken && takenBetween(taken))};
+}
+
+// The server compares the time in UTC, and months go by the time where the photo was taken: up to 14 hours ahead, or 12
+// behind. What comes in on top of the month or the year is left out on arrival.
+function takenBetween(taken: string): {takenAfter: string; takenBefore: string} {
+	const [year, month] = taken.split('-').map(Number) as [number, number?];
+	const start = Date.UTC(year, month ? month - 1 : 0);
+	const end = month ? Date.UTC(year, month) : Date.UTC(year + 1, 0);
+	return {takenAfter: utcMillisToIso(start - 14 * HOUR_MS), takenBefore: utcMillisToIso(end + 12 * HOUR_MS)};
+}
+
+// Each answer goes from the closest photo to the furthest, without saying how close they are.
+function inTurns(answers: SearchResults[]): TimelineAsset[] {
+	if (answers.length === 1) return answers[0]!.assets;
+	const longest = Math.max(...answers.map(({assets}) => assets.length));
+	return Array.from({length: longest}, (_, rank) => answers.flatMap(({assets}) => assets[rank] ?? [])).flat();
+}
+
+function inOrderOfDate(answers: SearchResults[]): TimelineAsset[] {
+	if (answers.length === 1) return answers[0]!.assets;
+	return answers.flatMap(({assets}) => assets).sort(newestFirst);
 }
 
 const pad2 = (n: number): string => (n < 10 ? '0' + n : '' + n);
@@ -242,36 +271,46 @@ export class ImmichRepository implements PhotoRepository {
 			.sort((a, b) => a.city.localeCompare(b.city));
 	}
 
-	// Archived photos stay out of both searches, as in the web client: Immich v3 and later return them
-	// unless a visibility is given.
-	public async searchSmart(query: string): Promise<TimelineAsset[]> {
-		const response = await this.client.fetch<ImmichSearchResponse>('/search/smart', {
+	public async search({countries, ...search}: PhotoSearch, signal?: AbortSignal): Promise<SearchResults> {
+		// The server takes one name at a time, up to v3.2.
+		const answers = await Promise.all(
+			(countries ?? [undefined]).map((country) => (search.text ? this.searchSmart({...search, country}, signal) : this.searchMetadata({...search, country}, signal)))
+		);
+		return {assets: search.text ? inTurns(answers) : inOrderOfDate(answers), hasMore: answers.some(({hasMore}) => hasMore)};
+	}
+
+	private async searchSmart({text, ...search}: OneCountrySearch, signal?: AbortSignal): Promise<SearchResults> {
+		const {assets} = await this.client.fetch<ImmichSearchResponse>('/search/smart', {
 			method: 'POST',
-			body: JSON.stringify({query, size: SEARCH_PAGE_SIZE, visibility: 'timeline'}),
+			body: JSON.stringify({query: text, ...searchFilter(search), size: SMART_SEARCH_SIZE}),
+			signal,
 		});
-		return this.searchItemsToAssets(response);
+		return {assets: this.foundAssets(assets?.items, search), hasMore: !!assets?.nextPage};
 	}
 
-	public searchByCity(city: string): Promise<TimelineAsset[]> {
-		return this.searchMetadata({city});
-	}
-
-	public getVideos(): Promise<TimelineAsset[]> {
-		return this.searchMetadata({type: 'VIDEO'});
-	}
-
-	private async searchMetadata(filter: {city: string} | {type: 'VIDEO'}): Promise<TimelineAsset[]> {
-		const assets: TimelineAsset[] = [];
+	private async searchMetadata(search: OneCountrySearch, signal?: AbortSignal): Promise<SearchResults> {
+		const found: TimelineAsset[] = [];
 		let page: string | null | undefined = '1';
 		for (let i = 0; page && i < METADATA_SEARCH_MAX_PAGES; i++) {
-			const response: ImmichSearchResponse = await this.client.fetch<ImmichSearchResponse>('/search/metadata', {
+			const {assets}: ImmichSearchResponse = await this.client.fetch<ImmichSearchResponse>('/search/metadata', {
 				method: 'POST',
-				body: JSON.stringify({...filter, page: Number(page), size: METADATA_SEARCH_PAGE_SIZE, visibility: 'timeline'}),
+				body: JSON.stringify({...searchFilter(search), page: Number(page), size: METADATA_SEARCH_PAGE_SIZE}),
+				signal,
 			});
-			assets.push(...this.searchItemsToAssets(response));
-			page = response.assets?.nextPage;
+			found.push(...this.foundAssets(assets?.items, search));
+			page = assets?.nextPage;
 		}
-		return assets;
+		return {assets: found, hasMore: !!page};
+	}
+
+	private foundAssets(items: ImmichAsset[] | undefined, {taken = ''}: OneCountrySearch): TimelineAsset[] {
+		return this.visibleAssets(items).filter(({localDateTime}) => localDateTime.startsWith(taken));
+	}
+
+	// Open to everyone, like the version. An answer without it is one that says nothing against it.
+	public async canSearchByText(): Promise<boolean> {
+		const {smartSearch} = await this.client.fetch<{smartSearch?: boolean}>('/server/features');
+		return smartSearch !== false;
 	}
 
 	public async searchRandomImages(scope: RandomScope, size: number): Promise<TimelineAsset[]> {
@@ -280,10 +319,6 @@ export class ImmichRepository implements PhotoRepository {
 			body: JSON.stringify({...randomScopeFilter(scope), type: 'IMAGE', size}),
 		});
 		return this.visibleAssets(items, scope.kind === 'recent');
-	}
-
-	private searchItemsToAssets(response: ImmichSearchResponse): TimelineAsset[] {
-		return this.visibleAssets(response.assets?.items);
 	}
 
 	private visibleAssets(items: ImmichAsset[] | undefined, isOrderedByDateAdded = false): TimelineAsset[] {

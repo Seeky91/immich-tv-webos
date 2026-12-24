@@ -107,8 +107,8 @@ async function openApp() {
 		getPeople: jest.fn(async () => [{id: 'p1', name: 'Alice'}]),
 		getPlaces: jest.fn(async () => ['Lyon', 'Oslo'].map((city) => ({city, country: null, thumbnailAssetId: 'x', photoDate: '2026-03-01'}))),
 		canOrderByDateAdded: async () => true,
-		searchByCity: jest.fn(async () => [photo]),
-		searchSmart: jest.fn(async () => [photo]),
+		search: jest.fn(async () => ({assets: [photo], hasMore: false})),
+		canSearchByText: async () => true,
 		thumbnailUrl: () => '',
 		faceUrl: () => '',
 	};
@@ -316,23 +316,25 @@ describe('what a tab keeps', () => {
 		expect(screen.getByText('2 albums')).toBeTruthy();
 	});
 
-	test('Search keeps its results behind a person, and starts afresh from the menu', async () => {
+	test('Search is as it was behind a person, and starts afresh from the menu', async () => {
 		await openApp();
 		await openTab('Search');
-		await choose(screen.getByText('Search your photos'));
+		await choose(screen.getByText('Alice'));
+		expect(isOnScreen(screen.getByText('Describe a photo'))).toBe(false);
+		await pressBack();
+		expect(isOnScreen(screen.getByText('Describe a photo'))).toBe(true);
+		expect(focused()).toBe('Alice');
+
+		await choose(screen.getByText('Describe a photo'));
 		fireEvent.click(screen.getByText('type ita'));
 		await settle();
-		await choose(screen.getByText('Alice'));
-		expect(isOnScreen(screen.getByText('photo of list'))).toBe(false);
-		await pressBack();
 		expect(isOnScreen(screen.getByText('photo of list'))).toBe(true);
-		expect(focused()).toBe('Alice');
 		// Back then undoes the search, and only after that leaves the app.
 		await pressBack();
 		expect(screen.queryByText('photo of list')).toBeNull();
 		expect(exits()).toBe(0);
 
-		await choose(screen.getByText('Search your photos'));
+		await choose(screen.getByText('Describe a photo'));
 		fireEvent.click(screen.getByText('type ita'));
 		await openTab('Photos');
 		await openTab('Search');
@@ -353,7 +355,7 @@ describe('the focus', () => {
 		['Explore', 'Alice'],
 		['Albums', 'Italy'],
 		['Favorites', 'photo of favorites'],
-		['Search', 'Search your photos'],
+		['Search', 'Describe a photo'],
 		['Settings', 'Accounts'],
 	])('%s takes it from its entry of the menu', async (label, first) => {
 		await openApp();

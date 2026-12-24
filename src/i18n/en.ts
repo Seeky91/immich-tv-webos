@@ -79,11 +79,42 @@ export const messages = {
 	placeEmpty: 'No photos found for this place.',
 
 	// Search
-	searchPhotos: 'Search your photos',
-	searchPhotosHint: 'Describe them: “dog on the beach”, “birthday cake”',
-	searchStart: 'Choose a person or search your photos',
+	searchDescribe: 'Describe a photo',
+	searchDescribeHint: 'For example “dog on the beach” or “birthday cake”',
+	searchIdeas: 'Search ideas',
 	searchLoading: 'Searching…',
 	searchNoResults: 'No results found.',
+	searchRemoveFilter: 'Remove “{filter}”',
+	searchTextOff: 'Searching by description is turned off on this server. The filters work without it.',
+	searchTextFailed: 'The server’s image recognition isn’t answering. The filters work without a description.',
+	resultCount: {one: '{count} result', other: '{count} results'},
+	resultCountFirst: 'First {count} results',
+	searchSort: 'Sort results',
+	searchSortRelevance: 'Best match',
+	searchSortDate: 'Date',
+
+	// Its ideas: an app in another language shows its own words, and sends these to the server.
+	ideaSunset: 'Sunset',
+	ideaBeach: 'Beach',
+	ideaSnow: 'Snow',
+	ideaBirthday: 'Birthday',
+	ideaCat: 'Cat',
+	ideaForest: 'Forest',
+	ideaFireworks: 'Fireworks',
+	ideaFamilyMeal: 'Family meal',
+
+	// Its filters
+	filterPerson: 'Person',
+	filterPersonAny: 'Everyone',
+	filterPlace: 'Place',
+	filterPlaceAny: 'All places',
+	filterCountry: 'Whole country',
+	filterDate: 'Date',
+	filterDateAny: 'Any date',
+	filterYear: 'Whole year',
+	filterDateNone: 'No photos yet.',
+	filterType: 'Type',
+	filterTypeAny: 'All',
 
 	// Viewer
 	viewerRotate: 'Rotate',

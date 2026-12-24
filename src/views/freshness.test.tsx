@@ -85,6 +85,7 @@ const repository = {
 		return [{city: 'Lyon', country: 'France', thumbnailAssetId: 'x', photoDate: '2026-07-20'}];
 	},
 	canOrderByDateAdded: async () => true,
+	canSearchByText: async () => true,
 	thumbnailUrl: (id: string) => `/thumbnail/${id}`,
 	previewUrl: (id: string) => `/preview/${id}`,
 	faceUrl: (id: string) => `/face/${id}`,
@@ -762,7 +763,7 @@ describe('a server that does not answer', () => {
 	test.each([
 		['Photos', [], '2026-07-20#0'],
 		['Albums', ['Albums'], 'Italy'],
-		['people to search for', ['Search'], 'Search your photos'],
+		['people to search for', ['Search'], 'Describe a photo'],
 		['the people and places of Explore', ['Explore'], 'Zoe'],
 	])('down since the start: Try again stays still, with the focus, until %s are there', async (_, way, first) => {
 		server.isDown = true;

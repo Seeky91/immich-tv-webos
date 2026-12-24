@@ -1,0 +1,44 @@
+@import '../../styles/_mixins.less';
+
+.chip {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	height: 96px;
+	margin: 0 24px 0 0;
+	padding: 0 28px 0 32px;
+	border: none;
+	border-radius: @radius-pill;
+	background: @surface;
+	color: @text-menu;
+	font-family: inherit;
+	font-size: var(--font-caption);
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+	.spottable-fill-focus();
+}
+
+.chosen:not(:focus) {
+	background: #3a3f48;
+	color: @text;
+}
+
+// Above the shade over the page (FilterPanel.module.less).
+.open {
+	position: relative;
+	z-index: 3;
+}
+
+.open:not(:focus) {
+	background: @surface-raised;
+	color: @text;
+}
+
+.label {
+	max-width: 400px;
+	margin: 0 16px 0 20px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}

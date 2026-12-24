@@ -1,4 +1,4 @@
-type AssetType = 'IMAGE' | 'VIDEO';
+export type AssetType = 'IMAGE' | 'VIDEO';
 
 export interface TimelineAsset {
 	id: string;
@@ -78,4 +78,23 @@ export interface Person {
 	id: string;
 	/** Empty until someone names them in Immich. */
 	name: string;
+}
+
+/** What to look for among the photos: they match every part of it that is given. */
+export interface PhotoSearch {
+	/** A description, for the server to compare the photos with. The closest come first; without one, the newest do. */
+	text?: string;
+	personId?: string;
+	city?: string;
+	/** All the names the server gives to one country: they changed from one version of Immich to the next. */
+	countries?: readonly string[];
+	/** 'YYYY' or 'YYYY-MM' */
+	taken?: string;
+	type?: AssetType;
+}
+
+export interface SearchResults {
+	assets: TimelineAsset[];
+	/** The server has more than those. */
+	hasMore: boolean;
 }

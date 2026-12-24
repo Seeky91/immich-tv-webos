@@ -1,0 +1,106 @@
+@import '../../styles/_mixins.less';
+
+// Sizes must match those of OptionList.tsx, which places the rows.
+.list,
+.faces {
+	position: relative;
+	flex-shrink: 0;
+	width: 856px;
+}
+
+.faces {
+	width: 1720px;
+}
+
+.scroller {
+	position: relative;
+	height: 100%;
+	overflow-x: hidden;
+	overflow-y: auto;
+	background: @surface-raised;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+.row {
+	position: absolute;
+	left: 32px;
+	right: 32px;
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+	height: 128px;
+	padding: 0 40px;
+	border-radius: @radius-card;
+	color: @text;
+	font-size: var(--font-body);
+	white-space: nowrap;
+	cursor: pointer;
+	.spottable-fill-focus();
+}
+
+.marked:not(:focus) {
+	background: rgba(255, 255, 255, 0.1);
+}
+
+.label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.count {
+	flex-shrink: 0;
+	margin-left: 24px;
+	color: @text-muted;
+	font-size: var(--font-caption);
+
+	.row:focus & {
+		color: inherit;
+	}
+}
+
+.cell {
+	position: absolute;
+	box-sizing: border-box;
+	width: 331px;
+	height: 352px;
+	padding: 24px 16px 0;
+	border-radius: @radius-card;
+	color: @text;
+	font-size: var(--font-caption);
+	line-height: 52px;
+	text-align: center;
+	white-space: nowrap;
+	cursor: pointer;
+	.spottable-fill-focus();
+
+	.label {
+		display: block;
+	}
+}
+
+.face {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 224px;
+	height: 224px;
+	margin: 0 auto 16px;
+	border-radius: 50%;
+	background: @surface;
+	color: @text;
+}
+
+.fade {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 168px;
+	background: linear-gradient(to top, @surface-raised 16%, rgba(44, 48, 55, 0));
+	pointer-events: none;
+}

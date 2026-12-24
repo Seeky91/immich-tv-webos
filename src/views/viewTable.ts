@@ -3,7 +3,7 @@ import AlbumsPanel from './AlbumsPanel';
 import ExplorePanel from './ExplorePanel/ExplorePanel';
 import FavoritesPanel from './FavoritesPanel/FavoritesPanel';
 import MainPanel from './MainPanel';
-import SearchPanel from './SearchPanel';
+import SearchPanel from './SearchPanel/SearchPanel';
 import SettingsPanel from './SettingsPanel/SettingsPanel';
 import type {LabelKey} from '../i18n';
 import type {RoutePanelProps, View} from '../types/navigation';

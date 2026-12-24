@@ -12,6 +12,8 @@ interface SearchFieldProps {
 	/** Heading and hint of the popup the text is typed in. */
 	popupTitle: string;
 	popupHint?: string;
+	/** For a page of which it is the main part. */
+	isLarge?: boolean;
 	onTypingChange?: (isTyping: boolean) => void;
 }
 
@@ -32,7 +34,7 @@ const ClearGlyph = () => (
  * Search box for a remote: it shows the current text, opens a popup to type in, and keeps a
  * one-press clear button beside it while there is text.
  */
-export const SearchField: React.FC<SearchFieldProps> = ({value, onChange, placeholder, spotlightId, popupTitle, popupHint, onTypingChange}) => {
+export const SearchField: React.FC<SearchFieldProps> = ({value, onChange, placeholder, spotlightId, popupTitle, popupHint, isLarge, onTypingChange}) => {
 	const t = useT();
 	const [isPopupOpen, setIsPopupOpen] = useState(false);
 
@@ -55,7 +57,7 @@ export const SearchField: React.FC<SearchFieldProps> = ({value, onChange, placeh
 	}, [onChange, spotlightId]);
 
 	return (
-		<div className={css.searchField}>
+		<div className={isLarge ? `${css.searchField} ${css.large}` : css.searchField}>
 			<SpottableDiv className={value ? `${css.field} ${css.filled}` : css.field} role="button" onClick={openPopup} spotlightId={spotlightId}>
 				<SearchGlyph />
 				<span className={css.text}>{value || placeholder}</span>

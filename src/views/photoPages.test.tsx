@@ -16,12 +16,12 @@ import {Page} from './Page';
 const photo = (id: string, extra: Partial<TimelineAsset> = {}): TimelineAsset => ({id, type: 'IMAGE', ratio: 1.5, localDateTime: '2019-05-04T12:00:00.000Z', durationSeconds: null, ...extra});
 const month = (timeBucket: string, count: number): TimelineBucket => ({timeBucket, count});
 
-async function open(page: React.ReactElement, buckets: TimelineBucket[], assets: TimelineAsset[]) {
+async function open(page: React.ReactElement, buckets: TimelineBucket[], assets: TimelineAsset[], hasMore = false) {
 	const getBuckets = jest.fn(async (_scope: TimelineScope) => buckets);
 	const repository = {
 		getBuckets,
 		getBucketAssets: async (timeBucket: string) => (timeBucket === buckets[0]!.timeBucket ? assets : []),
-		getVideos: async () => assets,
+		search: async () => ({assets, hasMore}),
 		thumbnailUrl: () => '',
 		faceUrl: (id: string) => `/face/${id}`,
 	} as unknown as PhotoRepository;
@@ -123,4 +123,9 @@ test('videos: by day, with neither a date rail nor a slideshow', async () => {
 	expect(texts()).toContain('1 item');
 	expect(screen.queryByRole('scrollbar')).toBeNull();
 	expect(screen.queryByRole('button', {name: /Slideshow/})).toBeNull();
+});
+
+test('videos: says when they are not all there', async () => {
+	await open(detail('videos'), [], [photo('v', {type: 'VIDEO'}), photo('w', {type: 'VIDEO'})], true);
+	expect(texts()).toContain('The latest 2');
 });

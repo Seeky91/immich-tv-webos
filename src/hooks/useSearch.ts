@@ -1,38 +1,71 @@
-import {useQuery} from '@tanstack/react-query';
 import {useMemo} from 'react';
-import {ASSETS_QUERY_CONFIG, REFRESH_ON_RETURN} from './queryConfig';
+import {useQuery, useQueryClient, type QueryKey} from '@tanstack/react-query';
+import {ASSETS_QUERY_CONFIG, CHECK_DEADLINE_MS, REFRESH_INTERVAL_MS, REFRESH_ON_RETURN, useLastFailure, useRepositoryQuery} from './queryConfig';
+import {useIsOnScreen} from './useIsOnScreen';
+import {APIError} from '../api/client';
 import {useRepository} from '../domain/RepositoryContext';
 import {groupAssetsByDay} from '../domain/transforms';
-import type {DayGroup} from '../domain/types';
+import type {DayGroup, PhotoSearch, SearchResults} from '../domain/types';
+import {withDeadline} from '../utils/deadline';
+import {arrowsAtRest} from '../utils/heldKey';
 
-export type SearchQuery = {type: 'smart' | 'city'; value: string} | {type: 'videos'};
-
-export const useSearch = (query: SearchQuery | null): {
+/** The photos of a page that a search stands for, day by day. */
+export const useSearch = (search: PhotoSearch): {
 	groups: DayGroup[];
+	hasMore: boolean;
 	isLoading: boolean;
 	error: unknown;
 	refetch: () => Promise<unknown>;
 } => {
-	const repository = useRepository();
-	const result = useQuery({
-		queryKey: ['search', query],
-		queryFn: () => {
-			switch (query!.type) {
-				case 'smart':
-					return repository.searchSmart(query!.value);
-				case 'city':
-					return repository.searchByCity(query!.value);
-				case 'videos':
-					return repository.getVideos();
-			}
-		},
-		enabled: !!query,
-		...ASSETS_QUERY_CONFIG,
-		// Asking the same words again would make the server search again, for the same photos.
-		...(query?.type !== 'smart' && REFRESH_ON_RETURN),
-	});
-
-	const groups = useMemo(() => (result.data ? groupAssetsByDay(result.data) : []), [result.data]);
-
-	return {groups, isLoading: result.isLoading, error: result.error, refetch: result.refetch};
+	const {data, isLoading, error, refetch} = useRepositoryQuery(['search', search], (r) => r.search(search), REFRESH_ON_RETURN);
+	const groups = useMemo(() => (data ? groupAssetsByDay(data.assets) : []), [data]);
+	return {groups, hasMore: !!data?.hasMore, isLoading, error, refetch};
 };
+
+/** Without the photos that the server no longer finds. What is new waits for the next search: nothing moves to make room for it. */
+export function withoutGone(known: SearchResults, found: SearchResults): SearchResults {
+	const left = new Set(found.assets.map(({id}) => id));
+	const assets = known.assets.filter(({id}) => left.has(id));
+	return assets.length === known.assets.length ? known : {...known, assets};
+}
+
+/** Why the server could not go by a description, as far as it tells. */
+export function textSearchProblem(error: unknown): 'off' | 'down' | null {
+	if (!(error instanceof APIError)) return null;
+	if (error.status === 400 && /smart search/i.test(error.detail ?? '')) return 'off';
+	// All that Immich says when the service that compares photos with a description does not answer it.
+	return error.status === 500 ? 'down' : null;
+}
+
+/** True until the server says otherwise. */
+export const useCanSearchByText = (): boolean =>
+	useRepositoryQuery(['can-search-by-text'], (r) => r.canSearchByText(), {refetchOnMount: true, gcTime: Infinity}).data ?? true;
+
+/**
+ * What the user looks for. Each search has a number of its own: the same one made again asks the server again, and
+ * nothing that comes in late can take the place of another.
+ */
+export function useSearchResults(search: PhotoSearch | null, number: number) {
+	const repository = useRepository();
+	const queryClient = useQueryClient();
+	const queryKey: QueryKey = ['search-results', number];
+	return useLastFailure(
+		useQuery({
+			queryKey,
+			queryFn: async ({signal}) => {
+				const known = queryClient.getQueryData<SearchResults>(queryKey);
+				if (!known) return repository.search(search!, signal);
+				const found = await withDeadline(CHECK_DEADLINE_MS, (deadline) => repository.search(search!, deadline));
+				await arrowsAtRest();
+				return withoutGone(known, found);
+			},
+			...ASSETS_QUERY_CONFIG,
+			...REFRESH_ON_RETURN,
+			retry: (failureCount, error) => !(search?.text && textSearchProblem(error)) && ASSETS_QUERY_CONFIG.retry(failureCount, error),
+			enabled: useIsOnScreen() && !!search,
+			staleTime: 0,
+			gcTime: 0,
+			refetchInterval: REFRESH_INTERVAL_MS,
+		})
+	);
+}

@@ -35,6 +35,8 @@ const answers: Record<string, unknown> = {
 	// Never a photo to show: a slideshow draws again.
 	'/search/random': [video],
 	'/search/metadata': {assets: {items: [video], nextPage: '2'}},
+	'/search/smart': {assets: {items: [video], nextPage: '2'}},
+	'/server/features': {smartSearch: true},
 };
 
 let status: number;
@@ -111,6 +113,11 @@ const LOADING: [string, string, string[]][] = [
 	['the photos of a slideshow', '/search/random', ['Albums', 'Italy', 'Slideshow']],
 	['the people', '/people', ['Search']],
 	['the photos of someone', '/timeline/bucket', ['Search', 'Zoe']],
+	['what a search can go by', '/server/features', ['Search']],
+	['the photos that match a description', '/search/smart', ['Search', 'Sunset']],
+	['the photos that a filter keeps, page after page', '/search/metadata', ['Search', 'Type', 'Videos']],
+	['the places to choose from', '/search/cities', ['Search', 'Place']],
+	['the months to choose from', '/timeline/buckets', ['Search', 'Date']],
 	['the places', '/search/cities', ['Explore']],
 	['the photos of a place, page after page', '/search/metadata', ['Explore', 'Lisbon']],
 	['what Explore can offer', '/server/version', ['Explore']],
