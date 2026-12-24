@@ -48,11 +48,11 @@ const OPENING_DEADLINE_MS = 30000;
 // Versions before 1.7.3 added a copy of the account at each new sign-in, and left the default on the
 // first one: a copy may hold a session still alive, the latest first. `isWanted`: an account may be left or
 // removed between two answers.
-const findSession = async (account: Account, accounts: Account[], isWanted: (candidate: Account) => boolean): Promise<Account | null> => {
+const findSession = async (account: Account, accounts: Account[], isWanted: (candidate: Account) => boolean, isLeft: AbortSignal): Promise<Account | null> => {
 	const copies = accounts.filter(a => isSameLogin(a, account) && a.accessToken !== account.accessToken);
 	for (const candidate of [account, ...copies.reverse()]) {
 		if (!isWanted(candidate)) continue;
-		const user = await validateAuth(new APIClient(accountToConfig(candidate)));
+		const user = await validateAuth(new APIClient(accountToConfig(candidate)), isLeft);
 		const found = {...account, accessToken: candidate.accessToken, userId: user?.id ?? account.userId};
 		if (user && (candidate === account || !isSomebodyElse(found, account))) return found;
 	}
@@ -76,6 +76,8 @@ export const useAccounts = () => {
 	const [validationError, setValidationError] = useState('');
 	// Numbers the openings: the answer of a server that is slow, or down, must not undo a later choice.
 	const openingRef = useRef(0);
+	// Ends what the server is being asked about a session: by the opening under way, or to check the one on screen.
+	const askingRef = useRef<AbortController | null>(null);
 	// Same for the sign-ins, and for the form opening or closing: only the last sign-in counts, as long as
 	// its form is on screen.
 	const signInRef = useRef(0);
@@ -109,9 +111,10 @@ export const useAccounts = () => {
 			// A single refused request doesn't prove the session is over: only close it if the server confirms. One check
 			// at a time, by the same client: it ends as the account is left, and its own refusal comes here too.
 			const handleUnauthorized = async () => {
-				if (isChecking) return;
+				if (isChecking || opening !== openingRef.current) return;
 				isChecking = true;
-				const isRefused = await withDeadline(CHECK_DEADLINE_MS, signal => validateAuth(client, signal)).then(user => !user, () => false);
+				const {signal: isLeft} = (askingRef.current = new AbortController());
+				const isRefused = await withDeadline(CHECK_DEADLINE_MS, signal => validateAuth(client, signal), isLeft).then(user => !user, () => false);
 				isChecking = false;
 				if (isRefused && opening === openingRef.current) refuse(account);
 			};
@@ -129,6 +132,10 @@ export const useAccounts = () => {
 	// With an account on screen (`isAppShown`), the wait has no end: it hides nothing.
 	const activate = useCallback(async (id: string | null, isAppShown: boolean) => {
 		const opening = ++openingRef.current;
+		// What was asked before counts for nothing from now on, and would hold back the question about this account: Chromium
+		// sends nothing to an address it is still waiting for.
+		askingRef.current?.abort();
+		const {signal: isLeft} = (askingRef.current = new AbortController());
 		const account = storeRef.current.accounts.find(a => a.id === id);
 		if (!id || !account) {
 			setRepository(null);
@@ -160,7 +167,7 @@ export const useAccounts = () => {
 		setValidationError('');
 		setRefusedAccountId(null);
 		try {
-			const session = await findSession(account, storeRef.current.accounts, candidate => isStillWanted() && isStored(candidate));
+			const session = await findSession(account, storeRef.current.accounts, candidate => isStillWanted() && isStored(candidate), isLeft);
 			if (!isStillWanted()) return;
 			if (!session) {
 				refuse(account);

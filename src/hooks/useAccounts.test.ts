@@ -561,6 +561,83 @@ describe('a request refused during the visit', () => {
 		expect(result.current.repository).not.toBeNull();
 	});
 
+	// Chromium holds back a request to an address it is still waiting for: that of the next account, on the same server.
+	describe('with the check still under way, choosing another account', () => {
+		const other: Account = {...b, baseUrl: a.baseUrl};
+		let checks: {signal: AbortSignal; answer: (status: number) => void}[];
+		const chooseOther = async (canInterrupt = true) => {
+			const {validateAuth: realValidate} = jest.requireActual('../api/ImmichRepository');
+			seed([a, other]);
+			const {result} = renderHook(() => useAccounts());
+			await waitFor(() => expect(result.current.repository).not.toBeNull());
+			checks = [];
+			global.fetch = jest.fn((url: string, {signal}: {signal: AbortSignal}) => {
+				const answerWith = (status: number) => ({ok: status === 200, status, statusText: '', text: async () => '{}'});
+				if (!url.endsWith('/users/me')) return Promise.resolve(answerWith(401));
+				return new Promise((resolve, reject) => {
+					checks.push({signal, answer: (status) => resolve(answerWith(status))});
+					if (canInterrupt) signal.addEventListener('abort', () => reject(new Error('aborted')));
+				});
+			}) as unknown as typeof fetch;
+			mockValidate.mockImplementation(realValidate);
+			await getRefused(result);
+			expect(checks).toHaveLength(1);
+			await act(async () => result.current.switchTo('b'));
+			return result;
+		};
+		const getRefused = (result: {current: ReturnType<typeof useAccounts>}) => act(async () => { await result.current.repository!.getAlbums().catch(() => {}); });
+		const answer = (check: number, status: number) => act(async () => checks[check]!.answer(status));
+
+		test('ends it at once, which says nothing of the account still on screen', async () => {
+			const result = await chooseOther();
+			expect(checks.map(({signal}) => signal.aborted)).toEqual([true, false]);
+			expect(result.current).toMatchObject({activeAccountId: 'a', refusedAccountId: null, validationError: '', isSwitching: true});
+			expect(result.current.repository).not.toBeNull();
+
+			// Nor does this account ask for another one meanwhile, whose answer would count for nothing.
+			await getRefused(result);
+			expect(checks).toHaveLength(2);
+			await answer(1, 200);
+			expect(result.current).toMatchObject({activeAccountId: 'b', refusedAccountId: null, validationError: '', isSwitching: false});
+		});
+
+		test.each<[string, (hook: {current: ReturnType<typeof useAccounts>}) => Promise<void>]>([
+			['the other one fails', async (hook) => {
+				await answer(1, 502);
+				await act(async () => hook.current.switchTo('a'));
+			}],
+			['the other one is removed', (hook) => act(async () => hook.current.removeAccount('b'))],
+		])('then back to the first one, as %s: the end of its session is found', async (_, goBack) => {
+			const result = await chooseOther();
+			await goBack(result);
+			expect(checks).toHaveLength(3);
+			await answer(2, 401);
+			expect(result.current).toMatchObject({activeAccountId: 'a', repository: null, refusedAccountId: 'a'});
+			expect(result.current.validationError).toMatch(/session has ended/);
+		});
+
+		test('then back to the first one, still accepted: its next refusal is checked again', async () => {
+			const result = await chooseOther();
+			await act(async () => result.current.switchTo('a'));
+			// Nor does what was asked about the other one hold this one back.
+			expect(checks.map(({signal}) => signal.aborted)).toEqual([true, true, false]);
+			await answer(2, 200);
+			expect(result.current).toMatchObject({activeAccountId: 'a', refusedAccountId: null, isValidating: false});
+			await getRefused(result);
+			await answer(3, 401);
+			expect(result.current).toMatchObject({repository: null, refusedAccountId: 'a'});
+		});
+
+		test('on webOS 4, which cannot interrupt it, its late refusal closes nothing', async () => {
+			const result = await chooseOther(false);
+			await answer(0, 401);
+			expect(result.current).toMatchObject({activeAccountId: 'a', refusedAccountId: null, validationError: ''});
+			expect(result.current.repository).not.toBeNull();
+			await answer(1, 200);
+			expect(result.current).toMatchObject({activeAccountId: 'b', refusedAccountId: null});
+		});
+	});
+
 	test('is ignored once another account is being opened', async () => {
 		let confirmEnd: () => void = () => {};
 		const result = await openAndGetRefused(() => new Promise((resolve) => { confirmEnd = () => resolve(null); }));
