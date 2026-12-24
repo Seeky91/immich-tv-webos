@@ -65,9 +65,8 @@ const messages: Messages = {
 	peopleNone: 'Aucune personne. Immich les trouve dans vos photos.',
 	personUnnamed: 'Sans nom',
 	personUnnamedHint: 'Donnez-leur un nom dans Immich, sur ordinateur ou téléphone, pour les voir en haut de cette page.',
-	photoCount: {one: '{count} photo', other: '{count} photos'},
-	photoCountIn: {one: '{count} photo, {year}', other: '{count} photos, {year}'},
-	photoCountBetween: {one: '{count} photo, de {from} à {to}', other: '{count} photos, de {from} à {to}'},
+	itemCountIn: {one: '{count} élément, {year}', other: '{count} éléments, {year}'},
+	itemCountBetween: {one: '{count} élément, de {from} à {to}', other: '{count} éléments, de {from} à {to}'},
 
 	// Places
 	places: 'Lieux',

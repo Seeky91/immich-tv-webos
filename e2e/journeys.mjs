@@ -369,7 +369,7 @@ export const journeys = {
 		await tv.expectFocus(zoe.name);
 		await tv.expectText('No name');
 		await tv.press('right ok');
-		await tv.expectText(`${max.photos.length} photos, 2023 to 2025`);
+		await tv.expectText(`${max.photos.length} items, 2023 to 2025`);
 		await tv.expectFocusOnPhoto(max.photos[0].number);
 		await tv.press('right ok');
 		await tv.expectPicture(max.photos[1].number);
@@ -435,7 +435,7 @@ export const journeys = {
 		await openView(tv, 'Favorites');
 		const [first] = FAVORITES;
 		await tv.expectFocusOnPhoto(first);
-		await tv.expectText(`${FAVORITES.length} photos`);
+		await tv.expectText(`${FAVORITES.length} items`);
 		await expectPhotosOf(tv, (number) => FAVORITES.includes(number), 'the favorites');
 		// No arrow in a view of the menu.
 		if (await tv.control('Back')) throw new Error('there is an arrow to go back');
@@ -487,7 +487,7 @@ export const journeys = {
 
 		await tv.choose('Archive');
 		await tv.expectFocusOnPhoto(ARCHIVED);
-		await tv.expectText('1 photo');
+		await tv.expectText('1 item');
 		await tv.press('back');
 		await tv.expectFocus('Archive');
 	},

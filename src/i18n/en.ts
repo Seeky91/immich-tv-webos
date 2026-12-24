@@ -60,15 +60,14 @@ export const messages = {
 	favoritesEmpty: 'No favorites yet',
 	favoritesEmptyHint: 'Tap the heart on a photo in Immich, on a phone or a computer, and it shows up here.',
 
-	// People. A person's page tells how many photos and, when there are some, the years they span.
+	// People. A person's page tells how many photos and videos and, when there are some, the years they span.
 	people: 'People',
 	peopleLoading: 'Loading people…',
 	peopleNone: 'No people found. Immich finds them in your photos.',
 	personUnnamed: 'No name',
 	personUnnamedHint: 'Name them in Immich, on a computer or a phone, to see them at the top of this page.',
-	photoCount: {one: '{count} photo', other: '{count} photos'},
-	photoCountIn: {one: '{count} photo, {year}', other: '{count} photos, {year}'},
-	photoCountBetween: {one: '{count} photo, {from} to {to}', other: '{count} photos, {from} to {to}'},
+	itemCountIn: {one: '{count} item, {year}', other: '{count} items, {year}'},
+	itemCountBetween: {one: '{count} item, {from} to {to}', other: '{count} items, {from} to {to}'},
 
 	// Places
 	places: 'Places',

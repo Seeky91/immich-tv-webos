@@ -57,7 +57,7 @@ test('a person: their face, name, and how many photos over which years', async (
 	expect(await open(person('Zoe'), [month('2026-03-01', 3), month('2019-05-01', 40)], [photo('a')])).toEqual({kind: 'person', personId: 'p1'});
 	expect(screen.getByRole('heading', {level: 1}).textContent).toBe('Zoe');
 	expect(document.querySelector('img[src="/face/p1"]')).toBeTruthy();
-	expect(texts()).toContain('43 photos, 2019 to 2026');
+	expect(texts()).toContain('43 items, 2019 to 2026');
 	expect(focusedPhoto()).toBe('a');
 	expect(back()).toBeTruthy();
 });
@@ -65,13 +65,13 @@ test('a person: their face, name, and how many photos over which years', async (
 test('a person without a name, all in one year', async () => {
 	await open(person(''), [month('2026-03-01', 1)], [photo('a')]);
 	expect(screen.getByRole('heading', {level: 1}).textContent).toBe('No name');
-	expect(texts()).toContain('1 photo, 2026');
+	expect(texts()).toContain('1 item, 2026');
 });
 
 test('favorites, a view of the menu, have no arrow', async () => {
 	const panel = <FavoritesPanel contentWidth={1700} openedDetail={null} onOpenDetail={() => {}} onOpenAccount={() => {}} />;
 	expect(await open(panel, [month('2026-03-01', 1234)], [photo('a')])).toEqual({kind: 'favorites'});
-	expect(texts()).toContain('1,234 photos');
+	expect(texts()).toContain('1,234 items');
 	expect(focusedPhoto()).toBe('a');
 	expect(back()).toBeNull();
 	expect(screen.getByRole('button', {name: /Slideshow/})).toBeTruthy();

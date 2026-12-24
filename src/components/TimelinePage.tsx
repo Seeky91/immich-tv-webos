@@ -16,12 +16,13 @@ interface TimelinePageProps {
 	contentWidth: number;
 }
 
+// The server counts photos and videos together.
 function describe(t: Translate, buckets: TimelineBucket[], hasYears: boolean): string {
 	const count = buckets.reduce((sum, bucket) => sum + bucket.count, 0);
 	const to = buckets[0]?.timeBucket.slice(0, 4);
 	const from = buckets[buckets.length - 1]?.timeBucket.slice(0, 4);
-	if (!hasYears || !from || !to) return t('photoCount', {count});
-	return from === to ? t('photoCountIn', {count, year: to}) : t('photoCountBetween', {count, from, to});
+	if (!hasYears || !from || !to) return t('itemCount', {count});
+	return from === to ? t('itemCountIn', {count, year: to}) : t('itemCountBetween', {count, from, to});
 }
 
 /** The photos of a scope, month by month, under a title and how many they are. */
