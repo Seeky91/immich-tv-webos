@@ -18,12 +18,13 @@ export const BackButton: React.FC<HeaderButtonProps> = (props) => {
 	);
 };
 
-export const SlideshowButton: React.FC<HeaderButtonProps & {isSmall?: boolean}> = ({isSmall, ...props}) => {
-	const t = useT();
-	return (
-		<SpottableButton {...props} className={isSmall ? `${css.pill} ${css.small}` : css.pill}>
-			<Glyph name="play" size={56} />
-			<span className={css.label}>{t('slideshow')}</span>
-		</SpottableButton>
-	);
-};
+type PillButtonProps = HeaderButtonProps & {isSmall?: boolean};
+
+export const PillButton: React.FC<PillButtonProps & {icon: string; label: string}> = ({icon, label, isSmall, ...props}) => (
+	<SpottableButton {...props} className={isSmall ? `${css.pill} ${css.small}` : css.pill}>
+		<Glyph name={icon} size={56} />
+		<span className={css.label}>{label}</span>
+	</SpottableButton>
+);
+
+export const SlideshowButton: React.FC<PillButtonProps> = (props) => <PillButton {...props} icon="play" label={useT()('slideshow')} />;

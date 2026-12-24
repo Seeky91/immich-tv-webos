@@ -1,4 +1,4 @@
-@import '../../styles/_theme.less';
+@import '../../styles/_mixins.less';
 
 .viewerOverlay {
 	position: fixed;
@@ -15,6 +15,7 @@
 }
 
 .viewerContent {
+	position: relative;
 	width: 100%;
 	height: 100%;
 	display: flex;
@@ -51,8 +52,84 @@
 	line-height: 216px;
 }
 
-.message {
-	color: @text-muted;
+.placeholder {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	background: #000;
+}
+
+.pending {
+	visibility: hidden;
+}
+
+.dim {
+	opacity: 0.28;
+}
+
+// Where the position of the photo is, which gives way to it.
+.loading {
+	position: absolute;
+	top: 72px;
+	right: 112px;
+	display: flex;
+	align-items: center;
+	height: 88px;
+	padding: 0 40px;
+	border-radius: @radius-pill;
+	background: rgba(0, 0, 0, 0.6);
+	color: @text;
+	font-size: var(--font-caption);
+	font-weight: 600;
+}
+
+.ring {
+	flex-shrink: 0;
+	box-sizing: border-box;
+	width: 44px;
+	height: 44px;
+	margin-right: 24px;
+	border: 6px solid rgba(255, 255, 255, 0.3);
+	border-top-color: #fff;
+	border-radius: 50%;
+	.animation(turn 1s linear infinite);
+}
+
+@keyframes turn {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+// Above the stage, which a photo that has failed does without, and below the chrome.
+.failure {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 808px;
+	text-align: center;
+	color: @text;
+
+	> button {
+		display: inline-flex;
+		margin: 72px 0 0;
+	}
+}
+
+.failureTitle {
+	font-size: var(--font-display);
+	font-weight: 600;
+}
+
+.failureHint {
+	margin-top: 24px;
+	color: rgba(255, 255, 255, 0.85);
 	font-size: var(--font-body);
 }
 

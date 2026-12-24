@@ -32,8 +32,8 @@ interface MediaControlsProps {
 	onPrev: () => void;
 	onNext: () => void;
 	onClose: () => void;
-	/** The buttons of the bottom bar, in their order. */
-	actions: MediaAction[];
+	/** The buttons of the bottom bar, in their order, when there is one. */
+	actions?: MediaAction[];
 	onActionBarFocusChange: (focused: boolean) => void;
 }
 
@@ -89,7 +89,7 @@ export const MediaControls: React.FC<MediaControlsProps> = React.memo(
 					/>
 				)}
 
-				{!isVideo && (
+				{actions && (
 					<div className={chrome.bottomBar}>
 						<ActionBar spotlightId={ACTION_BAR_SPOTLIGHT_ID} className={chrome.actionBar} onFocus={handleBarFocus} onBlur={handleBarBlur}>
 							{actions.map(({icon, label, onClick}) => (

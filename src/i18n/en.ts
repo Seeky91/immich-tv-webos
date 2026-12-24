@@ -122,8 +122,10 @@ export const messages = {
 	viewerPrevious: 'Previous',
 	viewerNext: 'Next',
 	videoPlay: 'Play the video',
-	videoNotPlayed: 'This video can’t be played.',
-	photoNotDisplayed: 'This photo can’t be displayed.',
+	viewerLoading: 'Loading',
+	videoNotPlayed: 'This video can’t be played',
+	photoNotDisplayed: 'This photo can’t be displayed',
+	mediaFailureHint: 'The server isn’t answering, or this TV can’t read the file.',
 
 	// Slideshow
 	slideshowPlay: 'Play',

@@ -121,8 +121,10 @@ const messages: Messages = {
 	viewerPrevious: 'Précédent',
 	viewerNext: 'Suivant',
 	videoPlay: 'Lire la vidéo',
-	videoNotPlayed: 'Impossible de lire cette vidéo.',
-	photoNotDisplayed: 'Impossible d’afficher cette photo.',
+	viewerLoading: 'Chargement',
+	videoNotPlayed: 'Impossible de lire cette vidéo',
+	photoNotDisplayed: 'Impossible d’afficher cette photo',
+	mediaFailureHint: 'Le serveur ne répond pas, ou cette TV ne sait pas lire le fichier.',
 
 	// Slideshow
 	slideshowPlay: 'Lecture',

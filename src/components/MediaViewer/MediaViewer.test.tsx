@@ -10,7 +10,7 @@ import {photoDetails, videoAutoplay} from '../../utils/settings';
 import {MediaViewer} from './MediaViewer';
 
 const asset = (id: string, type: TimelineAsset['type']): TimelineAsset => ({id, type, ratio: 1.5, localDateTime: '2026-09-19T10:00:00.000Z', durationSeconds: null});
-const repository = {previewUrl: (id: string) => `/preview/${id}`, videoPlaybackUrl: (id: string) => `/video/${id}`} as PhotoRepository;
+const repository = {previewUrl: (id: string) => `/preview/${id}`, thumbnailUrl: (id: string) => `/thumbnail/${id}`, videoPlaybackUrl: (id: string) => `/video/${id}`} as PhotoRepository;
 const assets = [asset('a', 'IMAGE'), asset('b', 'IMAGE'), asset('v', 'VIDEO'), asset('w', 'VIDEO')];
 const getAssetAt = (index: number) => assets[index] ?? null;
 const onNavigate = jest.fn();
@@ -39,11 +39,14 @@ const viewer = (index: number, position = '') => (
 		</Layer>
 	</RepositoryProvider>
 );
-const photo = () => screen.queryByAltText('');
+const picture = (size: string) => screen.queryAllByAltText('').find((img) => img.getAttribute('src')!.startsWith(`/${size}/`)) ?? null;
+const photo = () => picture('preview');
+const thumbnail = () => picture('thumbnail');
 const source = () => document.querySelector('source');
-const PHOTO_MESSAGE = 'This photo can’t be displayed.';
-const VIDEO_MESSAGE = 'This video can’t be played.';
+const PHOTO_MESSAGE = 'This photo can’t be displayed';
+const VIDEO_MESSAGE = 'This video can’t be played';
 const stage = () => document.querySelector('[data-spotlight-id="media-viewer-stage"]');
+const retry = () => screen.queryByRole('button', {name: 'Try again'});
 
 beforeAll(() => {
 	Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'});
@@ -322,6 +325,123 @@ test('a photo that fails gives way to a message, for that photo only', () => {
 	expect(photo()!.getAttribute('src')).toBe('/preview/a');
 });
 
+test('trying again asks for the photo once more, with its thumbnail there all along', () => {
+	render(viewer(0));
+	// Fails with the focus in the bar, which goes away.
+	fireEvent.keyDown(window, {key: 'ArrowDown', keyCode: 40});
+	const failed = photo()!;
+	fireEvent.error(failed);
+	const dimmed = thumbnail()!;
+	expect(dimmed.getAttribute('src')).toBe('/thumbnail/a');
+	expect(dimmed.classList.contains('dim')).toBe(true);
+	expect(screen.queryByText('Loading')).toBeNull();
+	for (const [key, keyCode] of [['ArrowDown', 40], ['ArrowUp', 38]] as const) {
+		fireEvent.keyDown(retry()!, {key, keyCode});
+		expect(document.activeElement).toBe(retry());
+	}
+
+	fireEvent.click(retry()!);
+	expect(screen.queryByText(PHOTO_MESSAGE)).toBeNull();
+	expect(photo()).not.toBe(failed);
+	expect(photo()!.getAttribute('src')).toBe('/preview/a');
+	expect(thumbnail()).toBe(dimmed);
+	expect(dimmed.classList.contains('dim')).toBe(false);
+	expect(screen.getByText('Loading')).toBeTruthy();
+	expect(document.activeElement).toBe(stage());
+	fireEvent.keyDown(stage()!, {key: 'ArrowRight', keyCode: 39});
+	expect(onNavigate.mock.calls).toEqual([['next']]);
+
+	fireEvent.load(photo()!);
+	expect(thumbnail()).toBeNull();
+	expect(screen.queryByText('Loading')).toBeNull();
+});
+
+describe('a photo on its way', () => {
+	const isAnnounced = () => !!screen.queryByText('Loading');
+	const wait = (ms: number) => act(() => { jest.advanceTimersByTime(ms); });
+
+	beforeEach(() => jest.useFakeTimers());
+	afterEach(() => jest.useRealTimers());
+
+	test('changes nothing on screen when it comes in time', () => {
+		render(viewer(0, '1 / 4'));
+		wait(399);
+		expect(thumbnail()).toBeNull();
+		expect(isAnnounced()).toBe(false);
+		fireEvent.load(photo()!);
+		jest.spyOn(photo() as HTMLImageElement, 'complete', 'get').mockReturnValue(true);
+		wait(10000);
+		expect(thumbnail()).toBeNull();
+		expect(isAnnounced()).toBe(false);
+		expect(screen.getByText('1 / 4')).toBeTruthy();
+	});
+
+	test('is announced when it is late, and its thumbnail covers the previous one as soon as it is there', () => {
+		const {rerender} = render(viewer(0, '1 / 4'));
+		fireEvent.load(photo()!);
+		rerender(viewer(1, '2 / 4'));
+		wait(400);
+		expect(isAnnounced()).toBe(true);
+		// At the same place.
+		expect(screen.queryByText('2 / 4')).toBeNull();
+		expect(thumbnail()!.getAttribute('src')).toBe('/thumbnail/b');
+		const cover = thumbnail()!.parentElement!;
+		expect(cover.classList.contains('pending')).toBe(true);
+		fireEvent.load(thumbnail()!);
+		expect(cover.classList.contains('pending')).toBe(false);
+
+		fireEvent.load(photo()!);
+		expect(thumbnail()).toBeNull();
+		expect(isAnnounced()).toBe(false);
+		expect(screen.getByText('2 / 4')).toBeTruthy();
+	});
+
+	test('gives way to the thumbnail of the next one, never to an older photo', () => {
+		const {rerender} = render(viewer(1));
+		wait(400);
+		fireEvent.load(thumbnail()!);
+		const cover = thumbnail()!.parentElement!;
+		rerender(viewer(0));
+		expect(thumbnail()!.getAttribute('src')).toBe('/thumbnail/a');
+		expect(thumbnail()!.parentElement).toBe(cover);
+		expect(cover.classList.contains('pending')).toBe(false);
+		// Nothing of it is left over a video that plays, nor after it.
+		rerender(viewer(2));
+		expect(thumbnail()).toBeNull();
+		rerender(viewer(1));
+		expect(isAnnounced()).toBe(false);
+	});
+
+	test('keeps its thumbnail until it is decoded, unless the user has gone on', async () => {
+		let decoded = () => {};
+		const decode = jest.fn(() => new Promise<void>((resolve) => { decoded = resolve; }));
+		Object.assign(HTMLImageElement.prototype, {decode});
+		const {rerender} = render(viewer(0));
+		wait(400);
+		fireEvent.load(photo()!);
+		expect(decode).toHaveBeenCalledTimes(1);
+		expect(isAnnounced()).toBe(true);
+		rerender(viewer(1));
+		await act(async () => decoded());
+		expect(isAnnounced()).toBe(true);
+		fireEvent.load(photo()!);
+		await act(async () => decoded());
+		expect(isAnnounced()).toBe(false);
+		delete (HTMLImageElement.prototype as {decode?: unknown}).decode;
+	});
+
+	test('is not waited for when it stands for a video, which plays on OK', () => {
+		videoAutoplay.set(false);
+		render(viewer(2));
+		wait(400);
+		expect(isAnnounced()).toBe(true);
+		fireEvent.error(photo()!);
+		expect(isAnnounced()).toBe(false);
+		expect(retry()).toBeNull();
+		act(() => videoAutoplay.set(true));
+	});
+});
+
 test.each([
 	['source', () => source()!],
 	['playback', () => document.querySelector('video')!],
@@ -331,7 +451,7 @@ test.each([
 	fireEvent.error(failing());
 	expect(screen.getByText(VIDEO_MESSAGE)).toBeTruthy();
 	expect(document.querySelector('video')).toBeNull();
-	expect(document.activeElement).toBe(stage());
+	expect(document.activeElement).toBe(retry());
 
 	fireEvent.keyDown(window, {key: 'ArrowRight', keyCode: 39});
 	fireEvent.keyDown(window, {key: 'ArrowLeft', keyCode: 37});

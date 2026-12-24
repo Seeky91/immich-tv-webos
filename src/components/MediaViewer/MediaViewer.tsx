@@ -10,6 +10,7 @@ import type {Rotation} from '../../utils/rotationStore';
 import {videoAutoplay} from '../../utils/settings';
 import {useStoreValue} from '../../utils/valueStore';
 import type {TimelineAsset} from '../../domain/types';
+import {PillButton} from '../HeaderButton/HeaderButton';
 import {MediaControls, ACTION_BAR_SPOTLIGHT_ID, type MediaAction} from './MediaControls';
 import {VideoPlayer, type VideoPlayerApi} from './VideoPlayer';
 import css from './MediaViewer.module.less';
@@ -26,6 +27,7 @@ interface MediaViewerProps {
 
 const VIEWER_SPOTLIGHT_ID = 'media-viewer';
 const STAGE_SPOTLIGHT_ID = 'media-viewer-stage';
+const RETRY_SPOTLIGHT_ID = 'media-viewer-retry';
 // Trap Spotlight inside the viewer so D-pad can't reach the underlying rail/grid (which would
 // trigger NavigationRail's focus-based expand and other surprises).
 const ViewerContainer = createSpotlightContainer({enterTo: 'last-focused'});
@@ -39,11 +41,23 @@ const focusActionBar = () => forceFocus(ACTION_BAR_SPOTLIGHT_ID);
 // Immich's default: the shortest side of a preview.
 const PREVIEW_SIDE = 1440;
 
+// A photo that takes longer is shown to be on its way. The others need nothing in between.
+const LATE_MS = 400;
+
+const turned = (rotation: Rotation) => ({
+	className: rotation % 180 ? `${css.photo} ${css.quarterTurn}` : css.photo,
+	transform: rotation ? `rotate(${rotation}deg)` : undefined,
+});
+
 interface PhotoProps {
 	src: string;
 	ratio: number;
 	rotation: Rotation;
-	onError?: () => void;
+	/** Its thumbnail stands in for it. */
+	isLate: boolean;
+	onLate: () => void;
+	onReady: () => void;
+	onError: () => void;
 }
 
 // Chromium shrinks a picture at least twice as large as its place on screen on the CPU: a 9:16
@@ -54,7 +68,7 @@ interface PhotoProps {
 // keep fine detail clean.
 const needsOwnLayer = (reduction: number) => reduction > 2.01 && reduction <= 3;
 
-const Photo: React.FC<PhotoProps> = ({src, ratio, rotation, onError}) => {
+const Photo: React.FC<PhotoProps> = ({src, ratio, rotation, isLate, onLate, onReady, onError}) => {
 	const imgRef = useRef<HTMLImageElement>(null);
 	const isSideways = rotation % 180 !== 0;
 
@@ -75,18 +89,50 @@ const Photo: React.FC<PhotoProps> = ({src, ratio, rotation, onError}) => {
 
 	useLayoutEffect(chooseLayer, [chooseLayer, src]);
 
+	useEffect(() => {
+		const timer = window.setTimeout(() => {
+			if (!imgRef.current?.complete) onLate();
+		}, LATE_MS);
+		return () => window.clearTimeout(timer);
+	}, [src, onLate]);
+
+	const handleLoad = useCallback(() => {
+		chooseLayer();
+		const img = imgRef.current;
+		// Decoded before it shows, or the screen would be black between the thumbnail and the photo.
+		if (!isLate || !img?.decode) {
+			onReady();
+			return;
+		}
+		const loaded = img.src;
+		const show = () => {
+			if (img.src === loaded) onReady();
+		};
+		img.decode().then(show, show);
+	}, [chooseLayer, isLate, onReady]);
+
+	const {className, transform} = turned(rotation);
+	return <img ref={imgRef} src={src} alt="" className={className} style={{transform}} onLoad={handleLoad} onError={onError} />;
+};
+
+interface PlaceholderProps {
+	src: string;
+	rotation: Rotation;
+	isDim: boolean;
+}
+
+/** Covers what is on screen with a thumbnail, once there is one, or with black if there is none. */
+const Placeholder: React.FC<PlaceholderProps> = ({src, rotation, isDim}) => {
+	const [isReady, setIsReady] = useState(false);
+	const handleReady = useCallback(() => setIsReady(true), []);
+	const {className, transform} = turned(rotation);
 	return (
-		<img
-			ref={imgRef}
-			src={src}
-			alt=""
-			className={isSideways ? `${css.photo} ${css.quarterTurn}` : css.photo}
-			style={rotation ? {transform: `rotate(${rotation}deg)`} : undefined}
-			onLoad={chooseLayer}
-			onError={onError}
-		/>
+		<div className={isReady ? css.placeholder : `${css.placeholder} ${css.pending}`}>
+			<img src={src} alt="" className={isDim ? `${className} ${css.dim}` : className} style={{transform}} onLoad={handleReady} onError={handleReady} />
+		</div>
 	);
 };
+
 
 export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, totalCount, currentIndex, position, onClose, onNavigate, onStartSlideshow}) => {
 	const t = useT();
@@ -105,22 +151,37 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 	// The app can't tell why: file missing, no permission, format the TV doesn't read, network down.
 	const [failedAssetId, setFailedAssetId] = useState<string | null>(null);
 	const hasFailed = !!asset && failedAssetId === asset.id;
-	const handleMediaError = useCallback(() => setFailedAssetId(asset?.id ?? null), [asset?.id]);
+	const [actionBarFocused, setActionBarFocused] = useState(false);
+	const handleMediaError = useCallback(() => {
+		setFailedAssetId(asset?.id ?? null);
+		// Its bar goes away without a blur reaching us.
+		setActionBarFocused(false);
+	}, [asset?.id]);
 	const autoPlays = useStoreValue(videoAutoplay);
 	const [startedAssetId, setStartedAssetId] = useState<string | null>(null);
 	const play = useCallback(() => setStartedAssetId(asset?.id ?? null), [asset?.id]);
 	const waitsForOk = isVideo && !hasFailed && !autoPlays && startedAssetId !== asset.id;
-	// A video that has failed or not started has no player: it is handled like a photo.
+	// A video that has not started has no player: it is handled like a photo.
 	const hasPlayer = isVideo && !hasFailed && !waitsForOk;
+	const hasActionBar = !hasPlayer && !hasFailed;
 
-	const [actionBarFocused, setActionBarFocused] = useState(false);
+	// Goes on from one photo to the next as long as none has come: the thumbnails follow one another.
+	const [isLate, setIsLate] = useState(false);
+	const handleLate = useCallback(() => setIsLate(true), []);
+	const handleReady = useCallback(() => setIsLate(false), []);
+	if (isLate && hasPlayer) setIsLate(false);
+	const retry = useCallback(() => {
+		setFailedAssetId(null);
+		setIsLate(true);
+	}, []);
+
 	const [rotation, rotate] = useAssetRotation(isVideo ? undefined : asset?.id);
 	const controlsRef = useRef<HTMLDivElement>(null);
 
 	// Auto-hide is for still images only. Video keeps its always-visible MediaControls and
 	// relies on Sandstone VideoPlayer's own auto-hide (OK/Select is play/pause there).
-	const {visible: controlsVisible, show: showControls, hide: hideControls} = useAutoHideControls({enabled: !hasPlayer, controlsRef, okReveals: !waitsForOk});
-	const inActionBar = !hasPlayer && controlsVisible && actionBarFocused;
+	const {visible: controlsVisible, show: showControls, hide: hideControls} = useAutoHideControls({enabled: hasActionBar, controlsRef, okReveals: !waitsForOk});
+	const inActionBar = hasActionBar && controlsVisible && actionBarFocused;
 
 	// The bar faded out under an idle focus: hand it back to the stage rather than leave it on
 	// a hidden button.
@@ -174,14 +235,13 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 		// overlay. Unassigned here, they are reveal keys (useAutoHideControls) or belong to the
 		// Sandstone video bar.
 		onArrowUp: hasPlayer ? (videoControlsOpen ? undefined : swallowKey) : inActionBar ? focusStage : controlsVisible ? swallowKey : undefined,
-		onArrowDown: hasPlayer ? undefined : inActionBar ? swallowKey : controlsVisible ? focusActionBar : undefined,
+		onArrowDown: hasPlayer ? undefined : inActionBar || hasFailed ? swallowKey : controlsVisible ? focusActionBar : undefined,
 	});
 
-	// Photos rest focus on the stage; forcing it also pulls focus off the grid card behind the
-	// overlay when the viewer was opened with the pointer.
-	useEffect(() => {
-		forceFocus(hasPlayer ? VIEWER_SPOTLIGHT_ID : STAGE_SPOTLIGHT_ID);
-	}, [hasPlayer]);
+	// Forcing the focus also pulls it off the grid card behind the overlay when the viewer was
+	// opened with the pointer.
+	const restingPlace = hasFailed ? RETRY_SPOTLIGHT_ID : hasPlayer ? VIEWER_SPOTLIGHT_ID : STAGE_SPOTLIGHT_ID;
+	useEffect(() => forceFocus(restingPlace), [restingPlace]);
 
 	const actions = useMemo<MediaAction[]>(
 		() => [
@@ -212,20 +272,39 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 	return (
 		<ViewerContainer spotlightId={VIEWER_SPOTLIGHT_ID} spotlightRestrict="self-only" className={css.viewerOverlay}>
 			<div className={css.viewerContent}>
-				{hasFailed ? (
-					<div className={css.message}>{t(isVideo ? 'videoNotPlayed' : 'photoNotDisplayed')}</div>
-				) : hasPlayer ? (
-					<VideoPlayer src={mediaUrl} onControlsAvailable={handleVideoControlsAvailable} onError={handleMediaError} apiRef={playerApiRef} />
-				) : (
-					<Photo src={mediaUrl} ratio={asset.ratio} rotation={rotation} onError={waitsForOk ? undefined : handleMediaError} />
+				{hasPlayer && <VideoPlayer src={mediaUrl} onControlsAvailable={handleVideoControlsAvailable} onError={handleMediaError} apiRef={playerApiRef} />}
+				{hasActionBar && (
+					<Photo
+						src={mediaUrl}
+						ratio={asset.ratio}
+						rotation={rotation}
+						isLate={isLate}
+						onLate={handleLate}
+						onReady={handleReady}
+						onError={waitsForOk ? handleReady : handleMediaError}
+					/>
+				)}
+				{(isLate || hasFailed) && <Placeholder src={repository.thumbnailUrl(asset.id)} rotation={rotation} isDim={hasFailed} />}
+				{isLate && !hasFailed && (
+					<div className={css.loading}>
+						<div className={css.ring} />
+						{t('viewerLoading')}
+					</div>
 				)}
 				{waitsForOk && <Icon className={css.playIcon}>play</Icon>}
+				{hasFailed && (
+					<div className={css.failure}>
+						<div className={css.failureTitle}>{t(isVideo ? 'videoNotPlayed' : 'photoNotDisplayed')}</div>
+						<div className={css.failureHint}>{t('mediaFailureHint')}</div>
+						<PillButton icon="refresh" label={t('tryAgain')} spotlightId={RETRY_SPOTLIGHT_ID} onClick={retry} />
+					</div>
+				)}
 			</div>
-			{!hasPlayer && <SpottableDiv spotlightId={STAGE_SPOTLIGHT_ID} className={css.stage} onClick={handleStageClick} {...(waitsForOk && {role: 'button', 'aria-label': t('videoPlay')})} />}
+			{hasActionBar && <SpottableDiv spotlightId={STAGE_SPOTLIGHT_ID} className={css.stage} onClick={handleStageClick} {...(waitsForOk && {role: 'button', 'aria-label': t('videoPlay')})} />}
 			<MediaControls
 				rootRef={controlsRef}
 				asset={asset}
-				position={position}
+				position={isLate ? '' : position}
 				isVideo={hasPlayer}
 				controlsVisible={controlsVisible}
 				canGoPrev={currentIndex > 0}
@@ -233,7 +312,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 				onPrev={handlePrev}
 				onNext={handleNext}
 				onClose={onClose}
-				actions={actions}
+				actions={hasActionBar ? actions : undefined}
 				onActionBarFocusChange={setActionBarFocused}
 			/>
 		</ViewerContainer>
