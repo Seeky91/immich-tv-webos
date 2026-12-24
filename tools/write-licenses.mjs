@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // Writes dist/licenses.txt: the license of the app and those of everything it ships, whose texts must go with every copy.
-// Fails the build when one can't be found, rather than shipping without it. Runs in pack-p.
+// The packages are those that the source map of the bundle names; it is then deleted: it is not to be shipped.
+// Fails the build when a license can't be found, rather than shipping without it. Runs in pack-p, last.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { basename, dirname, join, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { bundledPackages } from './bundled-packages.mjs';
 
 const OUTPUT = 'dist/licenses.txt';
-// Brought into the bundle by the Enact CLI itself: polyfills of the language and of two Node modules.
-const FROM_ENACT_CLI = ['base64-js', 'buffer', 'core-js', 'ieee754', 'process'];
+const SOURCE_MAP = 'dist/main.js.map';
 // Published without their license file: that of another package has the same text, but for the copyright.
 const WITHOUT_FILE = {
 	'@enact/core': { sameAs: 'node_modules/@enact/sandstone' },
@@ -38,17 +38,16 @@ const componentIn = (dir) => {
 	return { title: license ? `${name} ${version} (${license})` : `${name} ${version}`, text: copyright ? text.replace(/^Copyright.*$/m, copyright) : text };
 };
 
-const run = (command, ...args) => execFileSync(command, args, { encoding: 'utf8' }).trim();
+if (!existsSync(SOURCE_MAP)) fail(`${SOURCE_MAP} not found: run GENERATE_SOURCEMAP=true enact pack -p first`);
+const packages = bundledPackages(JSON.parse(readFileSync(SOURCE_MAP, 'utf8')).sources);
+if (!packages.app.includes('node_modules/react') || !packages.cli.length) fail(`${SOURCE_MAP} does not name the packages of the bundle`);
 
-if (!existsSync('dist')) fail('dist/ not found: run enact pack -p first');
-const [app, ...dependencies] = run('npm', 'ls', '--omit=dev', '--all', '--parseable').split('\n').map((dir) => resolve(dir));
-const requireFromCli = createRequire(realpathSync(run('sh', '-c', 'command -v enact')));
-const cliPackages = FROM_ENACT_CLI.map((name) => dirname(requireFromCli.resolve(`${name}/package.json`)));
+const cli = join(dirname(realpathSync(execFileSync('sh', ['-c', 'command -v enact'], { encoding: 'utf8' }).trim())), '..');
 const fonts = 'node_modules/@enact/sandstone/fonts';
 
 const components = [
-	componentIn(app),
-	...[...dependencies, ...cliPackages].map(componentIn).sort((a, b) => a.title.localeCompare(b.title, 'en')),
+	componentIn('.'),
+	...[...packages.app, ...packages.cli.map((dir) => join(cli, dir))].map(componentIn).sort((a, b) => a.title.localeCompare(b.title, 'en')),
 	...readdirSync(fonts, { withFileTypes: true })
 		.filter((entry) => entry.isDirectory())
 		.map(({ name }) => ({ title: `${name} (font)`, text: licenseIn(join(fonts, name)) ?? fail(`no license file for the font ${name}`) })),
@@ -60,3 +59,4 @@ for (const { title, text } of components) titlesByText.set(text, [...new Set([..
 const RULE = '='.repeat(80);
 writeFileSync(OUTPUT, [...titlesByText].map(([text, titles]) => `${RULE}\n${titles.join('\n')}\n${RULE}\n\n${text}\n`).join('\n'));
 console.log(`[write-licenses] ${basename(OUTPUT)}: ${components.length} components, ${titlesByText.size} texts`);
+for (const map of [SOURCE_MAP, 'dist/main.css.map']) rmSync(map, { force: true });
