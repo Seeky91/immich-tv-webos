@@ -101,6 +101,8 @@ const FIRST_NEW_NUMBER = 9000;
 let newNumber = FIRST_NEW_NUMBER;
 
 /** What happens on the server while the app is open. */
+const hidden = [];
+
 export const changes = {
 	/** A new photo of Alice, taken at "2025-12-28T21:00:00", in these albums and of these people. Answers its number. */
 	add(takenAt, ...collections) {
@@ -119,6 +121,12 @@ export const changes = {
 	sort(name, order) {
 		albums.find((album) => album.name === name).order = order;
 	},
+	/** Hides someone, as from the web client. */
+	hide(name) {
+		const person = people.find((candidate) => candidate.name === name);
+		person.isHidden = true;
+		hidden.push(person);
+	},
 	/** `owner` shares every photo with `user`, as a partner. */
 	sharePhotos(owner, user) {
 		partners.set(user, owner);
@@ -126,6 +134,7 @@ export const changes = {
 	undo() {
 		for (const album of albums) delete album.order;
 		partners.clear();
+		for (const person of hidden.splice(0)) person.isHidden = false;
 		lists.forEach((list, i) => list.splice(0, list.length, ...atFirst[i]));
 		newNumber = FIRST_NEW_NUMBER;
 	},

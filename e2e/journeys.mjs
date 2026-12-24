@@ -382,6 +382,45 @@ export const journeys = {
 		await expectBackToLeave(tv, 'Explore');
 	},
 
+	async 'an arrow pressed while a page loads'(tv, server) {
+		const [, max] = people;
+		await openPhotos(tv, server);
+		await openView(tv, 'Explore');
+		await tv.expectFocus(people[0].name);
+		// Nothing has the focus yet: the arrow has only one place to go, and the photos take it from there.
+		server.delays.set('/timeline/', 1200);
+		await tv.choose(max.name);
+		await tv.press('down');
+		await tv.expectFocus('Back');
+		await tv.expectFocusOnPhoto(max.photos[0].number);
+		await tv.press('back');
+		await tv.expectFocus(max.name);
+
+		await openView(tv, 'Albums');
+		await tv.choose('Garden');
+		await tv.press('right');
+		await tv.expectFocusOnPhoto(album('Garden')[0]);
+	},
+
+	async 'someone hidden while in focus'(tv, server) {
+		await openPhotos(tv, server);
+		await openView(tv, 'Explore');
+		await tv.expectFocus('Zoe');
+		await tv.press('right');
+		await tv.expectFocus('Max');
+		changes.hide('Max');
+		await tv.leaveAndComeBack();
+		await tv.expectNoText('Max');
+		await tv.expectFocus('See all');
+
+		await tv.press('ok');
+		await tv.expectFocus('Zoe');
+		changes.hide('Zoe');
+		await tv.leaveAndComeBack();
+		await tv.expectNoText('Zoe');
+		await tv.expect('the focus on who is left', async () => (await tv.focus())?.hasPicture);
+	},
+
 	async 'explore while the server is down'(tv, server) {
 		await openPhotos(tv, server);
 		server.outages.add('/people').add('/search/cities');
@@ -434,6 +473,33 @@ export const journeys = {
 		await tv.expectFocus('Back');
 		await tv.press('down left');
 		await tv.expect('the focus in the menu', async () => isInMenu(await tv.settle()));
+	},
+
+	async 'hundreds of people, the rest of whom does not come'(tv, server) {
+		await tv.launch(remember(keyAccount(server, carol)));
+		await openView(tv, 'Explore');
+		await tv.expectFocus('Guest 1');
+		server.outages.add('/people?page=2');
+		server.asked.length = 0;
+		await tv.choose('See all');
+		await tv.press('down');
+		await tv.expectFocus('Guest 10');
+		await tv.expect('three tries, of two pages each', async () => server.asked.filter((path) => path === '/api/people').length === 6, 10000);
+		await tv.expectFocus('Guest 10');
+		await tv.hold('down', 9000);
+		await tv.expectFocus('Try again');
+		if (!(await tv.focus()).isVisible) throw new Error('Try again is not on the screen');
+
+		// Back to the one who had the focus, with the others under it.
+		server.outages.clear();
+		await tv.press('ok');
+		const {box} = await tv.settle();
+		await tv.press('down down');
+		await tv.expect('the focus on someone further down', async () => {
+			const focus = await tv.focus();
+			return focus.hasPicture && (focus.box.top !== box.top || JSON.stringify(focus));
+		});
+		if (await tv.control('Try again')) throw new Error('Try again is still there');
 	},
 
 	async 'favorites'(tv, server) {
