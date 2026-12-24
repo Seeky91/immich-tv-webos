@@ -17,6 +17,8 @@ const onNavigate = jest.fn();
 const onClose = jest.fn();
 const onStartSlideshow = jest.fn();
 let load: jest.SpyInstance;
+let play: jest.SpyInstance;
+let pause: jest.SpyInstance;
 
 const video = () => document.querySelector('video');
 
@@ -46,8 +48,8 @@ const stage = () => document.querySelector('[data-spotlight-id="media-viewer-sta
 beforeAll(() => {
 	Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'});
 	load = jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
-	jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
-	jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+	play = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+	pause = jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
 });
 afterAll(() => {
 	Spotlight.terminate();
@@ -172,6 +174,67 @@ test('the photos on both sides are asked for ahead, not the videos', () => {
 	rerender(viewer(0));
 	expect(asked).toEqual(['/preview/a', '/preview/b']);
 	(window.Image as unknown as jest.SpyInstance).mockRestore();
+});
+
+describe('media keys of the remote, on a video whose bar has never been opened', () => {
+	const press = (keyCode: number) => {
+		fireEvent.keyDown(document.activeElement!, {keyCode});
+		fireEvent.keyUp(document.activeElement!, {keyCode});
+	};
+	const [PLAY, PAUSE, PLAY_PAUSE, REWIND, FAST_FORWARD] = [415, 19, 179, 412, 417];
+	const isBarOpen = () => !!screen.queryByLabelText('Pause') || !!screen.queryByLabelText('Play');
+
+	const openVideo = (time: number) => {
+		render(viewer(2));
+		Object.defineProperties(video()!, {duration: {value: 60}, readyState: {value: 4}});
+		video()!.currentTime = time;
+		fireEvent.loadStart(video()!);
+		fireEvent.playing(video()!);
+		play.mockClear();
+		pause.mockClear();
+	};
+
+	test('Play and Pause act at once; a pause shows where the video stands', () => {
+		openVideo(20);
+		expect(isBarOpen()).toBe(false);
+		press(PLAY);
+		expect(play).toHaveBeenCalled();
+		expect(isBarOpen()).toBe(false);
+		press(PAUSE);
+		expect(pause).toHaveBeenCalled();
+		expect(isBarOpen()).toBe(true);
+	});
+
+	test('one key for both does one, then the other', () => {
+		openVideo(20);
+		jest.spyOn(video()!, 'paused', 'get').mockReturnValue(false);
+		fireEvent.playing(video()!);
+		press(PLAY_PAUSE);
+		expect(pause).toHaveBeenCalled();
+		expect(play).not.toHaveBeenCalled();
+		jest.spyOn(video()!, 'paused', 'get').mockReturnValue(true);
+		fireEvent.pause(video()!);
+		press(PLAY_PAUSE);
+		expect(play).toHaveBeenCalled();
+	});
+
+	// A change of speed sends webOS back to an earlier picture, once when it starts and once when it ends.
+	test.each([
+		['fast forward', FAST_FORWARD, 30],
+		['rewind', REWIND, 10],
+	])('%s jumps, bar closed or open, without changing the speed', (_, key, reached) => {
+		openVideo(20);
+		const setSpeed = jest.spyOn(video()!, 'playbackRate', 'set');
+		press(key);
+		expect(video()!.currentTime).toBe(reached);
+		expect(isBarOpen()).toBe(true);
+		fireEvent.timeUpdate(video()!);
+		press(key);
+		expect(video()!.currentTime).toBe(20 + 2 * (reached - 20));
+		press(PLAY);
+		expect(video()!.currentTime).toBe(20 + 2 * (reached - 20));
+		expect(setSpeed).not.toHaveBeenCalled();
+	});
 });
 
 describe('videos that wait for OK', () => {

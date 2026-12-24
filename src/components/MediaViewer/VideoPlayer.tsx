@@ -1,4 +1,5 @@
 import React, {useEffect, useRef} from 'react';
+import {MediaControls} from '@enact/sandstone/MediaPlayer';
 import {VideoPlayer as SandstoneVideoPlayer} from '@enact/sandstone/VideoPlayer';
 import css from './MediaViewer.module.less';
 
@@ -8,6 +9,10 @@ export interface VideoPlayerApi {
 	areControlsVisible: () => boolean;
 	showControls: () => void;
 	hideControls: () => void;
+	play: () => void;
+	pause: () => void;
+	jump: (seconds: number) => void;
+	getMediaState: () => {paused: boolean};
 }
 
 interface VideoPlayerProps {
@@ -18,7 +23,7 @@ interface VideoPlayerProps {
 	// The source can't be loaded, or playback breaks down.
 	onError?: () => void;
 	// Not Sandstone's `playerRef` prop (that one exposes the DOM node, not the API).
-	apiRef?: React.Ref<VideoPlayerApi>;
+	apiRef: React.RefObject<VideoPlayerApi | null>;
 }
 
 // Sandstone exposes VideoPlayer with a Slottable-only typing — `autoCloseTimeout`,
@@ -32,16 +37,25 @@ interface VideoPlayerProps {
 // targeting the CSS-Modules hash directly would break on every Sandstone rebuild.
 const HIDDEN_BACK_LABEL = 'immich-tv-internal-back-hidden';
 
+const JUMP_SECONDS = 10;
+
 const PLAYER_PROPS = {
 	autoCloseTimeout: 5000,
-	jumpBy: 10,
+	jumpBy: JUMP_SECONDS,
 	noAutoPlay: false,
 	// Keep the transport bar closed on arrival: while hidden, left/right page between media
 	// (intercepted by MediaViewer); OK/down opens it and left/right become seek again.
 	noAutoShowMediaControls: true,
+	// Shown for some presses of Play and not for others, in the corner of the position.
+	noMiniFeedback: true,
 	spotlightDisabled: false,
 	backButtonAriaLabel: HIDDEN_BACK_LABEL,
 };
+
+// The keys that change the speed are ours: see below. Missing from Sandstone's types.
+const BAR_PROPS = {rateChangeDisabled: true};
+
+const [PLAY, PAUSE, PLAY_PAUSE, REWIND, FAST_FORWARD] = [415, 19, 179, 412, 417];
 
 export const VideoPlayer: React.FC<VideoPlayerProps> = ({src, onControlsAvailable, onError, apiRef}) => {
 	const sourceRef = useRef<HTMLSourceElement>(null);
@@ -59,11 +73,33 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({src, onControlsAvailabl
 		};
 	}, []);
 
+	// Sandstone only hears the media keys of the remote once its bar has been opened. And it winds a video by changing its
+	// speed: webOS then starts again from an earlier picture, 3 to 6 s back, as it does when the speed is back to normal.
+	useEffect(() => {
+		const handleKeyDown = ({keyCode, repeat}: KeyboardEvent) => {
+			const player = apiRef.current;
+			if (!player || repeat) return;
+			const isPaused = player.getMediaState().paused;
+			if (keyCode === PLAY || (keyCode === PLAY_PAUSE && isPaused)) {
+				player.play();
+				return;
+			}
+			if (keyCode === PAUSE || keyCode === PLAY_PAUSE) player.pause();
+			else if (keyCode === REWIND) player.jump(-JUMP_SECONDS);
+			else if (keyCode === FAST_FORWARD) player.jump(JUMP_SECONDS);
+			else return;
+			player.showControls();
+		};
+		window.addEventListener('keydown', handleKeyDown);
+		return () => window.removeEventListener('keydown', handleKeyDown);
+	}, [apiRef]);
+
 	const playerProps = {...PLAYER_PROPS, onControlsAvailable, onError, ref: apiRef};
 	return (
 		<SandstoneVideoPlayer {...(playerProps as any)} className={css.viewerMedia}>
 			{/* Keyed: an error still on its way for the previous video leaves with its element. */}
 			<source key={src} ref={sourceRef} src={src} type="video/mp4" />
+			<MediaControls {...(BAR_PROPS as any)} />
 		</SandstoneVideoPlayer>
 	);
 };
