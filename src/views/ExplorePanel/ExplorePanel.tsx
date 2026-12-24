@@ -1,4 +1,4 @@
-import React, {useCallback, useContext, useMemo} from 'react';
+import React, {useCallback, useMemo} from 'react';
 import {ErrorRetry} from '../../components/ErrorRetry';
 import {Glyph} from '../../components/Glyph/Glyph';
 import {PersonCard} from '../../components/PersonCard/PersonCard';
@@ -6,9 +6,8 @@ import {PlaceCard, placeCardSpotlightId} from '../../components/PlaceCard';
 import {ThumbnailCard} from '../../components/ThumbnailCard';
 import type {Person, Place} from '../../domain/types';
 import {useCanOrderByDateAdded} from '../../hooks/useCanOrderByDateAdded';
-import {useFocusOnRecovery} from '../../hooks/useFocusOnRecovery';
 import {useFocusOnReturn} from '../../hooks/useFocusOnReturn';
-import {useFocusOnVisit, VisitContext} from '../../hooks/useFocusOnVisit';
+import {useFocusOnVisit} from '../../hooks/useFocusOnVisit';
 import {usePeople} from '../../hooks/usePeople';
 import {usePlaces} from '../../hooks/usePlaces';
 import {useT, type LabelKey} from '../../i18n';
@@ -62,7 +61,6 @@ const ExplorePanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) =
 	const {data: people = NO_PEOPLE, isLoading: arePeopleLoading, error: peopleError, retry: retryPeople} = usePeople();
 	const {data: places = NO_PLACES, isLoading: arePlacesLoading, error: placesError, retry: retryPlaces} = usePlaces();
 	const canOrderByDateAdded = useCanOrderByDateAdded();
-	const visit = useContext(VisitContext);
 
 	const shownPeople = useMemo(() => {
 		const named = people.filter(({name}) => name);
@@ -84,9 +82,7 @@ const ExplorePanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) =
 
 	useFocusOnReturn(openedDetail && tileSpotlightId(openedDetail), String);
 	// The first tile is known once the people are, or once there are none.
-	const isReady = !arePeopleLoading && (people.length > 0 || !arePlacesLoading) && !failure;
-	useFocusOnVisit(isReady);
-	useFocusOnRecovery(!!failure, isReady ? visit?.containerId : undefined);
+	useFocusOnVisit(!arePeopleLoading && (people.length > 0 || !arePlacesLoading) && !failure);
 
 	return (
 		<div className={css.page}>

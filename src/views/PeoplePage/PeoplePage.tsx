@@ -69,7 +69,8 @@ const PeoplePage: React.FC<PageProps & {onOpenDetail: (detail: DetailView) => vo
 	const [scrollTop, setScrollTop] = useState(0);
 	const [focused, setFocused] = useState<{id: string; index: number} | null>(null);
 
-	useFocusOnVisit(people.length > 0);
+	// Not where the page leads, which is the arrow if it has had the focus meanwhile.
+	useFocusOnVisit(people.length > 0, people[0] && cardSpotlightId(people[0]));
 
 	const screen = window.innerHeight;
 	const focusedIndex = focused ? people.findIndex(({id}) => id === focused.id) : -1;
@@ -151,7 +152,6 @@ const PeoplePage: React.FC<PageProps & {onOpenDetail: (detail: DetailView) => vo
 					error={error}
 					isEmpty={!people.length}
 					onRetry={retry}
-					contentSpotlightId={people[0] && cardSpotlightId(people[0])}
 					loadingText={t('peopleLoading')}
 					emptyText={t('peopleNone')}
 				>

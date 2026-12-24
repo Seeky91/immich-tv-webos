@@ -1,33 +1,67 @@
 import {createContext, useContext, useEffect} from 'react';
 import Spotlight from '@enact/spotlight';
 import {NAVIGATION_RAIL_ID} from '../utils/constants';
-import {isFocusLost} from '../utils/spotlight';
+import {focusIfLost, isFocusLost} from '../utils/spotlight';
 
-/** The user coming to a view from the menu, or to a page. */
+const MENU = `#${NAVIGATION_RAIL_ID}`;
+const MENU_ENTRY = `${MENU} [aria-current="page"]`;
+const BACK_BUTTON = '[data-leaves-page]';
+
+/**
+ * The user coming to a view from the menu, or to a page opened over one. The focus is due to what the view or the page
+ * has to show, as soon as it is there: once per visit, and again after a failure.
+ */
 export class Visit {
-	private isFocusDue = true;
+	private isDue = true;
+	private hasHeldFocus = false;
 
-	constructor(readonly containerId: string) {}
+	constructor(readonly containerId: string, private readonly isOverView: boolean) {}
 
-	/**
-	 * Moves the focus into the view, which has something to give it to: once per visit, and only from where the visit
-	 * began, which is nowhere or on the view's own entry in the menu. Anywhere else, the user has moved it.
-	 */
-	enter(target: string | HTMLElement = this.containerId): void {
-		if (!this.isFocusDue) return;
-		this.isFocusDue = false;
-		const isOnMenuEntry = !!document.activeElement?.closest(`#${NAVIGATION_RAIL_ID} [aria-current="page"]`);
-		// Typed around ReactNode, but Spotlight deals in DOM nodes at runtime.
-		if (isOnMenuEntry || isFocusLost()) Spotlight.focus(target as string);
+	get isFocusDue(): boolean {
+		return this.isDue;
 	}
 
-	/** The focus has been in the view: from now on it goes where the user takes it. */
-	end(): void {
-		this.isFocusDue = false;
+	/** Moves the focus into the view, which has something to give it to, unless the user has taken it elsewhere. */
+	enter(target: string | HTMLElement = this.containerId): void {
+		if (!this.isDue) return;
+		this.isDue = false;
+		// Typed around ReactNode, but Spotlight deals in DOM nodes at runtime.
+		if (isFocusLost() || this.isFocusWaiting()) Spotlight.focus(target as string);
+	}
+
+	/**
+	 * Nothing has the focus while a page loads, and Spotlight chooses where the first arrow goes: to the button that leaves
+	 * the page, or to the menu. Finding it there is not the user's choice, unless it was in the page before. A view starts
+	 * from its own entry in the menu; from another one, the user is on the way to another view.
+	 */
+	private isFocusWaiting(): boolean {
+		const focused = document.activeElement;
+		if (focused?.matches(BACK_BUTTON)) return true;
+		return this.isOverView ? !this.hasHeldFocus && !!focused?.closest(MENU) : !!focused?.closest(MENU_ENTRY);
+	}
+
+	/** The focus is in the view. On anything but the way out, it goes where the user takes it from now on. */
+	hold(focused: Element): void {
+		this.hasHeldFocus = true;
+		if (!focused.matches(BACK_BUTTON)) this.isDue = false;
+	}
+
+	/** What had the focus made way for a new try: the focus is due to what comes in. */
+	waitForContent(): void {
+		this.isDue = true;
+		this.hasHeldFocus = false;
+	}
+
+	/** Gives the focus to what is left in the view if nothing has it, or to the menu for want of anything. */
+	rest(): void {
+		focusIfLost(this.containerId);
+		// Spotlight looks no further than the part of the page that had it last, which may have nothing left.
+		focusIfLost(`[data-spotlight-id="${this.containerId}"] ${BACK_BUTTON}`);
+		focusIfLost(MENU_ENTRY);
 	}
 }
 
-/** Given by the layout around each view and page: null for one that is behind another. */
+/** Given by the layout around each view and page: null for one that is behind another, or behind the accounts. */
 export const VisitContext = createContext<Visit | null>(null);
 
 /**

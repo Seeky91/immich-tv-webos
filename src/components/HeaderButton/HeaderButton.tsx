@@ -8,11 +8,11 @@ type HeaderButtonProps = Omit<React.ComponentProps<typeof SpottableButton>, 'cla
 	[link in 'data-spot-left' | 'data-spot-right' | 'data-spot-down']?: string;
 };
 
-/** The arrow before the title of a page, which leaves it as Back does. */
+/** The arrow before the title of a page, which leaves it as Back does. The focus only waits there while the page loads (see Visit). */
 export const BackButton: React.FC<HeaderButtonProps> = (props) => {
 	const t = useT();
 	return (
-		<SpottableButton {...props} className={css.back} aria-label={t('back')}>
+		<SpottableButton {...props} className={css.back} aria-label={t('back')} data-leaves-page="">
 			<Glyph name="arrowlargeleft" size={64} />
 		</SpottableButton>
 	);

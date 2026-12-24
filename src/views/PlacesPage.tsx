@@ -1,5 +1,5 @@
 import React, {useCallback} from 'react';
-import {PlaceCard, placeCardSpotlightId} from '../components/PlaceCard';
+import {PlaceCard} from '../components/PlaceCard';
 import {CollectionGrid} from '../components/CollectionGrid/CollectionGrid';
 import {QueryStateView} from '../components/QueryStateView';
 import {useFocusOnVisit} from '../hooks/useFocusOnVisit';
@@ -22,7 +22,6 @@ const PlacesPage: React.FC<PageProps & {onOpenDetail: (detail: DetailView) => vo
 			error={error}
 			isEmpty={!places?.length}
 			onRetry={retry}
-			contentSpotlightId={places?.[0] && placeCardSpotlightId(places[0].city)}
 			loadingText={t('placesLoading')}
 			emptyText={t('placesNone')}
 		>

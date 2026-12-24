@@ -3,7 +3,11 @@ import Spotlight from '@enact/spotlight';
 import {spottableClass} from '@enact/spotlight/Spottable';
 import {fireEvent, render, screen} from '@testing-library/react';
 import {APIError} from '../api/client';
+import {useFocusOnVisit} from '../hooks/useFocusOnVisit';
+import {simulateSizes} from '../testing/simulatedScreen';
+import {NAVIGATION_RAIL_ID} from '../utils/constants';
 import {SpottableDiv} from '../utils/spotlight';
+import {Page} from '../views/Page';
 import {QueryStateView} from './QueryStateView';
 
 interface State {
@@ -13,15 +17,29 @@ interface State {
 	onRetry?: () => void;
 }
 
+const View: React.FC<State> = (props) => {
+	useFocusOnVisit(!props.isLoading && !props.isEmpty);
+	return (
+		<QueryStateView isLoading={false} error={null} emptyText="Empty." onRetry={jest.fn()} {...props}>
+			<SpottableDiv>content</SpottableDiv>
+		</QueryStateView>
+	);
+};
 const view = (props: State) => (
-	<QueryStateView isLoading={false} error={null} emptyText="Empty." onRetry={jest.fn()} contentSpotlightId="first" {...props}>
-		<SpottableDiv spotlightId="first">content</SpottableDiv>
-	</QueryStateView>
+	<Page spotlightId="page" isOnTop visit={1}>
+		<View {...props} />
+	</Page>
 );
 const show = (props: State) => render(view(props));
-// As the app's root decorator does.
-beforeAll(() => Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'}));
-afterAll(() => Spotlight.terminate());
+beforeEach(() => {
+	simulateSizes();
+	Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'});
+	Spotlight.setPointerMode(false);
+});
+afterEach(() => {
+	Spotlight.terminate();
+	jest.restoreAllMocks();
+});
 
 const unreachable = new APIError('Network error');
 
@@ -66,21 +84,19 @@ describe('QueryStateView', () => {
 		expect(document.activeElement).toBe(screen.getByText('content'));
 	});
 
-	test('focus goes there without content too, once it has somewhere to go', () => {
-		const page = (state: State, contentSpotlightId?: string) => (
+	test('an arrow pressed while it loads again leads nowhere else', () => {
+		const page = (state: State) => (
 			<>
-				<SpottableDiv spotlightId="field">field</SpottableDiv>
-				<QueryStateView isLoading={false} error={null} onRetry={jest.fn()} contentSpotlightId={contentSpotlightId} {...state}>
-					{null}
-				</QueryStateView>
+				<nav id={NAVIGATION_RAIL_ID}><button aria-current="page">menu</button></nav>
+				{view(state)}
 			</>
 		);
 		const {rerender} = render(page({error: unreachable, isEmpty: true}));
 		expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Try again'}));
-		rerender(page({isEmpty: true}));
-		expect(document.activeElement).toBe(document.body);
-		rerender(page({isEmpty: true}, 'field'));
-		expect(document.activeElement).toBe(screen.getByText('field'));
+		rerender(page({isLoading: true, isEmpty: true}));
+		screen.getByRole('button', {name: 'menu'}).focus();
+		rerender(page({isEmpty: false}));
+		expect(document.activeElement).toBe(screen.getByText('content'));
 	});
 
 	test('leaves focus where the user has put it', () => {
@@ -97,11 +113,5 @@ describe('QueryStateView', () => {
 		expect(document.activeElement).toBe(menu);
 		rerender(page({isEmpty: false}));
 		expect(document.activeElement).toBe(menu);
-	});
-
-	test('content that never failed does not take focus', () => {
-		const {rerender} = show({isLoading: true, isEmpty: true});
-		rerender(view({isEmpty: false}));
-		expect(document.activeElement).toBe(document.body);
 	});
 });

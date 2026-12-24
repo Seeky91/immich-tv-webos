@@ -1,5 +1,5 @@
-import React from 'react';
-import {useFocusOnRecovery} from '../hooks/useFocusOnRecovery';
+import React, {useContext, useEffect} from 'react';
+import {VisitContext} from '../hooks/useFocusOnVisit';
 import {useT} from '../i18n';
 import {presentError} from '../utils/presentError';
 import {ErrorRetry} from './ErrorRetry';
@@ -10,36 +10,49 @@ interface QueryStateViewProps {
 	error: unknown;
 	isEmpty: boolean;
 	onRetry: () => void;
-	/** Takes focus once a failure is over, if focus went away with the Try again button. Undefined while there is nowhere to go yet. */
-	contentSpotlightId?: string;
 	loadingText?: string;
 	errorText?: string;
 	emptyText?: React.ReactNode;
+	/** False when the page always has something else to give the focus to, and sees to it. */
+	isWholePage?: boolean;
 	className?: string;
 	children: React.ReactNode;
 }
+
+/** Nothing here can have the focus: what surrounds it does. */
+const Nothing: React.FC<{isWholePage: boolean; className: string; children: React.ReactNode}> = ({isWholePage, className, children}) => {
+	const visit = useContext(VisitContext);
+	useEffect(() => {
+		if (!isWholePage) return;
+		visit?.enter();
+		visit?.rest();
+	}, [visit, isWholePage]);
+	return <div className={className}>{children}</div>;
+};
 
 export const QueryStateView: React.FC<QueryStateViewProps> = ({
 	isLoading,
 	error,
 	isEmpty,
 	onRetry,
-	contentSpotlightId,
 	loadingText,
 	errorText,
 	emptyText,
+	isWholePage = true,
 	className,
 	children,
 }) => {
 	const t = useT();
-	const hasFailed = !isLoading && isEmpty && !!error;
-	useFocusOnRecovery(hasFailed, isLoading ? undefined : contentSpotlightId);
-
-	const stateClass = className ? `${css.state} ${className}` : css.state;
+	const stateClass = className ? `${css.state} ${className}` : css.state!;
 	if (isLoading) return <div className={stateClass}>{loadingText ?? t('loading')}</div>;
 	// A failed refresh never replaces content that is already loaded.
-	if (isEmpty) return <div className={stateClass}>{hasFailed ? <ErrorRetry message={errorText ?? presentError(error)} onRetry={onRetry} /> : emptyText ?? t('nothingYet')}</div>;
-	return <>{children}</>;
+	if (!isEmpty) return <>{children}</>;
+	if (!error) return <Nothing isWholePage={isWholePage} className={stateClass}>{emptyText ?? t('nothingYet')}</Nothing>;
+	return (
+		<div className={stateClass}>
+			<ErrorRetry message={errorText ?? presentError(error)} onRetry={onRetry} />
+		</div>
+	);
 };
 
 QueryStateView.displayName = 'QueryStateView';

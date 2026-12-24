@@ -39,10 +39,12 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth, openedDetail, onO
 
 	const openPerson = useCallback((person: Person) => onOpenDetail({kind: 'person', person}), [onOpenDetail]);
 	useFocusOnReturn(openedDetail?.kind === 'person' ? openedDetail.person.id : null, personSpotlightId);
-	useFocusOnVisit(true);
 
 	// An empty ribbon goes without saying when the account has no people, or a key that can't list them.
 	const error = textQuery ? searchError : isServerDown(peopleError) ? peopleError : null;
+	useFocusOnVisit(true);
+	// Again after a failure, once there is an answer: it may be another one.
+	useFocusOnVisit(!error && !isPeopleLoading && !isSearchLoading);
 	const retry = useCallback(() => {
 		if (textQuery) void refetchSearch();
 		if (peopleError) retryPeople();
@@ -83,9 +85,9 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth, openedDetail, onO
 					error={error}
 					isEmpty={!textQuery || groups.length === 0}
 					onRetry={retry}
-					contentSpotlightId={isPeopleLoading ? undefined : SEARCH_FIELD_SPOTLIGHT_ID}
 					loadingText={t('searchLoading')}
 					emptyText={t(!textQuery ? 'searchStart' : 'searchNoResults')}
+					isWholePage={false}
 				>
 					<PhotoGrid groups={groups} contentWidth={contentWidth} />
 				</QueryStateView>

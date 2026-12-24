@@ -1,4 +1,4 @@
-import React, {useCallback, useContext, useEffect, useRef} from 'react';
+import React, {useCallback, useContext, useEffect, useLayoutEffect, useRef} from 'react';
 import Button from '@enact/sandstone/Button';
 import {spottableClass} from '@enact/spotlight/Spottable';
 import {VisitContext} from '../hooks/useFocusOnVisit';
@@ -27,7 +27,15 @@ export const ErrorRetry: React.FC<ErrorRetryProps> = ({message, onRetry, takesLo
 		visit?.enter(button);
 		focusIfLost(button);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
+	}, [visit]);
+
+	// Gone with the focus, whether it was pressed or the network came back: what loads takes it.
+	useLayoutEffect(() => {
+		const root = rootRef.current;
+		return () => {
+			if (root?.contains(document.activeElement)) visit?.waitForContent();
+		};
+	}, [visit]);
 
 	const handleClick = useCallback(() => onRetry(), [onRetry]);
 

@@ -103,7 +103,7 @@ const App: React.FC = () => {
 			<RepositoryProvider repository={repository}>
 				<Layer>
 					<React.Profiler id="app" onRender={onCommit}>
-						<AppLayout onOpenAccount={() => {}} accountLetter="Q" accountGradient="#123456" />
+						<AppLayout isCovered={false} onOpenAccount={() => {}} accountLetter="Q" accountGradient="#123456" />
 					</React.Profiler>
 				</Layer>
 			</RepositoryProvider>

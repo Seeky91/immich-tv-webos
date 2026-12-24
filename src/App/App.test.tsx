@@ -1,6 +1,5 @@
 import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react';
-import Spotlight from '@enact/spotlight';
 import {platformBack} from '@enact/webos/application';
 import {AuthMethod} from '../api/types';
 import type {AccountPanel} from '../views/AccountPanel/AccountPanel';
@@ -21,7 +20,7 @@ jest.mock('../views/AppLayout', () => {
 	const {useState} = jest.requireActual('react');
 	const {useQuery} = jest.requireActual('@tanstack/react-query');
 	const {useRepository} = jest.requireActual('../domain/RepositoryContext');
-	const AppLayout = ({onOpenAccount}: {onOpenAccount: () => void}) => {
+	const AppLayout = ({isCovered, onOpenAccount}: {isCovered: boolean; onOpenAccount: () => void}) => {
 		const repository = useRepository();
 		const {data} = useQuery({queryKey: ['albums'], queryFn: () => repository.getAlbums(), retry: false});
 		const [isZoomed, setIsZoomed] = useState(false);
@@ -29,7 +28,7 @@ jest.mock('../views/AppLayout', () => {
 			<div>
 				<button onClick={() => repository.getAlbums().catch(() => {})}>app</button>
 				<button onClick={onOpenAccount}>open accounts</button>
-				<button data-asset-id="first" className="spottable">photo</button>
+				<p>{isCovered ? 'behind the accounts' : 'has the focus'}</p>
 				<button onClick={() => setIsZoomed(true)}>{isZoomed ? 'zoomed' : 'zoom'}</button>
 				{data?.map(({id, albumName}: {id: string; albumName: string}) => <p key={id}>{albumName}</p>)}
 			</div>
@@ -136,20 +135,13 @@ describe('with two accounts', () => {
 		expect(JSON.parse(localStorage.getItem('immich_accounts')!).accounts).toMatchObject([{id: 'mum', userId: 'mum-id'}, {id: 'dad'}]);
 	});
 
-	test('the panel, closed over another account than the one it was opened from, leaves the focus to its photos', async () => {
-		Spotlight.initialize({selector: '.spottable', restrict: 'none'});
-		Spotlight.setPointerMode(false);
+	test('an account that opens behind the panel waits for it to be closed to have the focus', async () => {
 		await openApp();
-		act(() => mockPanel.props.onCloseOverlay!());
-		// The panel itself gives it back to what opened it.
-		expect(document.activeElement).toBe(document.body);
-
-		fireEvent.click(screen.getByText('open accounts'));
 		act(() => mockPanel.props.onRemove!('mum'));
 		await screen.findByText('Album of dad-1');
+		expect(screen.getByText('behind the accounts')).toBeTruthy();
 		act(() => mockPanel.props.onCloseOverlay!());
-		expect(document.activeElement).toBe(screen.getByText('photo'));
-		Spotlight.terminate();
+		expect(screen.getByText('has the focus')).toBeTruthy();
 	});
 
 	test('a sign-in answered once its form is left changes nothing and leaves the panel open', async () => {

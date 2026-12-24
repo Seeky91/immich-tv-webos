@@ -8,6 +8,7 @@ import {APIError} from '../api/client';
 import {RepositoryProvider} from '../domain/RepositoryContext';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import {forceFocus} from '../utils/spotlight';
+import {Page} from './Page';
 import SearchPanel from './SearchPanel';
 
 jest.mock('@enact/webos/application', () => ({platformBack: jest.fn()}));
@@ -114,7 +115,9 @@ describe('SearchPanel people list', () => {
 		render(
 			<QueryClientProvider client={new QueryClient()}>
 				<RepositoryProvider repository={{getPeople} as unknown as PhotoRepository}>
-					<SearchPanel contentWidth={1600} openedDetail={null} onOpenDetail={onOpenDetail} onOpenAccount={() => {}} />
+					<Page spotlightId="page-search" isOnTop visit={1}>
+						<SearchPanel contentWidth={1600} openedDetail={null} onOpenDetail={onOpenDetail} onOpenAccount={() => {}} />
+					</Page>
 				</RepositoryProvider>
 			</QueryClientProvider>
 		);
@@ -131,7 +134,9 @@ describe('SearchPanel people list', () => {
 		expect(screen.getByText(PROMPT)).toBeTruthy();
 		await untilGivenUp();
 		expect(screen.getByText('Server unavailable. Please try again later.')).toBeTruthy();
-		expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Try again'}));
+		// The field had it before, and keeps it.
+		expect(document.activeElement).toBe(screen.getByText('Search your photos').closest('.spottable'));
+		screen.getByRole('button', {name: 'Try again'}).focus();
 
 		getPeople.mockResolvedValue([]);
 		fireEvent.click(screen.getByRole('button', {name: 'Try again'}));

@@ -13,9 +13,18 @@ const boxOf = (element: Element): DOMRect => {
 	return box(panelLeft + parseFloat(style.left), top + 100 + parseFloat(style.top), parseFloat(style.width), parseFloat(style.height));
 };
 
+/** Spotlight leaves out what has no size, which nothing has in jsdom: here, what is gone from the page or hidden. */
+export function simulateSizes(): void {
+	const {getComputedStyle} = window;
+	jest.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+		element.isConnected && !element.closest('.hidden') ? getComputedStyle(element, pseudo) : ({display: 'none'} as CSSStyleDeclaration)
+	);
+}
+
 /** jsdom has no layout: the grid scrolls as in a browser, each box is where its styles put it, and pictures load. */
 export function simulateScreen(): void {
 	Object.assign(window, {innerWidth: SCREEN.width, innerHeight: SCREEN.height});
+	simulateSizes();
 	jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) { return boxOf(this); });
 	jest.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(SCREEN.height);
 	const offsets = new WeakMap<Element, number>();

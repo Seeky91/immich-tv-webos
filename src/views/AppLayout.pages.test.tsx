@@ -54,7 +54,7 @@ const App: React.FC = () => {
 		<QueryClientProvider client={new QueryClient()}>
 			<RepositoryProvider repository={repository}>
 				<Layer>
-					<AppLayout onOpenAccount={() => {}} accountLetter="Q" accountGradient="#123456" />
+					<AppLayout isCovered={false} onOpenAccount={() => {}} accountLetter="Q" accountGradient="#123456" />
 				</Layer>
 			</RepositoryProvider>
 		</QueryClientProvider>

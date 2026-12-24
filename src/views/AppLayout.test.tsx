@@ -117,7 +117,7 @@ async function openApp() {
 		<WithBackBridge>
 			<QueryClientProvider client={queryClient}>
 				<RepositoryProvider key={session} repository={repository as unknown as PhotoRepository}>
-					<AppLayout onOpenAccount={() => {}} accountLetter="Q" accountGradient="#123456" />
+					<AppLayout isCovered={false} onOpenAccount={() => {}} accountLetter="Q" accountGradient="#123456" />
 				</RepositoryProvider>
 			</QueryClientProvider>
 		</WithBackBridge>

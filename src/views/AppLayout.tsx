@@ -10,6 +10,8 @@ import {useSpotlightId} from '../hooks/useSpotlightId';
 import css from './AppLayout.module.less';
 
 interface AppLayoutProps {
+	/** The accounts are over it. */
+	isCovered: boolean;
 	onOpenAccount: () => void;
 	accountLetter: string;
 	accountGradient: string;
@@ -17,7 +19,7 @@ interface AppLayoutProps {
 
 const ViewContainer = createSpotlightContainer({enterTo: 'last-focused'});
 
-const AppLayout: React.FC<AppLayoutProps> = ({onOpenAccount, accountLetter, accountGradient}) => {
+const AppLayout: React.FC<AppLayoutProps> = ({isCovered, onOpenAccount, accountLetter, accountGradient}) => {
 	const {view: activeView, details, visit, goTo, openDetail, closeDetail} = useNavigation();
 	// Of this layout alone: after a change of account, Spotlight knows the pages of the new one before it forgets those of
 	// the old one.
@@ -63,13 +65,13 @@ const AppLayout: React.FC<AppLayoutProps> = ({onOpenAccount, accountLetter, acco
 					const isActive = id === activeView;
 					const openedDetail = isActive ? details[0] ?? null : null;
 					return (isActive || staysMounted) && (
-						<Page key={id} spotlightId={`${pagesId}-${id}`} isOnTop={isActive && !openedDetail} visit={visit}>
+						<Page key={id} spotlightId={`${pagesId}-${id}`} isOnTop={isActive && !openedDetail} isBehindAccounts={isCovered} visit={visit}>
 							<Panel contentWidth={contentWidth} openedDetail={openedDetail} onOpenDetail={openDetail} onOpenAccount={onOpenAccount} />
 						</Page>
 					);
 				})}
 				{details.map((detail, level) => (
-					<Page key={level} spotlightId={`${pagesId}-${level}`} isOnTop={level === lastLevel}>
+					<Page key={level} spotlightId={`${pagesId}-${level}`} isOnTop={level === lastLevel} isBehindAccounts={isCovered}>
 						<DetailPage detail={detail} onBack={closeDetail} onOpenDetail={openDetail} contentWidth={contentWidth} />
 					</Page>
 				))}

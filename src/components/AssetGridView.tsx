@@ -2,10 +2,9 @@ import React, {useCallback, useEffect, useRef} from 'react';
 import Spotlight from '@enact/spotlight';
 import {hasStart, type Timeline} from '../hooks/useTimeline';
 import {useFocusOnVisit} from '../hooks/useFocusOnVisit';
-import {useIsOnScreen} from '../hooks/useIsOnScreen';
 import {useSpotlightId} from '../hooks/useSpotlightId';
 import {useWebOSKeys} from '../hooks/useWebOSKeys';
-import {createSpotlightContainer, focusIfLost} from '../utils/spotlight';
+import {createSpotlightContainer} from '../utils/spotlight';
 import {NAVIGATION_RAIL_ID, PAGE_HEADER_HEIGHT_PX, PORTRAIT_HEADER_HEIGHT_PX} from '../utils/constants';
 import {BackButton, SlideshowButton} from './HeaderButton/HeaderButton';
 import {PhotoGrid, type PhotoGridHandle} from './PhotoGrid';
@@ -56,21 +55,15 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 	const gridSpotlightId = useSpotlightId('grid');
 	const backSpotlightId = useSpotlightId('grid-back');
 	const slideshowSpotlightId = useSpotlightId('grid-slideshow');
-	const isOnScreen = useIsOnScreen();
 	const gridRef = useRef<PhotoGridHandle>(null);
 	const startSlideshow = useCallback(() => gridRef.current?.startSlideshow(), []);
 
 	const hasContent = timeline ? timeline.loadedMonths.size > 0 : !!groups?.length;
 	const canStartSlideshow = hasSlideshow && hasContent;
 	const isGridReady = timeline ? hasStart(timeline) : hasContent;
-	const hasNothingToShow = !isLoading && isEmpty && !error;
 
 	// The photos first, although the header comes before them.
 	useFocusOnVisit(isGridReady, gridSpotlightId);
-	// No photo, or no more: the arrow, or the menu for want of an arrow. Not from behind another page.
-	useEffect(() => {
-		if (isOnScreen && hasNothingToShow) focusIfLost(onBack ? backSpotlightId : `#${NAVIGATION_RAIL_ID} [aria-current="page"]`);
-	}, [isOnScreen, hasNothingToShow, onBack, backSpotlightId]);
 
 	// Left to its geometry, Spotlight goes from the first photo up to the arrow.
 	useEffect(() => {
@@ -108,7 +101,6 @@ export const AssetGridView: React.FC<AssetGridViewProps> = ({
 					error={error}
 					isEmpty={isEmpty}
 					onRetry={onRetry}
-					contentSpotlightId={isGridReady ? gridSpotlightId : undefined}
 					emptyText={emptyText}
 				>
 					<PhotoGrid
