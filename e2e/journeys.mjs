@@ -398,6 +398,9 @@ export const journeys = {
 	async 'hundreds of people'(tv, server) {
 		await tv.launch(remember(keyAccount(server, carol)));
 		await openView(tv, 'Explore');
+		await tv.expect('the face of Guest 8', async () => !!(await tv.control('Guest 8'))?.hasPicture);
+		// Whichever way the server wants to be asked for faces, the app knows by now.
+		server.asked.length = 0;
 		await tv.choose('See all');
 		await tv.expectFocus('Guest 1');
 		await tv.press('down right');
@@ -412,6 +415,9 @@ export const journeys = {
 			const focus = await tv.focus();
 			return focus.isVisible && focus.hasPicture && focus.box.bottom > 900;
 		});
+		const faces = server.asked.filter((path) => path.startsWith('/api/people/'));
+		const twice = faces.filter((path, index) => faces.indexOf(path) !== index);
+		if (twice.length) throw new Error(`${twice.length} faces asked for twice, out of ${new Set(faces).size}`);
 		await tv.press('down');
 		if ((await tv.settle()).box.top !== last.box.top) throw new Error('there was still a row below');
 		await tv.press('ok');

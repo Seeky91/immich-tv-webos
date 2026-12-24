@@ -37,6 +37,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => v
 
 async function play(name, tv, server) {
 	server.problems.length = 0;
+	server.asked.length = 0;
 	server.delays.clear();
 	server.outages.clear();
 	changes.undo();
