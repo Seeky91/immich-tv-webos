@@ -14,6 +14,7 @@ const monthOf = (number) => {
 const numbersIn = (cards) => cards.map(({photo}) => photo);
 // Months arrive in any order: a key pressed before the first one goes to the photos that are there.
 const expectPhoto = (tv, number) => tv.expect(`photo ${number} on screen`, async () => numbersIn(await tv.photos()).includes(number));
+const fileName = (number) => `DSC${String(number).padStart(5, '0')}.jpg`;
 const album = (name) => albums.find((candidate) => candidate.name === name).photos.map(({number}) => number);
 
 // As versions before 1.7.3 stored them: these accounts must go on opening.
@@ -235,11 +236,59 @@ export const journeys = {
 		await tv.expectPicture(ARCHIVED + 2);
 		await tv.expectText('DSC00007.jpg');
 		await tv.expectNoText('Fuji X100');
+		// Nothing is asked about the photos gone past.
+		const detailsAsked = () => server.asked.filter((path) => /\/assets\/[^/]+$/.test(path)).length;
+		const before = detailsAsked();
+		await tv.hold('right', 1500);
+		const {photo} = await tv.picture();
+		await tv.expectText(fileName(photo));
+		if (!(photo > ARCHIVED + 8) || detailsAsked() - before > 2) throw new Error(`${detailsAsked() - before} photos asked about up to photo ${photo}`);
 		await tv.press('back');
 		await tv.expectNoText('Press Back to close');
-		await tv.expectPicture(ARCHIVED + 2);
+		await tv.expectPicture(photo);
 		await tv.press('back');
-		await tv.expectFocusOnPhoto(ARCHIVED + 2);
+		await tv.expectFocusOnPhoto(photo);
+	},
+
+	async 'infos from the other pages'(tv, server) {
+		const [, max] = people;
+		await openPhotos(tv, server);
+		// Back closes the panel, then the photo.
+		const readInfos = async (number) => {
+			await tv.expectFocusOnPhoto(number);
+			await tv.press('ok');
+			if (photoOf(number).isVideo) {
+				await tv.expect('the video to play', async () => (await tv.video())?.time > 0);
+				await tv.press('down');
+				await tv.expectFocus('Pause');
+				await tv.press('down');
+			} else {
+				await tv.expectPicture(number);
+				await tv.press('down');
+				await tv.chooseIcon('Info');
+			}
+			await tv.expectText('Press Back to close');
+			await tv.expectText(fileName(number));
+			await tv.press('back');
+			await tv.expectNoText('Press Back to close');
+			await tv.press('back');
+			await tv.expectFocusOnPhoto(number);
+		};
+		await openView(tv, 'Explore');
+		const inLisbon = photos.find(({place, isArchived}) => place === LISBON && !isArchived);
+		for (const [tile, number] of [[max.name, max.photos[0].number], ['Lisbon', inLisbon.number], ['Videos', VIDEOS[0]], ['Archive', ARCHIVED]]) {
+			await tv.choose(tile);
+			await readInfos(number);
+			await tv.press('back');
+			await tv.expectFocus(tile);
+		}
+		await openView(tv, 'Favorites');
+		await tv.press('down');
+		await readInfos((await tv.settle()).photo);
+		await openView(tv, 'Search');
+		await tv.typeIn(DESCRIBE, 'beach');
+		await readInfos(BEACH[0]);
+		await expectBackToSearch(tv);
 	},
 
 	async 'photo that is late, or that fails'(tv, server) {
@@ -299,7 +348,7 @@ export const journeys = {
 		await tv.expectFocus('Go back 10 seconds');
 		await tv.press('up down down');
 		await tv.expectText('Press Back to close');
-		await tv.expectText(`DSC000${video}.jpg`);
+		await tv.expectText(fileName(video));
 		await tv.expectNoText('00:08');
 		await tv.expect('"Info" to have gone with the bar', async () => (await tv.texts()).filter((text) => text === 'Info').length === 1);
 		await tv.press('back');
@@ -316,6 +365,57 @@ export const journeys = {
 		await tv.expect('the video again', async () => (await tv.video())?.time > 0);
 		await tv.press('back');
 		await tv.expectFocusOnPhoto(video);
+	},
+
+	async 'video that is late, or that fails'(tv, server) {
+		// Not played by another journey: the browser would have them already.
+		const [late, failing] = VIDEOS.slice(1);
+		const playback = (number) => `${photoOf(number).id}/video/playback`;
+		const expectToPlay = (number) =>
+			tv.expect(`video ${number} to play`, async () => {
+				const seen = await tv.video();
+				return !!seen && seen.photo === number && !seen.isPaused && seen.time > 0;
+			});
+		await openPhotos(tv, server);
+		await openView(tv, 'Explore');
+		await tv.choose('Videos');
+		await tv.expectFocusOnPhoto(VIDEOS[0]);
+		await tv.press('down');
+		await tv.expectFocusOnPhoto(late);
+		server.delays.set(playback(late), 1500);
+		await tv.press('ok pause');
+		await tv.wait(3000);
+		await tv.expect('the video to wait', async () => {
+			const {isPaused, time, width} = await tv.video();
+			return isPaused && time === 0 && width > 0;
+		});
+		await tv.press('play');
+		await expectToPlay(late);
+		// The bar that Pause opened, then the video.
+		await tv.press('back back');
+		await tv.expectFocusOnPhoto(late);
+
+		// Its bar is open as it fails: it is closed once it plays.
+		server.delays.set(playback(failing), 1500);
+		server.outages.add(playback(failing));
+		await tv.press('down');
+		await tv.expectFocusOnPhoto(failing);
+		await tv.press('ok ok');
+		await tv.expectText('This video can’t be played');
+		await tv.expectFocus('Try again');
+		server.outages.clear();
+		await tv.press('ok');
+		await expectToPlay(failing);
+		await tv.press('back');
+		await tv.expectFocusOnPhoto(failing);
+
+		await tv.press('ok');
+		await expectToPlay(failing);
+		await tv.hold('down', 600);
+		await tv.expectFocus('Pause');
+		await tv.expectNoText('Press Back to close');
+		await tv.press('back back');
+		await tv.expectFocusOnPhoto(failing);
 	},
 
 	async 'slideshow'(tv, server) {
