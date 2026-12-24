@@ -2,6 +2,7 @@ import React, {useCallback, useMemo, useState} from 'react';
 import Icon from '@enact/sandstone/Icon';
 import Spotlight from '@enact/spotlight';
 import {spotlightDefaultClass} from '@enact/spotlight/SpotlightContainerDecorator';
+import {SETTINGS_CATEGORIES_SPOTLIGHT_ID} from '../../components/OptionPills/OptionPills';
 import {useFocusOnVisit} from '../../hooks/useFocusOnVisit';
 import {SLIDESHOW_INTERVALS_S, useSlideshowSettings} from '../../hooks/useSlideshowSettings';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
@@ -25,13 +26,12 @@ const CATEGORIES: readonly {id: Category; icon: string; labelKey: LabelKey}[] = 
 	{id: 'about', icon: 'info', labelKey: 'settingsAbout'},
 ];
 
-const CATEGORIES_SPOTLIGHT_ID = 'settings-categories';
 const OPTIONS_SPOTLIGHT_ID = 'settings-options';
 const CategoryList = createSpotlightContainer({enterTo: 'default-element', leaveFor: {right: `@${OPTIONS_SPOTLIGHT_ID}`, up: '', down: ''}});
-const OptionList = createSpotlightContainer({enterTo: 'last-focused', leaveFor: {left: `@${CATEGORIES_SPOTLIGHT_ID}`, right: '', up: '', down: ''}});
+const OptionList = createSpotlightContainer({enterTo: 'last-focused', leaveFor: {left: `@${SETTINGS_CATEGORIES_SPOTLIGHT_ID}`, right: '', up: '', down: ''}});
 
 const enterOptions = () => forceFocus(OPTIONS_SPOTLIGHT_ID);
-const backToCategories = () => forceFocus(CATEGORIES_SPOTLIGHT_ID);
+const backToCategories = () => forceFocus(SETTINGS_CATEGORIES_SPOTLIGHT_ID);
 
 const SIZE_LABELS: Record<ThumbnailSize, LabelKey> = {small: 'settingsSizeSmall', medium: 'settingsSizeMedium', large: 'settingsSizeLarge'};
 
@@ -192,7 +192,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({onOpenAccount}) => {
 		<div className={css.page}>
 			<h1 className={css.title}>{t('menuSettings')}</h1>
 			<div className={css.columns}>
-				<CategoryList spotlightId={CATEGORIES_SPOTLIGHT_ID} className={css.categories} role="tablist" aria-orientation="vertical">
+				<CategoryList spotlightId={SETTINGS_CATEGORIES_SPOTLIGHT_ID} className={css.categories} role="tablist" aria-orientation="vertical">
 					{CATEGORIES.map((item) => (
 						<CategoryTab key={item.id} category={item} isActive={item.id === category} onSelect={setCategory} />
 					))}

@@ -50,6 +50,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	Spotlight.terminate();
+	jest.restoreAllMocks();
 	jest.useRealTimers();
 });
 
@@ -71,6 +72,31 @@ describe('categories', () => {
 		expect(platformBack).not.toHaveBeenCalled();
 		pressBack();
 		expect(platformBack).toHaveBeenCalledTimes(1);
+	});
+
+	test('Left from the first choice of a row goes to them, not to the row above', () => {
+		// The categories in a column, then the rows, whose pills are on the right.
+		const box = (left: number, top: number, width: number, height: number) => ({left, top, width, height, right: left + width, bottom: top + height}) as DOMRect;
+		const isAt = (element: Element, role: string) => Array.from(document.querySelectorAll(`[role="${role}"]`)).indexOf(element);
+		jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+			const row = Array.from(document.querySelectorAll('.row')).indexOf(this.closest('.row')!);
+			switch (this.getAttribute('role')) {
+				case 'tablist': return box(100, 200, 400, 800);
+				case 'tab': return box(100, 200 + 100 * isAt(this, 'tab'), 400, 80);
+				case 'tabpanel': return box(600, 200, 1200, 800);
+				case 'radiogroup': return box(1300, 220 + 150 * row, 480, 80);
+				case 'radio': return box(1300 + 160 * Array.from(this.parentElement!.children).indexOf(this), 220 + 150 * row, 150, 80);
+				default: return this.matches('.row') ? box(600, 200 + 150 * row, 1200, 120) : box(0, 0, 1920, 1080);
+			}
+		});
+		openSettings();
+		openCategory('Display');
+		for (const [row, label] of [['Thumbnail size', 'Small'], ['Play videos', 'Auto']] as const) {
+			focus(pill(row, label));
+			fireEvent.keyDown(document.activeElement!, {key: 'ArrowLeft', keyCode: 37});
+			fireEvent.keyUp(document.activeElement!, {key: 'ArrowLeft', keyCode: 37});
+			expect(document.activeElement!.textContent).toContain('Display');
+		}
 	});
 
 	test('the cursor of a Magic Remote goes over them without opening them: it takes a click', () => {

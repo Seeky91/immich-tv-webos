@@ -25,7 +25,9 @@ interface PillProps<T extends string> {
 	onSelect: (value: T) => void;
 }
 
-const RowGroup = createSpotlightContainer({enterTo: 'default-element'});
+export const SETTINGS_CATEGORIES_SPOTLIGHT_ID = 'settings-categories';
+// Left of the first pill comes the category, as from the other rows: the rows above and below begin nearer.
+const RowGroup = createSpotlightContainer({enterTo: 'default-element', leaveFor: {left: `@${SETTINGS_CATEGORIES_SPOTLIGHT_ID}`}});
 
 function Pill<T extends string>({option, isSelected, isEntryPoint, ariaLabel, onSelect}: PillProps<T>) {
 	const handleClick = useCallback(() => onSelect(option.value), [onSelect, option.value]);
