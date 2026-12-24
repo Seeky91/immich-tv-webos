@@ -892,7 +892,9 @@ export const journeys = {
 			await openView(tv, 'Photos');
 			await expectPhoto(tv, photo);
 			const now = (await tv.photos()).find((candidate) => candidate.photo === photo).box;
-			if (Math.abs(now.top - box.top) > 2) throw new Error(`${size}: photo ${photo} went from ${box.top} to ${now.top}`);
+			// Up to 2% of its height goes above that: the photo in focus grows by 4%, and may still be growing.
+			const rise = box.top - now.top;
+			if (rise < -2 || rise > 2 + (now.bottom - now.top) * 0.02) throw new Error(`${size}: photo ${photo} went from ${box.top} to ${now.top}`);
 			heights[size] = now.bottom - now.top;
 			counts[size] = (await tv.photos()).length;
 			await tv.expect('the date rail on the month on screen', isRailRight);
