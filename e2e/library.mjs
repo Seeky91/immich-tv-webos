@@ -89,20 +89,28 @@ export const albums = [
 	{name: 'Night train', photos: range(500, 5)},
 ].map((album, i) => ({owner: alice, sharedWith: [], ...album, id: uuid(ALBUM, i + 1), photos: album.photos.slice().sort((a, b) => (a.takenAt < b.takenAt ? 1 : -1))}));
 
-// What the smart search knows: any other text finds nothing.
-export const SEARCHES = {beach: alicePhotos.filter(({number}) => number % 10 === ARCHIVED)};
+// What the smart search knows, the best match first: in no order of date. A real server finds something for any text,
+// this one nothing for any other.
+const byMatch = (found) => found.sort((a, b) => ((a.number * 37) % 101) - ((b.number * 37) % 101));
+export const SEARCHES = {
+	beach: byMatch(alicePhotos.filter(({number}) => number % 10 === ARCHIVED)),
+	'family meal': byMatch(alicePhotos.filter(({number}) => number % 40 === 8)),
+};
+
+// The service that compares photos with a description: 'on', 'off' in the settings of the server, or 'down'.
+export const recognition = {state: 'on'};
 
 // Whose photos each user also sees among their own.
 export const partners = new Map();
 
 const lists = [photos, ...albums.map((album) => album.photos), ...people.map((person) => person.photos), ...Object.values(SEARCHES)];
 const atFirst = lists.map((list) => list.slice());
+const placesAtFirst = new Map();
+const hidden = [];
 const FIRST_NEW_NUMBER = 9000;
 let newNumber = FIRST_NEW_NUMBER;
 
 /** What happens on the server while the app is open. */
-const hidden = [];
-
 export const changes = {
 	/** A new photo of Alice, taken at "2025-12-28T21:00:00", in these albums and of these people. Answers its number. */
 	add(takenAt, ...collections) {
@@ -116,6 +124,11 @@ export const changes = {
 	},
 	remove(...numbers) {
 		for (const list of lists) list.splice(0, list.length, ...list.filter(({number}) => !numbers.includes(number)));
+	},
+	/** Photos turn out to be of this place. */
+	place(place, ...numbers) {
+		for (const number of numbers) placesAtFirst.set(photos[number], photos[number].place);
+		for (const number of numbers) photos[number].place = place;
 	},
 	/** The order its owner gives to an album: 'desc', the latest first, unless told otherwise. */
 	sort(name, order) {
@@ -131,10 +144,16 @@ export const changes = {
 	sharePhotos(owner, user) {
 		partners.set(user, owner);
 	},
+	setRecognition(state) {
+		recognition.state = state;
+	},
 	undo() {
+		recognition.state = 'on';
 		for (const album of albums) delete album.order;
 		partners.clear();
 		for (const person of hidden.splice(0)) person.isHidden = false;
+		placesAtFirst.forEach((place, photo) => (photo.place = place));
+		placesAtFirst.clear();
 		lists.forEach((list, i) => list.splice(0, list.length, ...atFirst[i]));
 		newNumber = FIRST_NEW_NUMBER;
 	},

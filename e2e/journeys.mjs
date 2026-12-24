@@ -66,6 +66,17 @@ const expectPhotosOf = (tv, isWanted, whose) =>
 		return (numbers.length > 0 && numbers.every(isWanted)) || `photos ${numbers.join(', ')}`;
 	});
 
+const DESCRIBE = 'Describe a photo';
+const matches = (words) => SEARCHES[words].filter(({isArchived}) => !isArchived).map(({number}) => number);
+const [BEACH, FAMILY_MEALS] = [matches('beach'), matches('family meal')];
+const NEWEST_BEACH = Math.min(...BEACH);
+const VIDEOS = TIMELINE.filter(({isVideo}) => isVideo).map(({number}) => number);
+
+async function expectBackToSearch(tv) {
+	await tv.press('back');
+	await tv.expectFocus(DESCRIBE);
+}
+
 /** Back asks to leave the app from here, once. */
 async function expectBackToLeave(tv, where) {
 	const before = await tv.exits();
@@ -567,26 +578,238 @@ export const journeys = {
 	async 'text search'(tv, server) {
 		await openPhotos(tv, server);
 		await openView(tv, 'Search');
-		await tv.typeIn('Search your photos', 'nothing like it');
+		await tv.expectFocus(DESCRIBE);
+		await tv.typeIn(DESCRIBE, 'nothing like it');
 		await tv.expectText('No results found.');
+		await tv.expectFocus('nothing like it');
 		await tv.press('back');
-		await tv.expectFocus('Search your photos');
+		await tv.expectFocus(DESCRIBE);
 
-		await tv.typeIn('Search your photos', 'beach');
-		const [first, second] = SEARCHES.beach.filter(({isArchived}) => !isArchived).map(({number}) => number);
-		await expectPhotosOf(tv, (number) => number !== ARCHIVED && SEARCHES.beach.some((photo) => photo.number === number), 'the beach');
-		await tv.press('down');
+		// The best match first, whatever its date.
+		await tv.typeIn(DESCRIBE, 'beach');
+		const [first, second] = BEACH;
 		await tv.expectFocusOnPhoto(first);
+		await tv.expectText(`${BEACH.length} results`);
+		await expectPhotosOf(tv, (number) => BEACH.includes(number), 'the beach');
 		await tv.press('ok');
 		await tv.expectPicture(first);
 		await tv.press('right');
 		await tv.expectPicture(second);
 		await tv.press('back');
 		await tv.expectFocusOnPhoto(second);
+
+		await tv.choose('Date', 'vertically');
+		await expectPhoto(tv, NEWEST_BEACH);
+		await tv.expectFocus('Date');
+		await tv.goTo('Slideshow');
+		// The first row does not reach across the page.
+		await tv.press('down');
+		await tv.expectFocusOnPhoto(NEWEST_BEACH);
+
+		// The keyboard closes first, then the search.
+		await tv.goTo('beach', 'vertically');
+		await tv.press('ok');
+		await tv.expect('a text input', async () => (await tv.focus())?.role === 'input');
 		await tv.press('back');
-		await tv.expectFocus('Search your photos');
+		await tv.expectFocus('beach');
+		await expectPhoto(tv, NEWEST_BEACH);
+		await tv.press('back');
+		await tv.expectFocus(DESCRIBE);
 		await tv.expect('no photo', async () => (await tv.photos()).length === 0);
 		await expectBackToLeave(tv, 'the search');
+	},
+
+	async 'search filters'(tv, server) {
+		const [zoe, max] = people;
+		// The name that older and newer versions of Immich give to one country.
+		const [ANKARA, IZMIR] = [{city: 'Ankara', country: 'Türkiye'}, {city: 'Izmir', country: 'Turkey'}];
+		changes.place(ANKARA, 200, 201, 203);
+		changes.place(IZMIR, 210, 211);
+		const found = (isWanted) => TIMELINE.filter(isWanted).map(({number}) => number);
+		const isIn = (...places) => ({place}) => places.includes(place);
+		await openPhotos(tv, server);
+		await openView(tv, 'Search');
+
+		await tv.choose('Place');
+		await tv.expectFocus('All places');
+		await tv.expectText('Turkey');
+		await tv.expectNoText('Türkiye');
+		await tv.press('back');
+		await tv.expectFocus('Place');
+		await tv.press('ok');
+		await tv.goTo('Turkey', 'vertically');
+		await tv.expectText('Whole country');
+		await tv.press('ok');
+		const turkey = found(isIn(ANKARA, IZMIR));
+		await tv.expectFocusOnPhoto(turkey[0]);
+		await tv.expectText(`${turkey.length} results`);
+
+		// One city. It opens on the choice made so far.
+		await tv.choose('Turkey', 'vertically');
+		await tv.expectFocus('Whole country');
+		await tv.choose('Izmir', 'vertically');
+		await tv.expectText('2 results');
+		await tv.choose('Izmir', 'vertically');
+		await tv.expectFocus('Izmir');
+		await tv.press('left');
+		await tv.expectFocus('Turkey');
+		await tv.choose('Portugal', 'vertically');
+		const lisbon = found(isIn(LISBON));
+		await tv.expectText(`${lisbon.length} results`);
+
+		// With someone, then in a month without any photo of that place: the way out has the focus.
+		await tv.choose('Person');
+		await tv.expectFocus('Everyone');
+		await tv.choose(zoe.name);
+		const both = lisbon.filter((number) => zoe.photos.some((photo) => photo.number === number));
+		await tv.expectFocusOnPhoto(both[0]);
+		await tv.expectText(`${both.length} results`);
+		await tv.choose('Date', 'vertically');
+		await tv.choose('2023', 'vertically');
+		await tv.expectText('No results found.');
+		await tv.expectFocus('Remove “2023”');
+		await tv.press('ok');
+		await tv.expectText(`${both.length} results`);
+		await tv.expectFocusOnPhoto(both[0]);
+
+		// The months are those of the place where the photo was taken.
+		await tv.choose(`Place ${LISBON.country}`, 'vertically');
+		await tv.press('left');
+		await tv.choose('All places', 'vertically');
+		await tv.expectText(`${zoe.photos.length} results`);
+		await tv.choose('Date', 'vertically');
+		await tv.goTo('2024', 'vertically');
+		await tv.press('right');
+		await tv.expectFocus('Whole year');
+		await tv.choose('Mar 2024', 'vertically');
+		const march = zoe.photos.filter(({takenAt}) => takenAt.startsWith('2024-03'));
+		await tv.expectText(`${march.length} results`);
+		await tv.expectFocusOnPhoto(march[0].number);
+
+		// Back undoes the whole search.
+		await tv.press('back');
+		await tv.expectFocus(DESCRIBE);
+		await tv.expectText('Place');
+		await tv.expectNoText('Mar 2024');
+
+		// A filter on top of a description.
+		await tv.typeIn(DESCRIBE, 'beach');
+		await tv.expectFocusOnPhoto(BEACH[0]);
+		await tv.choose('Type', 'vertically');
+		await tv.choose('Videos', 'vertically');
+		const films = BEACH.filter((number) => photoOf(number).isVideo);
+		if (!films.length) await tv.expectText('No results found.');
+		else await tv.expectFocusOnPhoto(films[0]);
+		await expectBackToSearch(tv);
+		if (max.photos.length === zoe.photos.length) throw new Error('the journey proves nothing');
+	},
+
+	async 'search after hundreds of people'(tv, server) {
+		await tv.launch(remember(keyAccount(server, carol)));
+		await openView(tv, 'Search');
+		await tv.choose('Person');
+		await tv.expectFocus('Everyone');
+		// Five to a row, with those who have no name left out.
+		await tv.press('right');
+		await tv.expectFocus('Guest 1');
+		await tv.press('down');
+		await tv.expectFocus('Guest 6');
+		await tv.hold('down', 1500);
+		await tv.expectFocus('Guest 20');
+		await tv.expect('its face', async () => (await tv.focus()).hasPicture);
+		await tv.press('ok');
+		await tv.expect('the photos of one person', async () => (await tv.focus()).photo !== null);
+		await tv.choose('Guest 20', 'vertically');
+		await tv.expectFocus('Guest 20');
+		await tv.press('back');
+	},
+
+	async 'search without a description'(tv, server) {
+		// The service stops while the app is open: only a search can tell.
+		await openPhotos(tv, server);
+		await openView(tv, 'Search');
+		changes.setRecognition('down');
+		await tv.typeIn(DESCRIBE, 'beach');
+		const isDown = 'The server’s image recognition isn’t answering. The filters work without a description.';
+		await tv.expectText(isDown);
+		await tv.choose('Try again', 'vertically');
+		await tv.expectText(isDown);
+		changes.setRecognition('on');
+		await tv.choose('Try again', 'vertically');
+		await tv.expectFocusOnPhoto(BEACH[0]);
+		await tv.press('back');
+
+		// Turned off by its owner.
+		changes.setRecognition('off');
+		await tv.relaunch();
+		await tv.expectFocusOnPhoto(0);
+		await tv.choose('Search');
+		await tv.expectText('Searching by description is turned off on this server. The filters work without it.');
+		await tv.expectNoText('Search ideas');
+		await tv.expectFocus('Person');
+		await tv.choose('Type');
+		await tv.choose('Videos', 'vertically');
+		await tv.expectFocusOnPhoto(VIDEOS[0]);
+		await tv.expectText(`${VIDEOS.length} results`);
+		await tv.press('back');
+		await tv.expectFocus('Person');
+		await expectBackToLeave(tv, 'the search');
+	},
+
+	async 'search made again before the answer'(tv, server) {
+		await openPhotos(tv, server);
+		await openView(tv, 'Search');
+		server.delays.set('/search/smart', 2500);
+		await tv.typeIn(DESCRIBE, 'beach');
+		await tv.expectText('Searching…');
+		server.delays.clear();
+		await tv.press('right ok');
+		await tv.expectFocus(DESCRIBE);
+		await tv.expectNoText('Searching…');
+		await tv.choose('Family meal', 'vertically');
+		const [first] = FAMILY_MEALS;
+		await tv.expectFocusOnPhoto(first);
+		await tv.wait(3000);
+		await tv.expectFocusOnPhoto(first);
+		await expectPhotosOf(tv, (number) => FAMILY_MEALS.includes(number), 'family meals');
+
+		// Left before the answer.
+		await expectBackToSearch(tv);
+		server.delays.set('/search/smart', 2000);
+		await tv.typeIn(DESCRIBE, 'beach');
+		await tv.expectText('Searching…');
+		await tv.press('back');
+		await tv.expectFocus(DESCRIBE);
+		await tv.wait(2500);
+		await tv.expectFocus(DESCRIBE);
+		await tv.expect('no photo', async () => (await tv.photos()).length === 0);
+	},
+
+	async 'results deleted on the server'(tv, server) {
+		const [first, second, third] = BEACH;
+		await openPhotos(tv, server);
+		await openView(tv, 'Search');
+		await tv.typeIn(DESCRIBE, 'beach');
+		await tv.expectFocusOnPhoto(first);
+		await tv.press('right');
+		await tv.expectFocusOnPhoto(second);
+		changes.remove(first);
+		await tv.leaveAndComeBack();
+		await tv.expectText(`${BEACH.length - 1} results`);
+		await tv.expectFocusOnPhoto(second);
+
+		// On the whole screen, it stays until the user moves on.
+		await tv.press('ok');
+		await tv.expectPicture(second);
+		changes.remove(second);
+		await tv.leaveAndComeBack();
+		await tv.wait(1000);
+		await tv.expectPicture(second);
+		await tv.press('right');
+		await tv.expectPicture(third);
+		await tv.press('back');
+		await tv.expectFocusOnPhoto(third);
+		await tv.expectText(`${BEACH.length - 2} results`);
 	},
 
 	async 'photos of a person'(tv, server) {
@@ -1199,6 +1422,16 @@ export const journeys = {
 		await tv.press('back');
 
 		const [first] = album('Autumn walk');
+		// Shown in French, sent in English: the server knows no other word.
+		await openView(tv, 'Recherche');
+		await tv.expectText('Idées de recherche');
+		await tv.choose('Repas de famille', 'vertically');
+		await tv.expectFocusOnPhoto(FAMILY_MEALS[0]);
+		await tv.expectText(`${FAMILY_MEALS.length} résultats`);
+		await tv.choose('Lieu', 'vertically');
+		await tv.expectText('Japon');
+		await tv.press('back back');
+
 		await openAlbum(tv, 'Autumn walk');
 		await tv.expectText('12 éléments');
 		await tv.press('ok');

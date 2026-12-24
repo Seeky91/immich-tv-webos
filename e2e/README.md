@@ -31,7 +31,8 @@ fake server doesn't know.
 
 - `journeys.mjs`: what is played. Start here.
 - `library.mjs`: the photos, albums, people and accounts. All invented, and the same at the start of every journey;
-  `changes` adds and deletes photos while the app is open, and makes a user share theirs with a partner.
+  `changes` adds and deletes photos while the app is open, makes a user share theirs with a partner, and turns off the
+  service that finds photos from a description.
 - `server.mjs`: the fake Immich, in its v2, v3 and v4 dialects, and the web server for the app.
 - `remote.mjs`: the keys, and what a journey can expect.
 - `probe.mjs`: what is read from the page.

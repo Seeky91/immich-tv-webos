@@ -4,7 +4,7 @@ import {Buffer} from 'node:buffer';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {extname, join, normalize} from 'node:path';
-import {albums, numberOf, partners, people, photos, SEARCHES, users, VIDEO_SECONDS} from './library.mjs';
+import {albums, numberOf, partners, people, photos, recognition, SEARCHES, users, VIDEO_SECONDS} from './library.mjs';
 
 const LATENCY_MS = 15;
 const CONTENT_TYPES = {
@@ -115,10 +115,26 @@ function createRoutes(version) {
 	};
 	// From v3 on, a search that names no visibility also finds the archived photos.
 	const searched = (found, {user, body}) => found.filter((photo) => photo.owner === user && (!photo.isArchived || (!isV2 && !body.visibility)));
-	const searchResults = (found) => ({assets: {count: found.length, items: found.map((photo) => describePhoto(photo)), nextPage: null}});
+	const searchResults = (request, photosToSearch) => {
+		const {city, country, personIds, takenAfter, takenBefore, type, page = 1, size = 250} = request.body;
+		const isOfPeople = (photo) => personIds.every((id) => people.find((person) => person.id === id).photos.includes(photo));
+		const found = searched(photosToSearch, request).filter(
+			(photo) =>
+				(city === undefined || photo.place?.city === city) &&
+				(country === undefined || photo.place?.country === country) &&
+				(!personIds || isOfPeople(photo)) &&
+				(!takenAfter || `${photo.takenAt}.000Z` >= takenAfter) &&
+				(!takenBefore || `${photo.takenAt}.000Z` <= takenBefore) &&
+				(!type || photo.isVideo === (type === 'VIDEO'))
+		);
+		const items = found.slice((page - 1) * size, page * size);
+		return {assets: {total: items.length, count: items.length, items: items.map((photo) => describePhoto(photo)), nextPage: found.length > page * size ? String(page + 1) : null}};
+	};
 
 	return [
 		['GET', '/server/version', PUBLIC, () => VERSIONS[version]],
+		// Only tells what the settings of the server say: a service that is down is still there.
+		['GET', '/server/features', PUBLIC, () => ({smartSearch: recognition.state !== 'off', facialRecognition: true, search: true, trash: true})],
 		['GET', '/users/me', 'user.read', ({user}) => ({id: user.id, name: user.name, email: user.email})],
 		['GET', '/timeline/buckets', 'asset.read', (request) => {
 			const counts = new Map();
@@ -175,11 +191,12 @@ function createRoutes(version) {
 			for (const photo of photos) if (photo.owner === user && photo.place && !byCity.has(photo.place.city)) byCity.set(photo.place.city, photo);
 			return [...byCity.values()].map((photo) => describePhoto(photo, true));
 		}],
-		['POST', '/search/metadata', 'asset.read', (request) => {
-			const {city, type} = request.body;
-			return searchResults(searched(photos.filter((photo) => (city === undefined || photo.place?.city === city) && (type !== 'VIDEO' || photo.isVideo)), request));
+		['POST', '/search/metadata', 'asset.read', (request) => searchResults(request, photos)],
+		['POST', '/search/smart', 'asset.read', (request) => {
+			if (recognition.state === 'off') throw new HttpError(400, 'Smart search is not enabled');
+			if (recognition.state === 'down') throw new HttpError(500, 'Internal server error');
+			return searchResults(request, SEARCHES[request.body.query] ?? []);
 		}],
-		['POST', '/search/smart', 'asset.read', (request) => searchResults(searched(SEARCHES[request.body.query] ?? [], request))],
 		// Only draws among the photos of the user and of their partners, even in a shared album. Always in the same order here.
 		['POST', '/search/random', 'asset.read', (request) => {
 			const {albumIds, personIds, size, type} = request.body;
