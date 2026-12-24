@@ -52,7 +52,8 @@ const press = (key: string, keyCode = {ArrowLeft: 37, ArrowUp: 38, ArrowRight: 3
 	fireEvent.keyDown(document.activeElement!, {key, keyCode});
 	fireEvent.keyUp(document.activeElement!, {key, keyCode});
 };
-const flush = () => act(async () => { await jest.advanceTimersByTimeAsync(20); });
+const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+const flush = () => wait(20);
 const openInfo = async () => {
 	press('ArrowDown');
 	press('Enter');
@@ -140,10 +141,32 @@ test('left and right turn the pages, and the panel follows without waiting for t
 	expect(onNavigate.mock.calls).toEqual([['next']]);
 	turnTo(1);
 	expect(lines()).toBe('InfoFriday, Jun 19, 202618:42');
+	await wait(350);
 	await flush();
 	expect(getAssetDetails.mock.calls[0]![1].aborted).toBe(true);
 	expect(getAssetDetails.mock.calls[1]![0]).toBe('b');
 	expect(lines()).toContain('P1040482.RW2');
+});
+
+test('nothing is asked about the photos gone past, only about the one the user stops on', async () => {
+	const turnTo = open(0);
+	await openInfo();
+	getAssetDetails.mockClear();
+	getAlbumsOf.mockClear();
+	turnTo(1);
+	await wait(250);
+	turnTo(2);
+	await wait(250);
+	expect(getAssetDetails).not.toHaveBeenCalled();
+	expect(getAlbumsOf).not.toHaveBeenCalled();
+	await wait(100);
+	expect(getAssetDetails.mock.calls.map(([id]) => id)).toEqual(['v']);
+	expect(getAlbumsOf.mock.calls.map(([id]) => id)).toEqual(['v']);
+	// What is already known shows at once.
+	turnTo(0);
+	expect(lines()).toContain('P1040482.RW2');
+	await wait(350);
+	expect(getAssetDetails).toHaveBeenCalledTimes(1);
 });
 
 test('up and down scroll it, from the top for each photo', async () => {
