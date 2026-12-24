@@ -47,6 +47,7 @@ export interface LanguagePack {
 	messages: Messages;
 	isSingular: (count: number) => boolean;
 	thousandsSeparator: string;
+	decimalSeparator: string;
 	/** Short names, January first. */
 	months: readonly string[];
 	/** The date of the photo on screen. */

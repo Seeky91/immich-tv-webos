@@ -64,14 +64,32 @@ export interface ImmichAsset {
 	height?: number;
 	// 'timeline' | 'hidden' | 'archive' | 'locked'; absent on old servers
 	visibility?: string;
+	originalFileName?: string;
+	// Only when the asset is asked for by its id
+	people?: ImmichPerson[];
 }
 
+// Whole when the asset is asked for by its id, on every server version.
 interface ExifInfo {
-	exifImageWidth?: number;
-	exifImageHeight?: number;
+	exifImageWidth?: number | null;
+	exifImageHeight?: number | null;
 	// Populated on /search/cities responses (all server versions, v3 included)
 	city?: string | null;
 	country?: string | null;
+	state?: string | null;
+	description?: string | null;
+	// "UTC-7" or "America/Phoenix"
+	timeZone?: string | null;
+	make?: string | null;
+	model?: string | null;
+	lensModel?: string | null;
+	fNumber?: number | null;
+	exposureTime?: string | null;
+	iso?: number | null;
+	focalLength?: number | null;
+	// How the pixels of the file are turned, as in Exif: "6" for a quarter turn
+	orientation?: string | null;
+	fileSizeInByte?: number | null;
 }
 
 export interface ColumnarAssetResponse {

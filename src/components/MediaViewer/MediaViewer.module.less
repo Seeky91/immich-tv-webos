@@ -23,6 +23,15 @@
 	justify-content: center;
 }
 
+.besideInfo {
+	width: calc(100% - @info-width);
+	margin-right: auto;
+
+	.quarterTurn {
+		height: calc(100vw - @info-width);
+	}
+}
+
 .viewerMedia {
 	max-width: 100%;
 	max-height: 100%;
@@ -134,6 +143,18 @@
 //      ancestor chain, so a CSS-Modules-scoped descendant selector never matches.
 :global([aria-label='immich-tv-internal-back-hidden']) {
 	display: none;
+}
+
+// Under the buttons of the bar of a video.
+.infoHint {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 56px;
+	margin-top: 28px;
+	color: rgba(255, 255, 255, 0.85);
+	font-size: var(--font-caption);
+	cursor: pointer;
 }
 
 .navButton {

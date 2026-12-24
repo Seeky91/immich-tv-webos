@@ -1,0 +1,118 @@
+@import '../../styles/_theme.less';
+
+.panel {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	flex-direction: column;
+	width: @info-width;
+	background: @bg-bottom;
+	background: linear-gradient(to bottom, @bg-top, @bg-bottom);
+	color: @text;
+}
+
+.content {
+	flex: 1 1 0;
+	min-height: 0;
+	padding: 80px 72px 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+	font-size: var(--font-body);
+	line-height: 60px;
+	word-wrap: break-word;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+.heading {
+	margin-bottom: 32px;
+	font-size: var(--font-title);
+	font-weight: 600;
+	line-height: 72px;
+}
+
+.description {
+	margin-bottom: 56px;
+	line-height: 64px;
+	white-space: pre-line;
+}
+
+.row {
+	display: flex;
+	margin-bottom: 48px;
+}
+
+.icon {
+	flex-shrink: 0;
+	width: 64px;
+	margin: 2px 40px 0 0;
+	color: @text-muted;
+}
+
+// Its share of the width, whatever the length of a file name without a space.
+.text {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.value {
+	font-weight: 600;
+}
+
+.detail {
+	color: @text-muted;
+	font-size: var(--font-caption);
+	line-height: 56px;
+	white-space: pre-wrap;
+}
+
+.section {
+	margin: 8px 0 28px;
+	color: @text-muted;
+	font-size: var(--font-caption);
+	font-weight: 600;
+	line-height: 52px;
+}
+
+.people {
+	display: flex;
+	flex-wrap: wrap;
+	margin: 0 -24px 24px;
+}
+
+.person {
+	flex-shrink: 0;
+	box-sizing: border-box;
+	width: 208px;
+	margin-bottom: 28px;
+	padding: 0 8px;
+	font-size: var(--font-caption);
+	line-height: 52px;
+	text-align: center;
+}
+
+.face {
+	width: 160px;
+	height: 160px;
+	margin: 0 auto 16px;
+}
+
+.album {
+	display: flex;
+	margin-bottom: 20px;
+}
+
+.hint {
+	flex-shrink: 0;
+	margin: 0 72px;
+	padding: 40px 0 72px;
+	border-top: 2px solid @hairline;
+	color: @text-muted;
+	font-size: var(--font-caption);
+	line-height: 56px;
+}

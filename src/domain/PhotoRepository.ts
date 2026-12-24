@@ -1,4 +1,4 @@
-import type {Album, AlbumDetails, Person, PhotoSearch, Place, RandomScope, SearchResults, TimelineAsset, TimelineBucket, TimelineScope} from './types';
+import type {Album, AlbumDetails, AssetDetails, Person, PhotoSearch, Place, RandomScope, SearchResults, TimelineAsset, TimelineBucket, TimelineScope} from './types';
 
 export interface PhotoRepository {
 	/** The account is left: nothing more is asked in its name. */
@@ -9,7 +9,11 @@ export interface PhotoRepository {
 	canOrderByDateAdded(): Promise<boolean>;
 	getBucketAssets(timeBucket: string, scope?: TimelineScope, signal?: AbortSignal): Promise<TimelineAsset[]>;
 
+	getAssetDetails(assetId: string, signal?: AbortSignal): Promise<AssetDetails>;
+
 	getAlbums(): Promise<Album[]>;
+	/** Those a photo or a video is in, shared ones included. */
+	getAlbumsOf(assetId: string, signal?: AbortSignal): Promise<Album[]>;
 	getAlbum(albumId: string): Promise<AlbumDetails>;
 
 	/** The first ones only, or everyone. Those with a name come before the others. */

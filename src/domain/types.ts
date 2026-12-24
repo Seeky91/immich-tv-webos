@@ -18,6 +18,32 @@ export interface TimelineAsset {
 	isPartners?: boolean;
 }
 
+/** What the server knows of a photo or a video beyond what the grids are given. Null when it doesn't. */
+export interface AssetDetails {
+	description: string | null;
+	/** Between the time shown and UTC, in minutes. Null when the file doesn't say. */
+	utcOffset: number | null;
+	city: string | null;
+	state: string | null;
+	country: string | null;
+	camera: string | null;
+	lens: string | null;
+	fNumber: number | null;
+	/** In seconds, as a fraction for the short ones: "1/320". */
+	exposureTime: string | null;
+	iso: number | null;
+	/** In millimeters. */
+	focalLength: number | null;
+	fileName: string | null;
+	/** As the photo stands. */
+	width: number | null;
+	height: number | null;
+	/** In bytes. */
+	fileSize: number | null;
+	/** Those with a name. */
+	people: Person[];
+}
+
 export interface TimelineBucket {
 	timeBucket: string;
 	count: number;

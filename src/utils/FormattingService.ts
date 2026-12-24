@@ -1,4 +1,4 @@
-import {translate} from '../i18n';
+import {formatDecimal, translate} from '../i18n';
 import {currentPack} from '../i18n/language';
 import {hourCycle} from './settings';
 
@@ -79,4 +79,16 @@ export function formatAlbumDateRange(startDate?: string, endDate?: string): stri
 	if (fromYear !== toYear) return `${fromYear} – ${toYear}`;
 	const lastMonth = formatMonth(to.getUTCMonth(), toYear);
 	return from.getUTCMonth() === to.getUTCMonth() ? lastMonth : `${currentPack().months[from.getUTCMonth()]} – ${lastMonth}`;
+}
+
+/** "UTC", "UTC−7", "UTC+5:30", from the minutes ahead of it. */
+export function formatUtcOffset(minutes: number): string {
+	const [hours, rest] = [Math.floor(Math.abs(minutes) / 60), Math.abs(minutes) % 60];
+	return minutes ? `UTC${minutes < 0 ? '−' : '+'}${hours}${rest ? `:${String(rest).padStart(2, '0')}` : ''}` : 'UTC';
+}
+
+export function formatFileSize(bytes: number): string {
+	if (bytes >= 1e9) return translate('fileSizeGb', {size: formatDecimal(bytes / 1e9)});
+	if (bytes >= 1e6) return translate('fileSizeMb', {size: formatDecimal(bytes / 1e6)});
+	return translate('fileSizeKb', {size: Math.max(1, Math.round(bytes / 1000))});
 }

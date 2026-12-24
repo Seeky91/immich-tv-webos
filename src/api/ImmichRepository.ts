@@ -2,7 +2,7 @@ import {APIError, unexpectedAnswer, type APIClient} from './client';
 import type {AuthenticatedUser, ColumnarAssetResponse, ImmichAlbum, ImmichAlbumDetails, ImmichAsset, PeopleResponse, ServerVersion} from './types';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import {newestFirst} from '../domain/transforms';
-import {MAIN_TIMELINE, type Album, type AlbumDetails, type Person, type PhotoSearch, type Place, type RandomScope, type SearchResults, type TimelineAsset, type TimelineBucket, type TimelineScope} from '../domain/types';
+import {MAIN_TIMELINE, type Album, type AlbumDetails, type AssetDetails, type Person, type PhotoSearch, type Place, type RandomScope, type SearchResults, type TimelineAsset, type TimelineBucket, type TimelineScope} from '../domain/types';
 import {toDurationSeconds} from '../utils/FormattingService';
 
 interface ImmichSearchResponse {
@@ -147,6 +147,18 @@ function transformColumnarResponse(columnar: ColumnarAssetResponse, scope: Timel
 	}));
 }
 
+const known = (text: string | null | undefined): string | null => text?.trim() || null;
+
+// The model often repeats the make: "SONY" and "SONY ILCE-7M3", "NIKON CORPORATION" and "NIKON D750".
+function cameraName(make: string | null, model: string | null): string | null {
+	if (!make || !model) return model ?? make;
+	const [brand] = make.split(' ');
+	return model.toLowerCase().startsWith(brand!.toLowerCase()) ? model : `${make} ${model}`;
+}
+
+// A quarter turn, one way or the other, mirrored or not. By their number in Exif, or by the angle.
+const QUARTER_TURNS = new Set(['5', '6', '7', '8', '90', '-90', '270']);
+
 export class ImmichRepository implements PhotoRepository {
 	private client: APIClient;
 	// As last listed by an Immich older than v3.
@@ -245,6 +257,36 @@ export class ImmichRepository implements PhotoRepository {
 			city: a.exifInfo?.city,
 			country: a.exifInfo?.country,
 		};
+	}
+
+	public async getAssetDetails(assetId: string, signal?: AbortSignal): Promise<AssetDetails> {
+		const asset = await this.client.fetch<ImmichAsset>(`/assets/${assetId}`, {signal});
+		const [exif, people] = [asset.exifInfo ?? {}, asset.people ?? []];
+		const isTurned = QUARTER_TURNS.has(exif.orientation ?? '');
+		const [fileWidth, fileHeight] = [exif.exifImageWidth ?? null, exif.exifImageHeight ?? null];
+		return {
+			description: known(exif.description),
+			utcOffset: exif.timeZone && asset.localDateTime ? Math.round((parseUtcMillis(asset.localDateTime) - parseUtcMillis(asset.fileCreatedAt)) / 60000) : null,
+			city: known(exif.city),
+			state: known(exif.state),
+			country: known(exif.country),
+			camera: cameraName(known(exif.make), known(exif.model)),
+			lens: known(exif.lensModel),
+			fNumber: exif.fNumber ?? null,
+			exposureTime: known(exif.exposureTime),
+			iso: exif.iso ?? null,
+			focalLength: exif.focalLength ?? null,
+			fileName: known(asset.originalFileName),
+			width: isTurned ? fileHeight : fileWidth,
+			height: isTurned ? fileWidth : fileHeight,
+			fileSize: exif.fileSizeInByte ?? null,
+			people: people.filter(({name, isHidden}) => name.trim() && !isHidden).map(({id, name}) => ({id, name: name.trim()})),
+		};
+	}
+
+	public async getAlbumsOf(assetId: string, signal?: AbortSignal): Promise<Album[]> {
+		const albums = await this.client.fetch<ImmichAlbum[]>(`/albums?assetId=${assetId}`, {signal});
+		return Array.isArray(albums) ? albums.map((a) => this.mapAlbum(a)) : [];
 	}
 
 	public async getPeople({all, signal}: {all: boolean; signal?: AbortSignal} = {all: false}): Promise<Person[]> {

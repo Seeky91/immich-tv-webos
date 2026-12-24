@@ -1,4 +1,5 @@
-import React, {useEffect, useRef} from 'react';
+import React, {useCallback, useEffect, useRef} from 'react';
+import Icon from '@enact/sandstone/Icon';
 import {MediaControls} from '@enact/sandstone/MediaPlayer';
 import {VideoPlayer as SandstoneVideoPlayer} from '@enact/sandstone/VideoPlayer';
 import {useT} from '../../i18n';
@@ -23,6 +24,10 @@ interface VideoPlayerProps {
 	onControlsAvailable?: (ev: {available?: boolean}) => void;
 	// The source can't be loaded, or playback breaks down.
 	onError?: () => void;
+	// Down, from the buttons of the bar.
+	onInfo: () => void;
+	// Something else has the keys: the bar stays closed.
+	isCovered: boolean;
 	// Not Sandstone's `playerRef` prop (that one exposes the DOM node, not the API).
 	apiRef: React.RefObject<VideoPlayerApi | null>;
 }
@@ -37,6 +42,9 @@ interface VideoPlayerProps {
 // We set a sentinel aria-label and hide via [aria-label="..."] in the LESS module —
 // targeting the CSS-Modules hash directly would break on every Sandstone rebuild.
 const HIDDEN_BACK_LABEL = 'immich-tv-internal-back-hidden';
+
+// Sandstone's own.
+export const PLAYER_SPOTLIGHT_ID = 'videoPlayer';
 
 const JUMP_SECONDS = 10;
 
@@ -55,8 +63,42 @@ const PLAYER_PROPS = {
 
 const [PLAY, PAUSE, PLAY_PAUSE, REWIND, FAST_FORWARD] = [415, 19, 179, 412, 417];
 
-export const VideoPlayer: React.FC<VideoPlayerProps> = ({src, onControlsAvailable, onError, apiRef}) => {
+interface TransportBarProps {
+	onInfo: () => void;
+}
+
+/** Sandstone's bar, with what Down leads to written below. What it takes from the player is in the other props. */
+const TransportBar: React.FC<TransportBarProps> = ({onInfo, ...props}) => {
 	const t = useT();
+	const handleKeyDown = useCallback((event: React.KeyboardEvent) => {
+		if (event.key !== 'ArrowDown') return;
+		// Spotlight listens on window.
+		event.nativeEvent.stopImmediatePropagation();
+		onInfo();
+	}, [onInfo]);
+	const barProps = {
+		...props,
+		// The keys that change the speed are ours: see below.
+		rateChangeDisabled: true,
+		jumpBackwardIcon: 'jumpbackward10',
+		jumpForwardIcon: 'jumpforward10',
+		jumpBackwardAriaLabel: t('videoBackward'),
+		jumpForwardAriaLabel: t('videoForward'),
+		onKeyDownFromMediaButtons: handleKeyDown,
+	};
+	return (
+		<>
+			<MediaControls {...(barProps as any)} />
+			<div className={css.infoHint} onClick={onInfo}>
+				{t('viewerInfo')}
+				<Icon size="tiny">arrowsmalldown</Icon>
+			</div>
+		</>
+	);
+};
+TransportBar.displayName = 'TransportBar';
+
+export const VideoPlayer: React.FC<VideoPlayerProps> = ({src, onControlsAvailable, onError, onInfo, isCovered, apiRef}) => {
 	const sourceRef = useRef<HTMLSourceElement>(null);
 
 	// Neither React nor Sandstone unloads the element on unmount: a video left while it is still
@@ -93,20 +135,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({src, onControlsAvailabl
 		return () => window.removeEventListener('keydown', handleKeyDown);
 	}, [apiRef]);
 
-	const barProps = {
-		// The keys that change the speed are ours: see above.
-		rateChangeDisabled: true,
-		jumpBackwardIcon: 'jumpbackward10',
-		jumpForwardIcon: 'jumpforward10',
-		jumpBackwardAriaLabel: t('videoBackward'),
-		jumpForwardAriaLabel: t('videoForward'),
-	};
-	const playerProps = {...PLAYER_PROPS, onControlsAvailable, onError, ref: apiRef};
+	const playerProps = {...PLAYER_PROPS, disabled: isCovered, mediaControlsComponent: <TransportBar onInfo={onInfo} />, onControlsAvailable, onError, ref: apiRef};
 	return (
 		<SandstoneVideoPlayer {...(playerProps as any)} className={css.viewerMedia}>
 			{/* Keyed: an error still on its way for the previous video leaves with its element. */}
 			<source key={src} ref={sourceRef} src={src} type="video/mp4" />
-			<MediaControls {...(barProps as any)} />
 		</SandstoneVideoPlayer>
 	);
 };

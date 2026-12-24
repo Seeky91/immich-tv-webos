@@ -36,6 +36,9 @@ export const translate: Translate = (key, ...[params]) => write(currentPack(), k
 /** A whole number: "1,248", "1 248". */
 export const formatNumber = (value: number): string => groupThousands(value, currentPack());
 
+/** With one digit after the point at most: "19.1", "19,1", "8". */
+export const formatDecimal = (value: number): string => String(Math.round(value * 10) / 10).replace('.', currentPack().decimalSeparator);
+
 /** The name to show for a country as Immich writes it, in English. Requests keep Immich's name. */
 export const countryName = (country: string): string => currentPack().countries[country] ?? country;
 

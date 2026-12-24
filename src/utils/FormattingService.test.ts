@@ -1,5 +1,5 @@
 import {setLanguagePreference} from '../i18n';
-import {formatAlbumDateRange, formatAssetDateTime, formatBucketDate, formatBucketMonth, formatDuration, toDurationSeconds} from './FormattingService';
+import {formatAlbumDateRange, formatAssetDateTime, formatBucketDate, formatBucketMonth, formatDuration, formatFileSize, formatUtcOffset, toDurationSeconds} from './FormattingService';
 import {hourCycle} from './settings';
 
 beforeEach(() => setLanguagePreference('en'));
@@ -120,4 +120,20 @@ describe('formatAlbumDateRange', () => {
 		expect(formatAlbumDateRange()).toBe('');
 		expect(formatAlbumDateRange('not a date', 'not a date')).toBe('');
 	});
+});
+
+test.each([[0, 'UTC'], [120, 'UTC+2'], [-420, 'UTC−7'], [330, 'UTC+5:30'], [-210, 'UTC−3:30']])('%i minutes from UTC are written %s', (minutes, text) => {
+	expect(formatUtcOffset(minutes)).toBe(text);
+});
+
+test.each([
+	[400, '1 KB', '1 ko'],
+	[812345, '812 KB', '812 ko'],
+	[19123456, '19.1 MB', '19,1 Mo'],
+	[4000000, '4 MB', '4 Mo'],
+	[2349000000, '2.3 GB', '2,3 Go'],
+])('%i bytes are written %s, and %s in French', (bytes, english, french) => {
+	expect(formatFileSize(bytes).replace('\u00A0', ' ')).toBe(english);
+	setLanguagePreference('fr');
+	expect(formatFileSize(bytes).replace('\u00A0', ' ')).toBe(french);
 });

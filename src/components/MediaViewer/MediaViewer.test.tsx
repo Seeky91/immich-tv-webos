@@ -108,10 +108,10 @@ describe('keys', () => {
 		expect(onNavigate.mock.calls).toEqual([['next']]);
 	});
 
-	test('the bar turns the photo, starts the slideshow and closes the viewer, in this order', () => {
+	test('the bar gives the infos, starts the slideshow, turns the photo and closes the viewer, in this order', () => {
 		render(viewer(1));
-		const [rotate, slideshow, close] = actions();
-		expect(actions()).toHaveLength(3);
+		expect(actions().map((button) => button.getAttribute('aria-label'))).toEqual(['Info', 'Slideshow', 'Rotate', 'Close']);
+		const [, slideshow, rotate, close] = actions();
 		const turns = [1, 2, 3, 4].map(() => {
 			fireEvent.click(rotate!);
 			return photo()!.style.transform;
@@ -320,7 +320,7 @@ describe('videos that wait for OK', () => {
 		press('ArrowLeft', 37);
 		expect(onNavigate.mock.calls).toEqual([['next'], ['prev']]);
 		press('ArrowDown', 40);
-		expect(document.activeElement!.getAttribute('aria-label')).toBe('Slideshow');
+		expect(within(document.activeElement!.parentElement!).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Info', 'Slideshow', 'Close']);
 	});
 
 	test('a picture that is missing does not keep the video from playing', () => {
@@ -609,7 +609,7 @@ describe('layer of its own for the photos Chromium would shrink on the CPU', () 
 	test('a photo turned by the user counts as it stands on screen', () => {
 		preview = [2560, 1440];
 		openWithRatio(1.778);
-		const rotate = document.querySelector('[data-spotlight-id="media-viewer-actions"] [role="button"]')!;
+		const rotate = screen.getByRole('button', {name: 'Rotate'});
 		expect(hasLayer()).toBe(false);
 		fireEvent.click(rotate);
 		expect(photo()!.style.transform).toBe('rotate(90deg)');

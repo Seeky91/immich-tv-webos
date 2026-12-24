@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import Icon from '@enact/sandstone/Icon';
+import ri from '@enact/ui/resolution';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
 import {useAutoHideControls} from '../../hooks/useAutoHideControls';
 import {useAssetRotation} from '../../hooks/useAssetRotation';
@@ -11,8 +12,9 @@ import {videoAutoplay} from '../../utils/settings';
 import {useStoreValue} from '../../utils/valueStore';
 import type {TimelineAsset} from '../../domain/types';
 import {PillButton} from '../HeaderButton/HeaderButton';
+import {InfoPanel} from '../InfoPanel/InfoPanel';
 import {MediaControls, ACTION_BAR_SPOTLIGHT_ID, type MediaAction} from './MediaControls';
-import {VideoPlayer, type VideoPlayerApi} from './VideoPlayer';
+import {PLAYER_SPOTLIGHT_ID, VideoPlayer, type VideoPlayerApi} from './VideoPlayer';
 import chrome from '../MediaChrome.module.less';
 import css from './MediaViewer.module.less';
 
@@ -26,7 +28,6 @@ interface MediaViewerProps {
 	onStartSlideshow: () => void;
 }
 
-const VIEWER_SPOTLIGHT_ID = 'media-viewer';
 const STAGE_SPOTLIGHT_ID = 'media-viewer-stage';
 const RETRY_SPOTLIGHT_ID = 'media-viewer-retry';
 // Trap Spotlight inside the viewer so D-pad can't reach the underlying rail/grid (which would
@@ -43,6 +44,10 @@ const focusActionBar = () => forceFocus(ACTION_BAR_SPOTLIGHT_ID);
 const ALL_BUT_OK: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown']);
 const UP_ONLY: ReadonlySet<string> = new Set(['ArrowUp']);
 
+// In 4K-space px, like the LESS: @info-width in _theme.less, and two lines of its text.
+const INFO_WIDTH = 960;
+const INFO_SCROLL_STEP = 240;
+
 // Immich's default: the shortest side of a preview.
 const PREVIEW_SIDE = 1440;
 
@@ -58,6 +63,8 @@ interface PhotoProps {
 	src: string;
 	ratio: number;
 	rotation: Rotation;
+	/** It leaves room for the Infos panel. */
+	isBesideInfo: boolean;
 	/** Its thumbnail stands in for it. */
 	isLate: boolean;
 	onLate: () => void;
@@ -73,7 +80,7 @@ interface PhotoProps {
 // keep fine detail clean.
 const needsOwnLayer = (reduction: number) => reduction > 2.01 && reduction <= 3;
 
-const Photo: React.FC<PhotoProps> = ({src, ratio, rotation, isLate, onLate, onReady, onError}) => {
+const Photo: React.FC<PhotoProps> = ({src, ratio, rotation, isBesideInfo, isLate, onLate, onReady, onError}) => {
 	const imgRef = useRef<HTMLImageElement>(null);
 	const isSideways = rotation % 180 !== 0;
 
@@ -85,12 +92,13 @@ const Photo: React.FC<PhotoProps> = ({src, ratio, rotation, isLate, onLate, onRe
 		const isLoaded = img.complete && img.naturalWidth > 0;
 		const width = isLoaded ? img.naturalWidth : PREVIEW_SIDE * Math.max(ratio, 1);
 		const height = isLoaded ? img.naturalHeight : PREVIEW_SIDE / Math.min(ratio, 1);
-		const [boxWidth, boxHeight] = isSideways ? [window.innerHeight, window.innerWidth] : [window.innerWidth, window.innerHeight];
+		const roomWidth = window.innerWidth - (isBesideInfo ? ri.scale(INFO_WIDTH) : 0);
+		const [boxWidth, boxHeight] = isSideways ? [window.innerHeight, roomWidth] : [roomWidth, window.innerHeight];
 		const reduction = Math.max(width / boxWidth, height / boxHeight) / window.devicePixelRatio;
 		const needsLayer = needsOwnLayer(reduction);
 		// The previous photo stays on screen until this one is loaded: it keeps the layer it may need.
 		if (isLoaded || needsLayer) img.style.willChange = needsLayer ? 'transform' : '';
-	}, [ratio, isSideways]);
+	}, [ratio, isSideways, isBesideInfo]);
 
 	useLayoutEffect(chooseLayer, [chooseLayer, src]);
 
@@ -138,7 +146,6 @@ const Placeholder: React.FC<PlaceholderProps> = ({src, rotation, isDim}) => {
 	);
 };
 
-
 export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, totalCount, currentIndex, position, onClose, onNavigate, onStartSlideshow}) => {
 	const t = useT();
 	const repository = useRepository();
@@ -180,6 +187,9 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 		setIsLate(true);
 	}, []);
 
+	const [isInfoOpen, setIsInfoOpen] = useState(false);
+	const infoRef = useRef<HTMLDivElement>(null);
+
 	const [rotation, rotate] = useAssetRotation(isVideo ? undefined : asset?.id);
 
 	// Sandstone transport-bar visibility (video) drives arrow-key semantics: hidden →
@@ -209,11 +219,13 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 
 	// They stay with the bar of a video, which hides by itself, and with a failure.
 	const controlsRef = useRef<HTMLDivElement>(null);
-	const {visible: controlsVisible, show: showControls, hide: hideControls} = useAutoHideControls({
-		enabled: !videoControlsOpen && !hasFailed,
+	const {visible, show: showControls, hide: hideControls} = useAutoHideControls({
+		enabled: !videoControlsOpen && !hasFailed && !isInfoOpen,
 		controlsRef,
 		revealKeys: hasPlayer ? UP_ONLY : waitsForOk ? ALL_BUT_OK : undefined,
 	});
+	// The panel says all of it, and more.
+	const controlsVisible = visible && !isInfoOpen;
 	const inActionBar = hasActionBar && controlsVisible && actionBarFocused;
 
 	// The bar faded out under an idle focus: hand it back to the stage rather than leave it on
@@ -222,16 +234,26 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 		if (!controlsVisible && actionBarFocused) focusStage();
 	}, [controlsVisible, actionBarFocused]);
 
-	// Back closes the transport bar if open, the viewer otherwise. Our Back bridge
-	// (capture + stopImmediatePropagation) preempts Sandstone's Cancelable, so the
-	// two-step behavior has to be restored here.
+	const openInfo = useCallback(() => {
+		setIsInfoOpen(true);
+		if (hasPlayer) playerApiRef.current?.hideControls();
+		else focusStage();
+	}, [hasPlayer]);
+	const closeInfo = useCallback(() => setIsInfoOpen(false), []);
+	const scrollInfo = useCallback((direction: 1 | -1) => {
+		if (infoRef.current) infoRef.current.scrollTop += direction * ri.scale(INFO_SCROLL_STEP);
+	}, []);
+	const scrollInfoUp = useCallback(() => scrollInfo(-1), [scrollInfo]);
+	const scrollInfoDown = useCallback(() => scrollInfo(1), [scrollInfo]);
+
+	// Back closes the Infos panel, then the transport bar, then the viewer. Our Back bridge
+	// (capture + stopImmediatePropagation) preempts Sandstone's Cancelable, so closing the bar
+	// has to be done here.
 	const handleBack = useCallback(() => {
-		if (videoControlsOpen && playerApiRef.current) {
-			playerApiRef.current.hideControls();
-			return;
-		}
-		onClose();
-	}, [videoControlsOpen, onClose]);
+		if (isInfoOpen) closeInfo();
+		else if (videoControlsOpen && playerApiRef.current) playerApiRef.current.hideControls();
+		else onClose();
+	}, [isInfoOpen, closeInfo, videoControlsOpen, onClose]);
 
 	useWebOSKeys({
 		onBack: handleBack,
@@ -242,25 +264,28 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 		// Up/down must never reach Spotlight unhandled, or it leaks focus to the grid behind the
 		// overlay. Unassigned here, they are reveal keys (useAutoHideControls) or belong to the
 		// Sandstone video bar.
-		onArrowUp: videoControlsOpen ? undefined : inActionBar ? focusStage : controlsVisible ? swallowKey : undefined,
-		onArrowDown: hasPlayer ? undefined : inActionBar || hasFailed ? swallowKey : controlsVisible ? focusActionBar : undefined,
+		onArrowUp: isInfoOpen ? scrollInfoUp : videoControlsOpen ? undefined : inActionBar ? focusStage : controlsVisible ? swallowKey : undefined,
+		onArrowDown: isInfoOpen ? scrollInfoDown : hasPlayer ? undefined : inActionBar || hasFailed ? swallowKey : controlsVisible ? focusActionBar : undefined,
 	});
 
 	// Forcing the focus also pulls it off the grid card behind the overlay when the viewer was
 	// opened with the pointer.
-	const restingPlace = hasFailed ? RETRY_SPOTLIGHT_ID : hasPlayer ? VIEWER_SPOTLIGHT_ID : STAGE_SPOTLIGHT_ID;
+	// Under the Infos panel, a video leaves its keys to the stage too.
+	const hasStage = !hasFailed && (!hasPlayer || isInfoOpen);
+	const restingPlace = hasFailed ? RETRY_SPOTLIGHT_ID : hasStage ? STAGE_SPOTLIGHT_ID : PLAYER_SPOTLIGHT_ID;
 	useEffect(() => forceFocus(restingPlace), [restingPlace]);
 
 	const actions = useMemo<MediaAction[]>(
 		() => [
-			...(isVideo ? [] : [{icon: 'rotate', label: t('viewerRotate'), onClick: rotate}]),
+			{icon: 'info', label: t('viewerInfo'), onClick: openInfo},
 			{icon: 'play', label: t('slideshow'), onClick: onStartSlideshow},
+			...(isVideo ? [] : [{icon: 'rotate', label: t('viewerRotate'), onClick: rotate}]),
 			{icon: 'closex', label: t('viewerClose'), onClick: onClose},
 		],
-		[t, isVideo, rotate, onStartSlideshow, onClose]
+		[t, isVideo, openInfo, rotate, onStartSlideshow, onClose]
 	);
 
-	const handleStageClick = waitsForOk ? play : controlsVisible ? hideControls : showControls;
+	const handleStageClick = waitsForOk ? play : isInfoOpen ? closeInfo : controlsVisible ? hideControls : showControls;
 
 	useEffect(() => {
 		const prefetch = (index: number) => {
@@ -275,17 +300,29 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 
 	if (!asset) return null;
 
+	// Resizing a video while it plays may make the TV blink: the panel goes over it.
+	const isBesideInfo = isInfoOpen && !isVideo;
 	const mediaUrl = hasPlayer ? repository.videoPlaybackUrl(asset.id) : repository.previewUrl(asset.id);
 
 	return (
-		<ViewerContainer spotlightId={VIEWER_SPOTLIGHT_ID} spotlightRestrict="self-only" className={css.viewerOverlay}>
-			<div className={css.viewerContent}>
-				{hasPlayer && <VideoPlayer src={mediaUrl} onControlsAvailable={handleVideoControlsAvailable} onError={handleMediaError} apiRef={playerApiRef} />}
+		<ViewerContainer spotlightId="media-viewer" spotlightRestrict="self-only" className={css.viewerOverlay}>
+			<div className={isBesideInfo ? `${css.viewerContent} ${css.besideInfo}` : css.viewerContent}>
+				{hasPlayer && (
+					<VideoPlayer
+						src={mediaUrl}
+						isCovered={isInfoOpen}
+						onControlsAvailable={handleVideoControlsAvailable}
+						onError={handleMediaError}
+						onInfo={openInfo}
+						apiRef={playerApiRef}
+					/>
+				)}
 				{hasActionBar && (
 					<Photo
 						src={mediaUrl}
 						ratio={asset.ratio}
 						rotation={rotation}
+						isBesideInfo={isBesideInfo}
 						isLate={isLate}
 						onLate={handleLate}
 						onReady={handleReady}
@@ -308,7 +345,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 					</div>
 				)}
 			</div>
-			{hasActionBar && <SpottableDiv spotlightId={STAGE_SPOTLIGHT_ID} className={css.stage} onClick={handleStageClick} {...(waitsForOk && {role: 'button', 'aria-label': t('videoPlay')})} />}
+			{hasStage && <SpottableDiv spotlightId={STAGE_SPOTLIGHT_ID} className={css.stage} onClick={handleStageClick} {...(waitsForOk && {role: 'button', 'aria-label': t('videoPlay')})} />}
 			<MediaControls
 				rootRef={controlsRef}
 				asset={asset}
@@ -321,6 +358,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 				actions={hasActionBar ? actions : undefined}
 				onActionBarFocusChange={setActionBarFocused}
 			/>
+			{isInfoOpen && <InfoPanel asset={asset} contentRef={infoRef} />}
 		</ViewerContainer>
 	);
 });

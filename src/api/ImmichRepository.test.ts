@@ -451,6 +451,62 @@ describe('ImmichRepository.search', () => {
 	});
 });
 
+describe('ImmichRepository.getAssetDetails', () => {
+	const answer = {
+		id: 'a1', type: 'IMAGE', originalFileName: 'P1040482.RW2', duration: null,
+		fileCreatedAt: '2026-06-20T01:42:00.000Z', localDateTime: '2026-06-19T18:42:00.000Z',
+		exifInfo: {
+			make: 'Panasonic', model: 'DMC-GX80', lensModel: 'LUMIX G VARIO 12-32/F3.5-5.6', fNumber: 8, exposureTime: '1/320', iso: 200, focalLength: 14,
+			exifImageWidth: 4592, exifImageHeight: 3448, orientation: '1', fileSizeInByte: 19100000, timeZone: 'America/Phoenix',
+			city: 'Flagstaff', state: 'Arizona', country: 'United States', description: 'Last boat ride of the day.',
+		},
+		people: [{id: 'p1', name: ' Louis ', isHidden: false}, {id: 'p2', name: '', isHidden: false}, {id: 'p3', name: 'Stranger', isHidden: true}],
+	};
+	const detailsOf = (asset: object) => repoWithFetch(jest.fn().mockResolvedValue(asset)).getAssetDetails('a1');
+
+	test('reads all there is to know in one answer, and only the people who have a name', async () => {
+		const fetch = jest.fn().mockResolvedValue(answer);
+		const {signal} = new AbortController();
+		expect(await repoWithFetch(fetch).getAssetDetails('a1', signal)).toEqual({
+			description: 'Last boat ride of the day.', utcOffset: -420, city: 'Flagstaff', state: 'Arizona', country: 'United States',
+			camera: 'Panasonic DMC-GX80', lens: 'LUMIX G VARIO 12-32/F3.5-5.6', fNumber: 8, exposureTime: '1/320', iso: 200, focalLength: 14,
+			fileName: 'P1040482.RW2', width: 4592, height: 3448, fileSize: 19100000, people: [{id: 'p1', name: 'Louis'}],
+		});
+		expect(fetch.mock.calls).toEqual([['/assets/a1', {signal}]]);
+	});
+
+	test('a file that says nothing gives nothing, not even the time zone the server falls back on', async () => {
+		const nothing = {
+			description: null, utcOffset: null, city: null, state: null, country: null, camera: null, lens: null, fNumber: null,
+			exposureTime: null, iso: null, focalLength: null, fileName: null, width: null, height: null, fileSize: null, people: [],
+		};
+		const {exifInfo, people, originalFileName, ...bare} = answer;
+		expect(await detailsOf(bare)).toEqual(nothing);
+		const empty = Object.keys(exifInfo).reduce((exif, key) => ({...exif, [key]: null}), {});
+		expect(await detailsOf({...bare, exifInfo: {...empty, description: ''}, people: [], originalFileName: ''})).toEqual(nothing);
+	});
+
+	test.each([
+		['SONY', 'SONY ILCE-7M3', 'SONY ILCE-7M3'],
+		['NIKON CORPORATION', 'NIKON D750', 'NIKON D750'],
+		['Apple', 'iPhone 15 Pro', 'Apple iPhone 15 Pro'],
+		[null, 'DMC-GX80', 'DMC-GX80'],
+		['Panasonic', null, 'Panasonic'],
+	])('a camera is named without repeating its make: %s, %s', async (make, model, camera) => {
+		expect((await detailsOf({...answer, exifInfo: {...answer.exifInfo, make, model}})).camera).toBe(camera);
+	});
+
+	test.each(['6', '8', '90', '-90'])('a photo taken sideways (%s) has the size it shows at', async (orientation) => {
+		expect(await detailsOf({...answer, exifInfo: {...answer.exifInfo, orientation}})).toMatchObject({width: 3448, height: 4592});
+	});
+
+	test('its albums are asked for by its id', async () => {
+		const fetch = jest.fn().mockResolvedValue([{id: 'b1', albumName: 'Trip'}]);
+		expect((await repoWithFetch(fetch).getAlbumsOf('a1')).map(({id, albumName}) => [id, albumName])).toEqual([['b1', 'Trip']]);
+		expect(fetch.mock.calls[0]![0]).toBe('/albums?assetId=a1');
+	});
+});
+
 test.each([
 	[{smartSearch: true}, true],
 	[{smartSearch: false}, false],
