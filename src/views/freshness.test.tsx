@@ -599,11 +599,16 @@ describe('at the very top, new photos come in on screen', () => {
 });
 
 describe('behind a photo on the whole screen', () => {
+	const open = async (photo: string) => {
+		fireEvent.click(card(photo)!);
+		await settle();
+		fireEvent.load(document.querySelector('.photo')!);
+	};
+
 	test('nothing is asked for and nothing changes; it is all there once closed', async () => {
 		await openPhotos();
 		await focusPhoto('2026-07-20#1');
-		fireEvent.click(card('2026-07-20#1')!);
-		await settle();
+		await open('2026-07-20#1');
 		addPhoto('new', '2026-07-21');
 		deletePhotos('2026-07-20#1');
 		server.asked = [];
@@ -624,8 +629,7 @@ describe('behind a photo on the whole screen', () => {
 		await openPhotos();
 		deletePhotos('2026-07-20#1');
 		act(() => void document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
-		fireEvent.click(card('2026-07-20#1')!);
-		await settle();
+		await open('2026-07-20#1');
 		expect(picture()).toBe('/preview/2026-07-20#1');
 		expect(screen.getByText('2 / 60')).toBeTruthy();
 		await press('GoBack');
@@ -635,8 +639,7 @@ describe('behind a photo on the whole screen', () => {
 
 	test('one closed before a check fell due asks for nothing', async () => {
 		await openPhotos();
-		fireEvent.click(card('2026-07-20#1')!);
-		await settle();
+		await open('2026-07-20#1');
 		await press('GoBack');
 		await settle();
 		expect(server.asked).toEqual([]);
