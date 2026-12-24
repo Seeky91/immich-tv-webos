@@ -80,13 +80,6 @@
 	right: 112px;
 	display: flex;
 	align-items: center;
-	height: 88px;
-	padding: 0 40px;
-	border-radius: @radius-pill;
-	background: rgba(0, 0, 0, 0.6);
-	color: @text;
-	font-size: var(--font-caption);
-	font-weight: 600;
 }
 
 .ring {
@@ -133,7 +126,7 @@
 	font-size: var(--font-body);
 }
 
-// Hide Sandstone VideoPlayer's built-in back button — duplicates our MediaControls X.
+// Hide Sandstone VideoPlayer's built-in back button: the remote has one.
 // The sentinel aria-label is set on the VideoPlayer.tsx side (HIDDEN_BACK_LABEL).
 // :global() is required because:
 //   1. Sandstone renders the button as <div role="button"> (not <button>).

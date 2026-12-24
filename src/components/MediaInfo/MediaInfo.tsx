@@ -19,7 +19,6 @@ export const MediaInfo: React.FC<{asset: TimelineAsset}> = React.memo(({asset}) 
 				{time}
 				{place && (
 					<>
-						<span className={css.separator}>•</span>
 						<Icon size="tiny" className={css.pin}>
 							location
 						</Icon>

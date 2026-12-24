@@ -121,6 +121,8 @@ const messages: Messages = {
 	viewerPrevious: 'Précédent',
 	viewerNext: 'Suivant',
 	videoPlay: 'Lire la vidéo',
+	videoBackward: 'Reculer de 10 secondes',
+	videoForward: 'Avancer de 10 secondes',
 	viewerLoading: 'Chargement',
 	videoNotPlayed: 'Impossible de lire cette vidéo',
 	photoNotDisplayed: 'Impossible d’afficher cette photo',

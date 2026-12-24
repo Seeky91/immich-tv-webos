@@ -6,8 +6,8 @@ interface UseAutoHideControlsOptions {
 	// The controls' container: input aimed at it (focus inside, pointer over it) is activity.
 	controlsRef: RefObject<HTMLElement | null>;
 	hideDelayMs?: number;
-	/** False when OK has something better to do than to bring them back. */
-	okReveals?: boolean;
+	/** The keys that bring them back, and do nothing else then. */
+	revealKeys?: ReadonlySet<string>;
 }
 
 interface AutoHideControls {
@@ -21,27 +21,24 @@ const DEFAULT_HIDE_DELAY_MS = 4000;
 // D-pad keys that summon the controls back. Left/Right are deliberately excluded so paging
 // through photos stays "silent" (the chrome doesn't flash on every move). OK/Select maps to
 // 'Enter' on our target webOS firmwares.
-const REVEAL_ARROWS = new Set(['ArrowUp', 'ArrowDown']);
+const DEFAULT_REVEAL_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'Enter']);
 
 /**
  * Controls that fade out after `hideDelayMs` of inactivity. While they are shown, any key
  * pressed on them (moving between buttons included) and any pointer movement over them
  * restarts the countdown, so they never vanish under a user who is still using them.
  */
-export const useAutoHideControls = ({enabled, controlsRef, hideDelayMs = DEFAULT_HIDE_DELAY_MS, okReveals = true}: UseAutoHideControlsOptions): AutoHideControls => {
+export const useAutoHideControls = ({enabled, controlsRef, hideDelayMs = DEFAULT_HIDE_DELAY_MS, revealKeys = DEFAULT_REVEAL_KEYS}: UseAutoHideControlsOptions): AutoHideControls => {
 	const [visible, setVisible] = useState(true);
 	const [wasEnabled, setWasEnabled] = useState(enabled);
 	const timerRef = useRef<number | null>(null);
 	const visibleRef = useRef(visible);
 
-	// Reset to visible when auto-hide (re)enables (e.g. moving from a video back to a photo).
-	// This adjusts state on a prop change during render — not in an effect — which is the
-	// pattern react.dev/learn/you-might-not-need-an-effect prescribes and what satisfies the
-	// `react-hooks/set-state-in-effect` rule (Enact CI strict). The disabled case needs no
-	// state at all: it's derived in the returned value below.
+	// Shown as long as auto-hide is off, gone as soon as it is on again: what kept them there is over. State adjusted
+	// during render, not in an effect (`react-hooks/set-state-in-effect`, Enact CI strict).
 	if (enabled !== wasEnabled) {
 		setWasEnabled(enabled);
-		if (enabled) setVisible(true);
+		setVisible(!enabled);
 	}
 
 	// Mirror `visible` into a ref so the once-installed window listeners always read the
@@ -73,16 +70,15 @@ export const useAutoHideControls = ({enabled, controlsRef, hideDelayMs = DEFAULT
 
 		startTimer();
 
-		const reveals = (key: string) => REVEAL_ARROWS.has(key) || (okReveals && key === 'Enter');
 		const isOnControls = (target: EventTarget | null) => target instanceof Node && !!controlsRef.current?.contains(target);
 
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (visibleRef.current) {
 				// Shown: keep them alive and let Spotlight handle the key (move focus / activate).
-				if (reveals(event.key) || isOnControls(event.target)) startTimer();
+				if (revealKeys.has(event.key) || isOnControls(event.target)) startTimer();
 				return;
 			}
-			if (!reveals(event.key)) return;
+			if (!revealKeys.has(event.key)) return;
 			// Hidden: summon controls and swallow the press so Spotlight doesn't act on a
 			// control that is still visually hidden underneath.
 			setVisible(true);
@@ -106,7 +102,7 @@ export const useAutoHideControls = ({enabled, controlsRef, hideDelayMs = DEFAULT
 			window.removeEventListener('mousemove', handlePointerMove);
 			clearTimer();
 		};
-	}, [enabled, okReveals, controlsRef, startTimer, clearTimer]);
+	}, [enabled, revealKeys, controlsRef, startTimer, clearTimer]);
 
 	const show = useCallback(() => {
 		setVisible(true);
@@ -118,7 +114,5 @@ export const useAutoHideControls = ({enabled, controlsRef, hideDelayMs = DEFAULT
 		setVisible(false);
 	}, [clearTimer]);
 
-	// Derive the disabled case instead of storing it: while auto-hide is off the controls are
-	// always shown, whatever internal `visible` state was left over from a previous photo.
-	return {visible: enabled ? visible : true, show, hide};
+	return {visible, show, hide};
 };

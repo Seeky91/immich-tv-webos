@@ -122,6 +122,8 @@ export const messages = {
 	viewerPrevious: 'Previous',
 	viewerNext: 'Next',
 	videoPlay: 'Play the video',
+	videoBackward: 'Go back 10 seconds',
+	videoForward: 'Go forward 10 seconds',
 	viewerLoading: 'Loading',
 	videoNotPlayed: 'This video can’t be played',
 	photoNotDisplayed: 'This photo can’t be displayed',

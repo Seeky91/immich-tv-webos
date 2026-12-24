@@ -183,6 +183,30 @@ describe('useAutoHideControls', () => {
 		expect(result.current.visible).toBe(true);
 	});
 
+	test('enabling again hides what was only there for the time being', () => {
+		let enabled = true;
+		const {result, rerender} = renderHook(() => useAutoHideControls({enabled, controlsRef}));
+		enabled = false;
+		rerender();
+		enabled = true;
+		rerender();
+		expect(result.current.visible).toBe(false);
+		pressKey('Enter');
+		expect(result.current.visible).toBe(true);
+	});
+
+	test('a key that does not bring them back goes on to do what it does', () => {
+		const revealKeys = new Set(['ArrowUp']);
+		const {result} = renderHook(() => useAutoHideControls({enabled: true, controlsRef, revealKeys}));
+		act(() => {
+			jest.advanceTimersByTime(4000);
+		});
+		expect(pressKey('Enter').defaultPrevented).toBe(false);
+		expect(result.current.visible).toBe(false);
+		expect(pressKey('ArrowUp').defaultPrevented).toBe(true);
+		expect(result.current.visible).toBe(true);
+	});
+
 	test('hide and show toggle the controls imperatively', () => {
 		const {result} = renderHook(() => useAutoHideControls({enabled: true, controlsRef, hideDelayMs: 4000}));
 		act(() => result.current.hide());

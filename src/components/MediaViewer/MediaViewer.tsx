@@ -13,6 +13,7 @@ import type {TimelineAsset} from '../../domain/types';
 import {PillButton} from '../HeaderButton/HeaderButton';
 import {MediaControls, ACTION_BAR_SPOTLIGHT_ID, type MediaAction} from './MediaControls';
 import {VideoPlayer, type VideoPlayerApi} from './VideoPlayer';
+import chrome from '../MediaChrome.module.less';
 import css from './MediaViewer.module.less';
 
 interface MediaViewerProps {
@@ -37,6 +38,10 @@ const ViewerContainer = createSpotlightContainer({enterTo: 'last-focused'});
 const swallowKey = () => {};
 const focusStage = () => forceFocus(STAGE_SPOTLIGHT_ID);
 const focusActionBar = () => forceFocus(ACTION_BAR_SPOTLIGHT_ID);
+
+// What brings the controls back. OK plays the video that waits for it, OK and Down open the bar of the one that plays.
+const ALL_BUT_OK: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown']);
+const UP_ONLY: ReadonlySet<string> = new Set(['ArrowUp']);
 
 // Immich's default: the shortest side of a preview.
 const PREVIEW_SIDE = 1440;
@@ -176,18 +181,6 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 	}, []);
 
 	const [rotation, rotate] = useAssetRotation(isVideo ? undefined : asset?.id);
-	const controlsRef = useRef<HTMLDivElement>(null);
-
-	// Auto-hide is for still images only. Video keeps its always-visible MediaControls and
-	// relies on Sandstone VideoPlayer's own auto-hide (OK/Select is play/pause there).
-	const {visible: controlsVisible, show: showControls, hide: hideControls} = useAutoHideControls({enabled: hasActionBar, controlsRef, okReveals: !waitsForOk});
-	const inActionBar = hasActionBar && controlsVisible && actionBarFocused;
-
-	// The bar faded out under an idle focus: hand it back to the stage rather than leave it on
-	// a hidden button.
-	useEffect(() => {
-		if (!controlsVisible && actionBarFocused) focusStage();
-	}, [controlsVisible, actionBarFocused]);
 
 	// Sandstone transport-bar visibility (video) drives arrow-key semantics: hidden →
 	// left/right page between media; visible → Sandstone seeks.
@@ -214,6 +207,21 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 	}
 	const videoControlsOpen = hasPlayer && videoControlsVisible;
 
+	// They stay with the bar of a video, which hides by itself, and with a failure.
+	const controlsRef = useRef<HTMLDivElement>(null);
+	const {visible: controlsVisible, show: showControls, hide: hideControls} = useAutoHideControls({
+		enabled: !videoControlsOpen && !hasFailed,
+		controlsRef,
+		revealKeys: hasPlayer ? UP_ONLY : waitsForOk ? ALL_BUT_OK : undefined,
+	});
+	const inActionBar = hasActionBar && controlsVisible && actionBarFocused;
+
+	// The bar faded out under an idle focus: hand it back to the stage rather than leave it on
+	// a hidden button.
+	useEffect(() => {
+		if (!controlsVisible && actionBarFocused) focusStage();
+	}, [controlsVisible, actionBarFocused]);
+
 	// Back closes the transport bar if open, the viewer otherwise. Our Back bridge
 	// (capture + stopImmediatePropagation) preempts Sandstone's Cancelable, so the
 	// two-step behavior has to be restored here.
@@ -234,7 +242,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 		// Up/down must never reach Spotlight unhandled, or it leaks focus to the grid behind the
 		// overlay. Unassigned here, they are reveal keys (useAutoHideControls) or belong to the
 		// Sandstone video bar.
-		onArrowUp: hasPlayer ? (videoControlsOpen ? undefined : swallowKey) : inActionBar ? focusStage : controlsVisible ? swallowKey : undefined,
+		onArrowUp: videoControlsOpen ? undefined : inActionBar ? focusStage : controlsVisible ? swallowKey : undefined,
 		onArrowDown: hasPlayer ? undefined : inActionBar || hasFailed ? swallowKey : controlsVisible ? focusActionBar : undefined,
 	});
 
@@ -286,7 +294,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 				)}
 				{(isLate || hasFailed) && <Placeholder src={repository.thumbnailUrl(asset.id)} rotation={rotation} isDim={hasFailed} />}
 				{isLate && !hasFailed && (
-					<div className={css.loading}>
+					<div className={`${chrome.pill} ${css.loading}`}>
 						<div className={css.ring} />
 						{t('viewerLoading')}
 					</div>
@@ -305,13 +313,11 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 				rootRef={controlsRef}
 				asset={asset}
 				position={isLate ? '' : position}
-				isVideo={hasPlayer}
 				controlsVisible={controlsVisible}
-				canGoPrev={currentIndex > 0}
-				canGoNext={currentIndex < totalCount - 1}
+				canGoPrev={!hasPlayer && currentIndex > 0}
+				canGoNext={!hasPlayer && currentIndex < totalCount - 1}
 				onPrev={handlePrev}
 				onNext={handleNext}
-				onClose={onClose}
 				actions={hasActionBar ? actions : undefined}
 				onActionBarFocusChange={setActionBarFocused}
 			/>

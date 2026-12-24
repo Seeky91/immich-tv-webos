@@ -10,7 +10,6 @@ import type {TimelineAsset} from '../../domain/types';
 import chrome from '../MediaChrome.module.less';
 import css from './MediaViewer.module.less';
 
-export const CLOSE_BUTTON_SPOTLIGHT_ID = 'media-viewer-close';
 export const ACTION_BAR_SPOTLIGHT_ID = 'media-viewer-actions';
 
 const ActionBar = createSpotlightContainer({enterTo: 'last-focused'});
@@ -25,20 +24,18 @@ interface MediaControlsProps {
 	rootRef: React.Ref<HTMLDivElement>;
 	asset: TimelineAsset;
 	position: string;
-	isVideo: boolean;
 	controlsVisible: boolean;
 	canGoPrev: boolean;
 	canGoNext: boolean;
 	onPrev: () => void;
 	onNext: () => void;
-	onClose: () => void;
 	/** The buttons of the bottom bar, in their order, when there is one. */
 	actions?: MediaAction[];
 	onActionBarFocusChange: (focused: boolean) => void;
 }
 
 export const MediaControls: React.FC<MediaControlsProps> = React.memo(
-	({rootRef, asset, position, isVideo, controlsVisible, canGoPrev, canGoNext, onPrev, onNext, onClose, actions, onActionBarFocusChange}) => {
+	({rootRef, asset, position, controlsVisible, canGoPrev, canGoNext, onPrev, onNext, actions, onActionBarFocusChange}) => {
 		const t = useT();
 		const showsDetails = useStoreValue(photoDetails);
 		const handleBarFocus = useCallback(() => onActionBarFocusChange(true), [onActionBarFocusChange]);
@@ -52,17 +49,6 @@ export const MediaControls: React.FC<MediaControlsProps> = React.memo(
 		return (
 			<div ref={rootRef} className={controlsVisible ? chrome.chrome : `${chrome.chrome} ${chrome.hidden}`}>
 				<div className={chrome.topBar}>
-					{/* Video has no action bar (Down opens the transport bar), so it keeps a close button here. */}
-					{isVideo && (
-						<Button
-							icon="closex"
-							aria-label={t('viewerClose')}
-							size="small"
-							backgroundOpacity="transparent"
-							onClick={onClose}
-							spotlightId={CLOSE_BUTTON_SPOTLIGHT_ID}
-						/>
-					)}
 					{showsDetails && <MediaInfo asset={asset} />}
 					{position && <span className={chrome.pill}>{position}</span>}
 				</div>

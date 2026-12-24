@@ -1,6 +1,7 @@
 import React, {useEffect, useRef} from 'react';
 import {MediaControls} from '@enact/sandstone/MediaPlayer';
 import {VideoPlayer as SandstoneVideoPlayer} from '@enact/sandstone/VideoPlayer';
+import {useT} from '../../i18n';
 import css from './MediaViewer.module.less';
 
 // Subset of the imperative API exposed by Sandstone's ApiDecorator (available on a ref
@@ -32,7 +33,7 @@ interface VideoPlayerProps {
 // cast is the established pattern in this project (see SearchPanel onComplete).
 //
 // HIDDEN_BACK_LABEL acts as a stable CSS hook: Sandstone renders its own back button
-// at top-left when controls are visible (duplicate of our MediaControls close X).
+// at top-left when controls are visible, where the date is; the remote has one.
 // We set a sentinel aria-label and hide via [aria-label="..."] in the LESS module —
 // targeting the CSS-Modules hash directly would break on every Sandstone rebuild.
 const HIDDEN_BACK_LABEL = 'immich-tv-internal-back-hidden';
@@ -52,12 +53,10 @@ const PLAYER_PROPS = {
 	backButtonAriaLabel: HIDDEN_BACK_LABEL,
 };
 
-// The keys that change the speed are ours: see below. Missing from Sandstone's types.
-const BAR_PROPS = {rateChangeDisabled: true};
-
 const [PLAY, PAUSE, PLAY_PAUSE, REWIND, FAST_FORWARD] = [415, 19, 179, 412, 417];
 
 export const VideoPlayer: React.FC<VideoPlayerProps> = ({src, onControlsAvailable, onError, apiRef}) => {
+	const t = useT();
 	const sourceRef = useRef<HTMLSourceElement>(null);
 
 	// Neither React nor Sandstone unloads the element on unmount: a video left while it is still
@@ -94,12 +93,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({src, onControlsAvailabl
 		return () => window.removeEventListener('keydown', handleKeyDown);
 	}, [apiRef]);
 
+	const barProps = {
+		// The keys that change the speed are ours: see above.
+		rateChangeDisabled: true,
+		jumpBackwardIcon: 'jumpbackward10',
+		jumpForwardIcon: 'jumpforward10',
+		jumpBackwardAriaLabel: t('videoBackward'),
+		jumpForwardAriaLabel: t('videoForward'),
+	};
 	const playerProps = {...PLAYER_PROPS, onControlsAvailable, onError, ref: apiRef};
 	return (
 		<SandstoneVideoPlayer {...(playerProps as any)} className={css.viewerMedia}>
 			{/* Keyed: an error still on its way for the previous video leaves with its element. */}
 			<source key={src} ref={sourceRef} src={src} type="video/mp4" />
-			<MediaControls {...(BAR_PROPS as any)} />
+			<MediaControls {...(barProps as any)} />
 		</SandstoneVideoPlayer>
 	);
 };

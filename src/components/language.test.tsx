@@ -17,7 +17,7 @@ const album = {id: 'album', albumName: 'Trip', albumThumbnailAssetId: null, asse
 const video: TimelineAsset = {id: 'video', type: 'VIDEO', ratio: 1.5, localDateTime: '2026-11-01T18:42:00.000Z', durationSeconds: 27, city: 'Munich', country: 'Germany'};
 const buckets = [{timeBucket: '2026-12-01', count: 1}];
 const noop = () => {};
-const controls = {rootRef: null, position: '1 / 2', controlsVisible: true, canGoPrev: true, canGoNext: true, onPrev: noop, onNext: noop, onClose: noop, actions: [], onActionBarFocusChange: noop};
+const controls = {rootRef: null, position: '1 / 2', controlsVisible: true, canGoPrev: true, canGoNext: true, onPrev: noop, onNext: noop, actions: [], onActionBarFocusChange: noop};
 
 beforeEach(() => setLanguagePreference('en'));
 afterEach(() => {
@@ -33,8 +33,8 @@ test.each([
 	['AlbumCard', <AlbumCard key="0" album={album} />, 'May – Aug 2016', 'mai – août 2016'],
 	['AlbumCard', <AlbumCard key="0" album={album} />, '1,248 items', '1 248 éléments'],
 	['PlaceCard', <PlaceCard key="0" place={{city: 'Munich', country: 'Germany', thumbnailAssetId: 'a', photoDate: ''}} />, 'Germany', 'Allemagne'],
-	['MediaInfo', <MediaControls key="0" {...controls} asset={video} isVideo />, 'Sunday, Nov 1, 2026', 'dimanche 1er novembre 2026'],
-	['MediaInfo', <MediaControls key="0" {...controls} asset={video} isVideo />, 'Munich, Germany', 'Munich, Allemagne'],
+	['MediaInfo', <MediaControls key="0" {...controls} asset={video} />, 'Sunday, Nov 1, 2026', 'dimanche 1er novembre 2026'],
+	['MediaInfo', <MediaControls key="0" {...controls} asset={video} />, 'Munich, Germany', 'Munich, Allemagne'],
 	[
 		'DateScrubber',
 		<DateScrubber key="0" spotlightId="dates" buckets={buckets} bucketHeights={[1]} activeIndex={0} isLoading={false} hasError onJump={noop} onChoose={noop} onExit={noop} />,
@@ -51,8 +51,8 @@ test.each([
 
 test('a button that shows only an icon has a name, in the language of the app', () => {
 	setLanguagePreference('fr');
-	render(<MediaControls {...controls} asset={video} isVideo />);
-	expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Fermer', 'Précédent', 'Suivant']);
+	render(<MediaControls {...controls} asset={video} />);
+	expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Précédent', 'Suivant']);
 });
 
 test('a round button is named by its tooltip, or by its own text if it has one', () => {

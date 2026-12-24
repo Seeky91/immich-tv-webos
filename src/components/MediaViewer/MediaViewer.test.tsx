@@ -150,18 +150,54 @@ describe('keys', () => {
 		expect(onClose).toHaveBeenCalledTimes(2);
 	});
 
-	test('a video has no action bar, its close button is at the top, and up stays there', () => {
-		render(viewer(2));
-		expect(document.querySelector('[data-spotlight-id="media-viewer-actions"]')).toBeNull();
+	test('a video that plays has the date and the position only, which fade out; up brings them back', () => {
+		render(viewer(2, '3 / 4'));
+		expect(isBarHidden()).toBe(false);
+		expect(within(document.querySelector<HTMLElement>('.chrome')!).queryAllByRole('button')).toEqual([]);
+		goIdle();
+		expect(isBarHidden()).toBe(true);
+
 		const focused = document.activeElement;
+		press('ArrowUp');
+		expect(isBarHidden()).toBe(false);
 		press('ArrowUp');
 		expect(document.activeElement).toBe(focused);
 		press('ArrowLeft');
 		press('ArrowRight');
 		expect(onNavigate.mock.calls).toEqual([['prev'], ['next']]);
-		fireEvent.click(document.querySelector('[data-spotlight-id="media-viewer-close"]')!);
+		goIdle();
+		expect(isBarHidden()).toBe(true);
 		press('GoBack');
-		expect(onClose).toHaveBeenCalledTimes(2);
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
+	test.each(['Enter', 'ArrowDown'])('%s opens the bar of a video, with the date for as long as it is there', (key) => {
+		render(viewer(2));
+		goIdle();
+		press(key);
+		expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Pause'}));
+		expect(screen.getByRole('button', {name: 'Go back 10 seconds'})).toBeTruthy();
+		expect(screen.getByRole('button', {name: 'Go forward 10 seconds'})).toBeTruthy();
+		expect(isBarHidden()).toBe(false);
+		press('ArrowRight');
+		expect(onNavigate).not.toHaveBeenCalled();
+
+		press('GoBack');
+		expect(isBarHidden()).toBe(true);
+		press('ArrowRight');
+		expect(onNavigate.mock.calls).toEqual([['next']]);
+		expect(onClose).not.toHaveBeenCalled();
+		press('GoBack');
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
+	test('the date leaves with the bar of a video that closes by itself', () => {
+		render(viewer(2));
+		press('Enter');
+		act(() => { jest.advanceTimersByTime(4999); });
+		expect(isBarHidden()).toBe(false);
+		act(() => { jest.advanceTimersByTime(1); });
+		expect(isBarHidden()).toBe(true);
 	});
 });
 
