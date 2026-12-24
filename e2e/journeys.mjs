@@ -788,10 +788,47 @@ export const journeys = {
 		await tv.expectFocusOnPhoto(VIDEOS[0]);
 		await tv.expectText(`${VIDEOS.length} results`);
 		await tv.press('back');
-		await tv.expectText('Search ideas', false);
-		await tv.press('back');
 		await tv.expectFocus('Person');
 		await expectBackToLeave(tv, 'the search');
+	},
+
+	async 'descriptions turned off, which the server says late'(tv, server) {
+		const LATE_MS = 7000;
+		const isOff = 'Searching by description is turned off on this server. The filters work without it.';
+		changes.setRecognition('off');
+		await openPhotos(tv, server);
+		server.delays.set('/server/features', LATE_MS);
+		const lookForPhotos = async () => {
+			await tv.choose('Type');
+			await tv.choose('Photos', 'vertically');
+			await tv.expectFocusOnPhoto(0);
+		};
+
+		// The keyboard was open.
+		await openView(tv, 'Search');
+		await tv.press('ok');
+		await tv.expectNoText(isOff);
+		await tv.wait(LATE_MS);
+		await tv.expectText(isOff);
+		await tv.expectFocus('Person');
+		await lookForPhotos();
+		await tv.press('back');
+		await tv.expectFocus('Person');
+
+		// A photo was: Back closes one thing at a time.
+		await tv.relaunch();
+		await tv.expectFocusOnPhoto(0);
+		await openView(tv, 'Search');
+		await lookForPhotos();
+		await tv.press('ok');
+		await tv.expectPicture(0);
+		await tv.expectNoText(isOff);
+		await tv.wait(LATE_MS);
+		await tv.press('back');
+		await tv.expectText(isOff);
+		await tv.expectFocusOnPhoto(0);
+		await tv.press('back');
+		await tv.expectFocus('Person');
 	},
 
 	async 'search made again before the answer'(tv, server) {
