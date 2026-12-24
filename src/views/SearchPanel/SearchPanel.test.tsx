@@ -755,6 +755,28 @@ describe('photos deleted on the server while the app is open', () => {
 		expect(focused()).toBe('search-field');
 	});
 
+	test.each([
+		['the start of the page', false, 'search-field'],
+		['the way to look further', true, 'search-remove-filter'],
+	])('all of them, while one is on the whole screen: it stays there, and Back leads to %s', async (_, hasFilter, target) => {
+		await openSearch();
+		if (hasFilter) {
+			await choose(chip('type'));
+			await choose('Photos');
+		} else await searchFor('snow');
+		fireEvent.click(document.activeElement!);
+		await settle();
+		const viewer = () => document.querySelector('[data-spotlight-id="media-viewer-stage"]');
+		server.photos = [];
+		await settle(2 * TWO_MINUTES);
+		expect(viewer()).toBeTruthy();
+		expect(texts()).not.toContain('No results found.');
+		await press('GoBack');
+		expect(viewer()).toBeNull();
+		expect(screen.getByText('No results found.')).toBeTruthy();
+		expect(focused()).toBe(target);
+	});
+
 	test('many photos, which take several answers: the server is asked every five minutes only', async () => {
 		server.photos = Array.from({length: 1001}, (_, i) => photo(`p${i}`));
 		await openSearch();

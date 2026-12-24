@@ -1,8 +1,9 @@
-import React, {forwardRef, useCallback, useImperativeHandle, useRef} from 'react';
+import React, {forwardRef, useCallback, useContext, useImperativeHandle, useLayoutEffect, useRef} from 'react';
 import {useFullScreen} from '../hooks/useFullScreen';
 import type {Timeline} from '../hooks/useTimeline';
 import type {DayGroup, TimelineAsset} from '../domain/types';
 import {FullScreen} from './FullScreen';
+import {KeepContentContext} from './QueryStateView';
 import {TimelineGrid, type TimelineGridHandle} from './TimelineGrid/TimelineGrid';
 
 interface PhotoGridProps {
@@ -25,6 +26,12 @@ export const PhotoGrid = forwardRef<PhotoGridHandle, PhotoGridProps>(({groups, t
 	const fullScreen = useFullScreen({groups, timeline, onClose: focusGrid});
 	const {isOpen, openPhoto, startSlideshow} = fullScreen;
 	useImperativeHandle(ref, () => ({startSlideshow}), [startSlideshow]);
+
+	const keepContent = useContext(KeepContentContext);
+	useLayoutEffect(() => {
+		keepContent?.(isOpen);
+		return () => keepContent?.(false);
+	}, [keepContent, isOpen]);
 
 	return (
 		<>

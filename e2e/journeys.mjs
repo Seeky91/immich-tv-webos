@@ -851,6 +851,17 @@ export const journeys = {
 		await tv.press('back');
 		await tv.expectFocusOnPhoto(third);
 		await tv.expectText(`${BEACH.length - 2} results`);
+
+		// Nor does it go when nothing is left behind it.
+		await tv.press('ok');
+		await tv.expectPicture(third);
+		for (const number of BEACH.slice(2)) changes.remove(number);
+		await tv.leaveAndComeBack();
+		await tv.wait(1000);
+		await tv.expectPicture(third);
+		await tv.press('back');
+		await tv.expectText('No results found.');
+		await tv.expectFocus('beach');
 	},
 
 	async 'photos of a person'(tv, server) {
