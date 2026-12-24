@@ -133,7 +133,7 @@ describe('ImmichRepository timeline endpoints', () => {
 		['the library without the photos of partners', {kind: 'main', withPartners: false}, 'visibility=timeline&withStacked=true', {visibility: 'timeline'}],
 		['an album, oldest first', {kind: 'album', albumId: 'al1', order: 'asc', isShared: false}, 'albumId=al1&order=asc', {albumIds: ['al1']}],
 		['a shared album, latest first', {kind: 'album', albumId: 'al1', order: 'desc', isShared: true}, 'albumId=al1&order=desc', {albumIds: ['al1']}],
-		['a person', {kind: 'person', personId: 'p1'}, 'personId=p1&visibility=timeline', {visibility: 'timeline', personIds: ['p1']}],
+		['a person', {kind: 'person', personId: 'p1'}, 'personId=p1&visibility=timeline&withPartners=true', {visibility: 'timeline', personIds: ['p1']}],
 		// The server refuses the partners here, and draws among their photos all the same.
 		['the favorites', {kind: 'favorites'}, 'isFavorite=true&withStacked=true', null],
 		['the archive', {kind: 'archive'}, 'visibility=archive&withStacked=true', null],

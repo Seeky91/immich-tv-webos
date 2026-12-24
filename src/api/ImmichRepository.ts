@@ -32,7 +32,9 @@ function timelineScopeParams(scope: TimelineScope): string {
 			// Unfiltered like the web client: archived assets stay visible inside albums.
 			return `albumId=${scope.albumId}&order=${scope.order}`;
 		case 'person':
-			return `personId=${scope.personId}&visibility=timeline`;
+			// From v3 on, the list of people counts the faces on the photos of partners too: without these, the page of
+			// someone seen nowhere else would be empty.
+			return `personId=${scope.personId}&visibility=timeline&withPartners=true`;
 		// These two like the web client, which leaves partners out: the server refuses them here. A favorite
 		// that is archived stays a favorite.
 		case 'favorites':

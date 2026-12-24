@@ -9,7 +9,7 @@ import type {PageProps} from '../types/navigation';
 const PersonPage: React.FC<PageProps & {person: Person}> = ({person, ...page}) => {
 	const t = useT();
 	const scope = useMemo<TimelineScope>(() => ({kind: 'person', personId: person.id}), [person.id]);
-	return <TimelinePage {...page} scope={scope} title={person.name || t('personUnnamed')} portrait={<Face personId={person.id} />} hasYears />;
+	return <TimelinePage {...page} scope={scope} title={person.name || t('personUnnamed')} portrait={<Face personId={person.id} />} hasYears empty={t('personEmpty')} />;
 };
 
 export default PersonPage;

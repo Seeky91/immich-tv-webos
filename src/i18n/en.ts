@@ -63,6 +63,7 @@ export const messages = {
 	// People. A person's page tells how many photos and videos and, when there are some, the years they span.
 	people: 'People',
 	peopleLoading: 'Loading people…',
+	personEmpty: 'No photos of this person.',
 	peopleNone: 'No people found. Immich finds them in your photos.',
 	personUnnamed: 'No name',
 	personUnnamedHint: 'Name them in Immich, on a computer or a phone, to see them at the top of this page.',

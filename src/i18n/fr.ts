@@ -62,6 +62,7 @@ const messages: Messages = {
 	// People
 	people: 'Personnes',
 	peopleLoading: 'Chargement des personnes…',
+	personEmpty: 'Aucune photo de cette personne.',
 	peopleNone: 'Aucune personne. Immich les trouve dans vos photos.',
 	personUnnamed: 'Sans nom',
 	personUnnamedHint: 'Donnez-leur un nom dans Immich, sur ordinateur ou téléphone, pour les voir en haut de cette page.',
