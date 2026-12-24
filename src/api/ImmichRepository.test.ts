@@ -83,6 +83,23 @@ describe('ImmichRepository timeline endpoints', () => {
 		expect(assets.map((a) => a.isThumbnailPending)).toEqual([true, false]);
 	});
 
+	test('getBucketAssets tells the photos of partners, in the library that takes them in', async () => {
+		const fetch = jest.fn().mockResolvedValue({
+			id: ['mine', 'theirs'],
+			ownerId: ['me', 'someone'],
+			isImage: [true, true],
+			ratio: [1, 1],
+			fileCreatedAt: ['2026-03-14T10:00:00.000Z', '2026-03-14T09:00:00.000Z'],
+			duration: [null, null],
+		});
+		const tell = async (userId: string | undefined, scope: TimelineScope) =>
+			(await new ImmichRepository({fetch} as unknown as APIClient, userId).getBucketAssets('2026-03-01', scope)).map((a) => a.isPartners);
+		expect(await tell('me', MAIN_TIMELINE)).toEqual([undefined, true]);
+		// Without the id of the user, and in an album, where anyone's photos are in their place.
+		expect(await tell(undefined, MAIN_TIMELINE)).toEqual([undefined, undefined]);
+		expect(await tell('me', {kind: 'album', albumId: 'a', order: 'desc', isShared: true})).toEqual([undefined, undefined]);
+	});
+
 	test('the version of the server, and an answer that is not one', async () => {
 		const fetch = jest.fn().mockResolvedValueOnce({major: 3, minor: 4, patch: 3}).mockResolvedValue({});
 		const repo = repoWithFetch(fetch);

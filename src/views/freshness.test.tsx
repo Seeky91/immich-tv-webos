@@ -32,6 +32,8 @@ let server: {
 	broken?: string;
 	/** Requests get no answer, not even an error. */
 	isSilent: boolean;
+	/** How long an answer takes. */
+	delay: number;
 	/** The months asked for, or "index". */
 	asked: string[];
 };
@@ -53,7 +55,7 @@ const photosOf = (scope: TimelineScope = MAIN_TIMELINE) => {
 };
 const ask = async (what?: string) => {
 	if (what) server.asked.push(what);
-	await new Promise((resolve) => { if (!server.isSilent) setTimeout(resolve, 20); });
+	await new Promise((resolve) => { if (!server.isSilent) setTimeout(resolve, server.delay); });
 	if (server.isDown || (what && what === server.broken)) throw new APIError('Bad gateway', 502);
 };
 const repository = {
@@ -64,7 +66,7 @@ const repository = {
 	},
 	getBucketAssets: async (timeBucket: string, scope: TimelineScope) => {
 		await ask(timeBucket.slice(0, 7));
-		return photosOf(scope).filter(({localDateTime}) => localDateTime.startsWith(timeBucket.slice(0, 7))).map((photo) => ({...photo}));
+		return photosOf(scope).filter(({localDateTime}) => localDateTime.startsWith(timeBucket.slice(0, 7))).map((photo) => ({...photo, isPartners: photo.id.startsWith('partner') || undefined}));
 	},
 	getAlbums: async () => {
 		await ask();
@@ -169,7 +171,7 @@ beforeEach(() => {
 	jest.useFakeTimers();
 	localStorage.clear();
 	queryClient = new QueryClient();
-	server = {photos: MONTHS.flatMap(takePhotos), albums: {Italy: []}, names: {}, order: 'desc', people: {Zoe: []}, isDown: false, isSilent: false, asked: []};
+	server = {photos: MONTHS.flatMap(takePhotos), albums: {Italy: []}, names: {}, order: 'desc', people: {Zoe: []}, isDown: false, isSilent: false, delay: 20, asked: []};
 	server.albums.Italy = server.people.Zoe = server.photos.map(({id}) => id);
 	simulateScreen();
 	Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'});
@@ -647,6 +649,22 @@ describe('the photos of partners', () => {
 		expect(Math.abs(topOf(focused) - top)).toBeLessThanOrEqual(1);
 	});
 
+	test('are not among those of a photo opened before the server has answered, nor after', async () => {
+		addPartner();
+		await openPhotos();
+		await goToMay();
+		server.delay = 10000;
+		await switchPartners(false);
+		fireEvent.click(card('2026-05-20#0')!);
+		await settle();
+		// The partner's photo of that day comes before it, then those of June.
+		await press('ArrowLeft');
+		expect(picture()).toBe('/preview/2026-06-10#4');
+		await settle(30000);
+		await press('ArrowLeft', 5);
+		expect(picture()).toBe('/preview/2026-06-20#4');
+	});
+
 	test('the months they are not in are not asked for again', async () => {
 		addPartner();
 		await openPhotos();
@@ -662,7 +680,8 @@ describe('the photos of partners', () => {
 		await goToMay();
 		server.isDown = true;
 		await switchPartners(false);
-		expect(card('partner2')).toBeDefined();
+		expect(card('partner2')).toBeUndefined();
+		expect(card('2026-05-20#2')).toBeDefined();
 		await settle(20000);
 		for (let i = 0; i < 300; i++) {
 			await settle(1000);

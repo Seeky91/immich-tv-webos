@@ -109,7 +109,7 @@ export const useAccounts = () => {
 				const isRefused = await validateAuth(new APIClient(config)).then(user => !user, () => false);
 				if (isRefused && opening === openingRef.current) refuse(account);
 			};
-			setRepository(new ImmichRepository(new APIClient(config, handleUnauthorized)));
+			setRepository(new ImmichRepository(new APIClient(config, handleUnauthorized), account.userId));
 			setActiveAccountId(account.id);
 			setSessionId(opening);
 			setValidationError('');

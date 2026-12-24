@@ -45,6 +45,22 @@ export function withFreshIndex(current: TimelineData, buckets: TimelineBucket[],
 	return {buckets, loaded: isUnchanged ? current.loaded : loaded};
 }
 
+/** What the library with the photos of partners says of the one without. The months not loaded keep the count of both. */
+export function withoutPartners({buckets, loaded}: TimelineData): TimelineData {
+	const own = new Map<string, LoadedMonth>();
+	for (const [timeBucket, month] of loaded) {
+		const days = month.days
+			.map((day) => {
+				const assets = day.assets.filter(({isPartners}) => !isPartners);
+				return assets.length === day.assets.length ? day : {...day, assets, count: assets.length};
+			})
+			.filter(({assets}) => assets.length);
+		own.set(timeBucket, {days, indexCount: days.reduce((sum, {assets}) => sum + assets.length, 0)});
+	}
+	const kept = buckets.map((bucket) => ({...bucket, count: own.get(bucket.timeBucket)?.indexCount ?? bucket.count})).filter(({count}) => count);
+	return {buckets: kept, loaded: own};
+}
+
 const hasSameItems = <T>(a: T[], b: T[]): boolean => a.length === b.length && a.every((item, index) => item === b[index]);
 
 const isSamePhoto = (a: TimelineAsset, b: TimelineAsset): boolean => (Object.keys(b) as (keyof TimelineAsset)[]).every((key) => a[key] === b[key]);

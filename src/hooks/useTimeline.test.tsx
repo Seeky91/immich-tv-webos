@@ -241,6 +241,66 @@ describe('useTimeline, when the library changes', () => {
 		expect(getBucketAssets.mock.calls.map(([timeBucket]) => timeBucket)).toEqual([JULY]);
 	});
 
+	describe('without the photos of partners', () => {
+		const partner = (id: string, timeBucket: string): TimelineAsset => ({...asset(id, `${timeBucket.slice(0, 8)}01T10:00:00.000Z`), isPartners: true});
+		/** Has loaded July, and June unless told otherwise, with the photos of the partner in them, then leaves these out. */
+		const hidePartner = async ({isCovered = false, months = [JULY, JUNE]} = {}) => {
+			const own: Record<string, TimelineAsset[]> = {[JULY]: photosOf(JULY, 3), [JUNE]: photosOf(JUNE, 2)};
+			const theirs: Record<string, TimelineAsset[]> = {[JULY]: [partner('p1', JULY)], [JUNE]: [partner('p2', JUNE)], [MAY]: [partner('p3', MAY)]};
+			let answer = () => {};
+			const isSlow = {current: false};
+			const photosIn = (timeBucket: string, withPartners: boolean) => [...(own[timeBucket] ?? []), ...(withPartners ? theirs[timeBucket] ?? [] : [])];
+			const scopeOf = (withPartners: boolean): TimelineScope => ({kind: 'main', withPartners});
+			const getBuckets = jest.fn(async (scope: TimelineScope) => {
+				if (isSlow.current) await new Promise<void>((resolve) => { answer = resolve; });
+				return [JULY, JUNE, MAY]
+					.map((timeBucket) => ({timeBucket, count: photosIn(timeBucket, scope.kind === 'main' && scope.withPartners).length}))
+					.filter(({count}) => count);
+			});
+			const getBucketAssets = jest.fn(async (timeBucket: string, scope: TimelineScope) => photosIn(timeBucket, scope.kind === 'main' && scope.withPartners));
+			const {result, rerender} = renderHook(({withPartners}) => useTimeline(scopeOf(withPartners)), {
+				wrapper: wrapperFor(makeRepository({getBuckets, getBucketAssets})),
+				initialProps: {withPartners: true},
+			});
+			await waitFor(() => expect(result.current.allBuckets).toHaveLength(3));
+			act(() => result.current.requestMonths(months));
+			await waitFor(() => expect(result.current.loadedMonths.size).toBe(months.length));
+			isSlow.current = true;
+			rerender({withPartners: false});
+			act(() => result.current.timeline.setMonthsOnScreen(isCovered ? null : [JULY]));
+			await waitFor(() => expect(getBuckets).toHaveBeenCalledTimes(2));
+			return {
+				result,
+				own,
+				answer: async () => {
+					isSlow.current = false;
+					await act(async () => answer());
+					await waitFor(() => expect(queryClient.isFetching({queryKey: ['timeline']})).toBe(0));
+				},
+			};
+		};
+		const shownIds = (loadedMonths: ReadonlyMap<string, {assets: TimelineAsset[]}[]>) => Array.from(loadedMonths.values()).flatMap((days) => days.flatMap(({assets}) => assets.map(({id}) => id)));
+
+		test.each([false, true])('they go before the server has answered, and stay away after (under a photo: %s)', async (isCovered) => {
+			const {result, answer} = await hidePartner({isCovered});
+			const ids = [0, 1, 2].map((i) => `${JULY}#${i}`).concat([0, 1].map((i) => `${JUNE}#${i}`));
+			expect(shownIds(result.current.loadedMonths)).toEqual(ids);
+			await answer();
+			expect(shownIds(result.current.loadedMonths)).toEqual(ids);
+			// The month they are alone in goes too: a photo open by then would find nothing after it.
+			expect(result.current.allBuckets).toEqual([{timeBucket: JULY, count: 3}, {timeBucket: JUNE, count: 2}]);
+		});
+
+		test('a month with as many new photos as they had in it is read again', async () => {
+			const {result, own, answer} = await hidePartner();
+			own[JUNE] = photosOf(JUNE, 3);
+			await answer();
+			act(() => result.current.timeline.setMonthsOnScreen([JUNE]));
+			await waitFor(() => expect(shownIds(result.current.loadedMonths)).toContain(`${JUNE}#2`));
+			expect(shownIds(result.current.loadedMonths)).not.toContain('p2');
+		});
+	});
+
 	test('a month that fails leaves everything as it was, the index too, until it can all be shown', async () => {
 		const counts: Record<string, number> = {[JULY]: 3, [JUNE]: 3};
 		const {result, getBucketAssets, check} = await open(counts);

@@ -14,6 +14,8 @@ export interface TimelineAsset {
 	country?: string | null;
 	// Just sent to the server, which has not made its thumbnail yet.
 	isThumbnailPending?: boolean;
+	// Of a partner, in the library that takes theirs in.
+	isPartners?: boolean;
 }
 
 export interface TimelineBucket {

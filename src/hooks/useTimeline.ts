@@ -3,7 +3,7 @@ import {onlineManager, useQuery, useQueryClient} from '@tanstack/react-query';
 import {ASSETS_QUERY_CONFIG, CHECK_DEADLINE_MS, REFRESH_INTERVAL_MS, REFRESH_ON_RETURN, useLastFailure} from './queryConfig';
 import {useIsOnScreen} from './useIsOnScreen';
 import {useRepository} from '../domain/RepositoryContext';
-import {isOutOfDate, monthsToRead, withFreshIndex, type LoadedMonth, type TimelineData} from '../domain/timelineData';
+import {isOutOfDate, monthsToRead, withFreshIndex, withoutPartners, type LoadedMonth, type TimelineData} from '../domain/timelineData';
 import {groupAssetsByDay} from '../domain/transforms';
 import type {PhotoRepository} from '../domain/PhotoRepository';
 import {MAIN_TIMELINE, type DayGroup, type TimelineBucket, type TimelineScope} from '../domain/types';
@@ -83,10 +83,13 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 	const scope = useMemo(() => scopeInput, [key, isShared]);
 	const order = scope && 'order' in scope ? scope.order : undefined;
 	const queryKey = useMemo(() => ['timeline', key], [key]);
-	// The library with the photos of partners when this one is without, or the reverse. It stays on screen until this
-	// one is there, and leaves it the months that are the same: those that have the same count.
-	const otherKey = useMemo(() => (scope?.kind === 'main' ? ['timeline', scopeKey({...scope, withPartners: !scope.withPartners})] : null), [scope]);
-	const readOther = () => (otherKey ? queryClient.getQueryData<TimelineData>(otherKey) : undefined);
+	// The library with the photos of partners when this one is without, or the reverse. It stands in for this one, but
+	// for those photos, until this one is there, and leaves it the months that are the same: those that have the same count.
+	const other = useMemo(() => {
+		if (scope?.kind !== 'main') return undefined;
+		const data = queryClient.getQueryData<TimelineData>(['timeline', scopeKey({...scope, withPartners: !scope.withPartners})]);
+		return data && !scope.withPartners ? withoutPartners(data) : data;
+	}, [queryClient, scope]);
 
 	const readMonth = useCallback(
 		(timeBucket: string, signal?: AbortSignal) => repository.getBucketAssets(timeBucket, scope ?? MAIN_TIMELINE, signal).then((assets) => groupAssetsByDay(assets, order)),
@@ -106,7 +109,7 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 			isRefreshDueRef.current = true;
 			return own;
 		}
-		const known = own ?? readOther();
+		const known = own ?? other;
 		const asked = scope ?? MAIN_TIMELINE;
 		const buckets = await (known ? withDeadline(CHECK_DEADLINE_MS, (signal) => repository.getBuckets(asked, signal)) : repository.getBuckets(asked));
 		// The months read for a slideshow are not kept up to date below: the next one reads them again.
@@ -120,7 +123,8 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 			const onScreen = onScreenRef.current;
 			if (!onScreen) {
 				isRefreshDueRef.current = true;
-				return current;
+				// The first time, its index at least: it may lack months that the other library has.
+				return own ? current : withFreshIndex(current, buckets, read);
 			}
 			const missing = monthsToRead(current, buckets, onScreen).filter((timeBucket) => !read.has(timeBucket));
 			if (!missing.length) return withFreshIndex(current, buckets, read);
@@ -133,7 +137,7 @@ export const useTimeline = (scopeInput: TimelineScope | null = MAIN_TIMELINE) =>
 		...REFRESH_ON_RETURN,
 		queryKey,
 		queryFn: readTimeline,
-		placeholderData: readOther,
+		placeholderData: other,
 		staleTime: 0,
 		gcTime: 30 * 60 * 1000,
 		enabled: !!scope && isOnScreen,

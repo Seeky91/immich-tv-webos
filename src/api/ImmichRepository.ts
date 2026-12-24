@@ -94,9 +94,10 @@ function columnarLocalDateTime(columnar: ColumnarAssetResponse, i: number): stri
 }
 
 // Immich's bucket timeline returns assets column-wise (parallel arrays).
-function transformColumnarResponse(columnar: ColumnarAssetResponse, scope: TimelineScope): TimelineAsset[] {
+function transformColumnarResponse(columnar: ColumnarAssetResponse, scope: TimelineScope, userId?: string): TimelineAsset[] {
 	const len = columnar.id.length;
 	const ratios = columnar.ratio?.length === len ? columnar.ratio : null;
+	const owners = scope.kind === 'main' && scope.withPartners && userId ? columnar.ownerId : null;
 	return columnar.id.map((id, i) => ({
 		id,
 		type: columnar.isImage[i]! ? 'IMAGE' : 'VIDEO',
@@ -107,6 +108,7 @@ function transformColumnarResponse(columnar: ColumnarAssetResponse, scope: Timel
 		city: columnar.city?.[i],
 		country: columnar.country?.[i],
 		isThumbnailPending: columnar.thumbhash?.[i] === null,
+		isPartners: (!!owners && owners[i] !== userId) || undefined,
 	}));
 }
 
@@ -118,7 +120,8 @@ export class ImmichRepository implements PhotoRepository {
 	private sharedAlbumsSent = 0;
 	private sharedAlbumsFrom = 0;
 
-	constructor(client: APIClient) {
+	/** `userId`: tells the photos of the user from those of partners. */
+	constructor(client: APIClient, private readonly userId?: string) {
 		this.client = client;
 	}
 
@@ -151,7 +154,7 @@ export class ImmichRepository implements PhotoRepository {
 			{signal}
 		);
 		if (!Array.isArray(columnar.id)) throw unexpectedAnswer('No photos in the answer');
-		return transformColumnarResponse(columnar, scope);
+		return transformColumnarResponse(columnar, scope, this.userId);
 	}
 
 	// An older server ignores the order asked for, without a word. Its version is public: no key is refused.
