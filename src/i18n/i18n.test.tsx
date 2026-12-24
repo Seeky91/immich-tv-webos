@@ -1,6 +1,6 @@
 import React from 'react';
 import {act, render, screen} from '@testing-library/react';
-import {countryName, formatNumber, LANGUAGES, setLanguagePreference, translate, useT, type MessageKey} from './index';
+import {countryKey, countryName, formatNumber, LANGUAGES, setLanguagePreference, translate, useT, type MessageKey} from './index';
 import type {Messages} from './types';
 
 const NBSP = '\u00A0';
@@ -89,6 +89,14 @@ describe('countryName', () => {
 		setLanguagePreference('en');
 		expect(countryName('Czechia')).toBe('Czechia');
 	});
+});
+
+test.each(['en', 'fr'] as const)('countryKey tells countries apart, whichever name Immich gave them, in %s', (language) => {
+	setLanguagePreference(language);
+	for (const names of [['Turkey', 'Türkiye'], ['Czech Republic', 'Czechia'], ["Cote d'Ivoire", 'Ivory Coast'], ['United States of America', 'United States']]) {
+		expect(new Set(names.map(countryKey)).size).toBe(1);
+	}
+	expect(new Set(['Congo', 'Democratic Republic of the Congo', 'France', 'Atlantis'].map(countryKey)).size).toBe(4);
 });
 
 describe('French texts', () => {

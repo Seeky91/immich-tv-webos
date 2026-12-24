@@ -81,6 +81,11 @@ test('shows the first people who have a name, the latest places, and leads to al
 	]);
 });
 
+test('a country is counted once, whatever names Immich gives it from one version to the next', async () => {
+	await open({getPeople: async () => [], getPlaces: async () => [place('Ankara', 'Türkiye', '2025'), place('Izmir', 'Turkey', '2024'), place('Oslo', 'Norway', '2023')]});
+	expect(screen.getByText('in 2 countries')).toBeTruthy();
+});
+
 test('faces without a name show when no one has one', async () => {
 	await open({getPeople: async () => crowd(0, 20)});
 	expect(document.querySelectorAll('[data-spotlight-id^="explore-person-"]')).toHaveLength(8);

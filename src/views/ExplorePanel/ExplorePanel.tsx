@@ -10,7 +10,7 @@ import {useFocusOnReturn} from '../../hooks/useFocusOnReturn';
 import {useFocusOnVisit} from '../../hooks/useFocusOnVisit';
 import {usePeople} from '../../hooks/usePeople';
 import {usePlaces} from '../../hooks/usePlaces';
-import {useT, type LabelKey} from '../../i18n';
+import {countryKey, useT, type LabelKey} from '../../i18n';
 import type {DetailView, RoutePanelProps} from '../../types/navigation';
 import {isServerDown, presentError} from '../../utils/presentError';
 import {SpottableDiv} from '../../utils/spotlight';
@@ -62,7 +62,7 @@ const ExplorePanel: React.FC<RoutePanelProps> = ({openedDetail, onOpenDetail}) =
 	const canOrderByDateAdded = useCanOrderByDateAdded();
 
 	const shownPlaces = useMemo(() => places.slice().sort((a, b) => b.photoDate.localeCompare(a.photoDate)).slice(0, PLACES_SHOWN), [places]);
-	const countryCount = useMemo(() => new Set(places.flatMap(({country}) => country ?? [])).size, [places]);
+	const countryCount = useMemo(() => new Set(places.flatMap(({country}) => (country ? countryKey(country) : []))).size, [places]);
 
 	const openPlace = useCallback((city: string) => onOpenDetail({kind: 'place', city}), [onOpenDetail]);
 	const openPlaces = useCallback(() => onOpenDetail({kind: 'places'}), [onOpenDetail]);

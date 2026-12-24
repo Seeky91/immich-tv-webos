@@ -38,3 +38,9 @@ export const formatNumber = (value: number): string => groupThousands(value, cur
 
 /** The name to show for a country as Immich writes it, in English. Requests keep Immich's name. */
 export const countryName = (country: string): string => currentPack().countries[country] ?? country;
+
+/**
+ * The same for all the names Immich gives to one country, which changed between its versions: 'Turkey' and 'Türkiye'.
+ * To tell countries apart, not to be shown.
+ */
+export const countryKey = (country: string): string => LANGUAGES.fr.countries[country] ?? country;
