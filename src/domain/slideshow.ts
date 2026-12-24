@@ -158,19 +158,19 @@ function listSource(assets: TimelineAsset[], startIndex: number, order: Slidesho
 function timelineSource(buckets: TimelineBucket[], fetchMonth: (timeBucket: string) => Promise<DayGroup[]>, start: TimelineAsset | null): BatchSource {
 	let index = start ? Math.max(0, buckets.findIndex((b) => monthKey(b.timeBucket) === monthKey(timelineDate(start)))) : 0;
 	let skipThrough = start?.id;
-	let monthsWithoutImages = 0;
+	const withoutImages = new Set<string>();
 	return async () => {
-		// A full lap without a single image: the scope only holds videos.
-		if (!buckets.length || monthsWithoutImages > buckets.length) return null;
+		// The scope only holds videos. The answers themselves can't be counted: late ones come several at a time.
+		if (buckets.every(({timeBucket}) => withoutImages.has(timeBucket))) return null;
 		const bucket = buckets[index % buckets.length]!;
 		index++;
 		// Only for the first month, which may come after the second one.
 		const lastShown = skipThrough;
 		skipThrough = undefined;
-		let assets = (await fetchMonth(bucket.timeBucket)).flatMap((group) => group.assets);
-		if (lastShown) assets = assets.slice(assets.findIndex((asset) => asset.id === lastShown) + 1);
-		monthsWithoutImages = assets.some(isImage) ? 0 : monthsWithoutImages + 1;
-		return assets;
+		const assets = (await fetchMonth(bucket.timeBucket)).flatMap((group) => group.assets);
+		if (assets.some(isImage)) withoutImages.delete(bucket.timeBucket);
+		else withoutImages.add(bucket.timeBucket);
+		return lastShown ? assets.slice(assets.findIndex((asset) => asset.id === lastShown) + 1) : assets;
 	};
 }
 

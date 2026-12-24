@@ -275,7 +275,8 @@ describe('createSlideshowPlaylist', () => {
 			let isOver = false;
 			void (async () => {
 				while (!isOver && shown.length < count) {
-					const asset = await playlist.next().catch(() => after(10, null));
+					const asset = await playlist.next().catch(() => after(10, undefined));
+					if (asset === null) return;
 					if (asset) shown.push(asset.id);
 				}
 			})();
@@ -290,6 +291,37 @@ describe('createSlideshowPlaylist', () => {
 			expect(await show(slowPlaylist('sequential', MAIN_TIMELINE, fetchMonth), 18, 900)).toEqual(ids(months));
 			// The next ones are asked for a little ahead by then.
 			expect(fetchMonth.mock.calls.length).toBeLessThanOrEqual(2 * months.length);
+		});
+
+		test('in order, late months of videos do not put an end to the photos of another one', async () => {
+			const manyMonths = Array.from({length: 24}, (_, m) => ({timeBucket: `${2026 - Math.floor(m / 12)}-${String(12 - (m % 12)).padStart(2, '0')}-01`, count: 1}));
+			// A month asked for again has the same answer, as in the app.
+			const answers = new Map(manyMonths.map(({timeBucket}, i) => [timeBucket, () => after(75, [{timeBucket, assets: i ? [video(timeBucket)] : [image('a'), image('b')], count: 1}])]));
+			const fetchMonth = jest.fn((timeBucket: string) => {
+				const answer = answers.get(timeBucket)!();
+				answers.set(timeBucket, () => answer);
+				return answer;
+			});
+			const playlist = createSlideshowPlaylist({order: 'sequential', start: null, repository, timeline: {scope: MAIN_TIMELINE, allBuckets: manyMonths, fetchMonth}, assets: []});
+			expect(await show(playlist, 9, 7200)).toEqual(['a', 'b', 'a', 'b', 'a', 'b', 'a', 'b', 'a']);
+		});
+
+		test('in order, nothing but videos ends once each month has said so, refused or late', async () => {
+			const refusals = new Map([[months[1], 2]]);
+			const fetchMonth = jest.fn((timeBucket: string) => {
+				const left = refusals.get(timeBucket) ?? 0;
+				refusals.set(timeBucket, left - 1);
+				return left > 0 ? Promise.reject(new Error('502')) : after(timeBucket === months[3] ? 40 : 1, [{timeBucket, assets: [video(timeBucket)], count: 1}]);
+			});
+			const playlist = slowPlaylist('sequential', MAIN_TIMELINE, fetchMonth);
+			let failures = 0;
+			let end: TimelineAsset | null | undefined;
+			void (async () => {
+				while (end === undefined) end = await playlist.next().catch(() => { failures++; return after(10, undefined); });
+			})();
+			await jest.advanceTimersByTimeAsync(600 * 1000);
+			expect(end).toBeNull();
+			expect(failures).toBe(3);
 		});
 
 		test('from a photo whose month comes after the next one, only what follows it is shown', async () => {
