@@ -12,12 +12,14 @@ const photo = (id: string): TimelineAsset => ({id, type: 'IMAGE', ratio: 1, loca
 
 function lookFor(search: jest.Mock) {
 	const repository = {search} as unknown as PhotoRepository;
+	const queryClient = new QueryClient();
 	const wrapper = ({children}: {children: React.ReactNode}) => (
-		<QueryClientProvider client={new QueryClient()}>
+		<QueryClientProvider client={queryClient}>
 			<RepositoryProvider repository={repository}>{children}</RepositoryProvider>
 		</QueryClientProvider>
 	);
-	return renderHook(() => useSearch(PLACE), {wrapper});
+	const open = () => renderHook(() => useSearch(PLACE), {wrapper});
+	return {...open(), reopen: open};
 }
 
 beforeEach(() => jest.useFakeTimers());
@@ -53,6 +55,22 @@ test('a failed search can be asked for again', async () => {
 	act(() => void result.current.refetch());
 	await waitFor(() => expect(result.current).toMatchObject({error: null, isLoading: false}));
 	expect(search).toHaveBeenCalledTimes(2);
+});
+
+test('the reading stops when the page is closed, and starts again with the next one: it would tell what the server said before', async () => {
+	const signals: AbortSignal[] = [];
+	const search = jest.fn((_: PhotoSearch, signal: AbortSignal) => {
+		signals.push(signal);
+		return new Promise((resolve) => setTimeout(() => resolve({assets: [photo(`${signals.length}`)], hasMore: false}), 1000));
+	});
+	const {unmount, reopen} = lookFor(search);
+	unmount();
+	expect(signals[0]!.aborted).toBe(true);
+
+	const {result} = reopen();
+	await act(() => jest.advanceTimersByTimeAsync(1500));
+	expect(search).toHaveBeenCalledTimes(2);
+	expect(result.current.groups).toHaveLength(1);
 });
 
 test('withoutGone: what is left keeps its order, whatever that of the server has become', () => {

@@ -12,7 +12,7 @@ import {arrowsAtRest} from '../utils/heldKey';
 /** The server gives no more at a time: a longer list takes one request after another. */
 const LONG_LIST = 1000;
 
-/** The photos of a page that a search stands for, day by day. */
+/** The photos of a page that a search stands for, day by day. Their reading stops when the page is closed. */
 export const useSearch = (search: PhotoSearch): {
 	groups: DayGroup[];
 	hasMore: boolean;
@@ -20,7 +20,18 @@ export const useSearch = (search: PhotoSearch): {
 	error: unknown;
 	refetch: () => Promise<unknown>;
 } => {
-	const {data, isLoading, error, refetch} = useRepositoryQuery(['search', search], (r) => r.search(search), REFRESH_ON_RETURN);
+	const repository = useRepository();
+	const queryClient = useQueryClient();
+	const queryKey = ['search', search];
+	const {data, isLoading, error, refetch} = useQuery({
+		...ASSETS_QUERY_CONFIG,
+		...REFRESH_ON_RETURN,
+		queryKey,
+		queryFn: ({signal: isLeft}) => {
+			const read = (signal: AbortSignal) => repository.search(search, signal);
+			return queryClient.getQueryData(queryKey) ? withDeadline(CHECK_DEADLINE_MS, read, isLeft) : read(isLeft);
+		},
+	});
 	const groups = useMemo(() => (data ? groupAssetsByDay(data.assets) : []), [data]);
 	return {groups, hasMore: !!data?.hasMore, isLoading, error, refetch};
 };
