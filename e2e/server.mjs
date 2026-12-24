@@ -83,6 +83,17 @@ function createRoutes(version) {
 		visibility: photo.isArchived ? 'archive' : 'timeline',
 		...(withExif && {exifInfo: {...photo.place, exifImageWidth: Math.round(photo.ratio * 1000), exifImageHeight: 1000}}),
 	});
+	// Asked for by its id, a photo comes with all there is to know. Every other one says nothing of its camera.
+	const describeInFull = (photo) => {
+		const described = describePhoto(photo, true);
+		const {make = null, model = null, ...shot} = photo.number % 2 ? {} : {make: 'Fuji', model: 'X100', lensModel: null, fNumber: 5.6, exposureTime: '1/250', iso: 400, focalLength: 23};
+		return {
+			...described,
+			originalFileName: `DSC${String(photo.number).padStart(5, '0')}.jpg`,
+			people: people.filter((person) => person.photos.includes(photo)).map(({id, name, isHidden}) => ({id, name, isHidden, birthDate: null, thumbnailPath: 'face.jpeg', faces: []})),
+			exifInfo: {...described.exifInfo, state: null, description: '', make, model, ...shot, orientation: '1', timeZone: 'UTC', fileSizeInByte: 4200000 + photo.number},
+		};
+	};
 	const describeAlbum = (album) => {
 		const guests = album.sharedWith.map((user) => ({user: {id: user.id, name: user.name, email: user.email}, role: 'viewer'}));
 		return {
@@ -165,8 +176,10 @@ function createRoutes(version) {
 				thumbhash: month.map(({isNew}) => (isNew ? null : '1QcSHQRnh493V4dIh4eXh1h4kJUI')),
 			};
 		}],
+		['GET', '/assets/:id', 'asset.read', ({id}) => describeInFull(findPhoto(id))],
 		['GET', '/albums', 'album.read', ({user, query}) => {
 			const seen = albums.filter((album) => canSee(user, album));
+			if (query.has('assetId')) return seen.filter((album) => album.photos.some(({id}) => id === query.get('assetId'))).map(describeAlbum);
 			// v2 only lists one's own albums, or the shared ones when asked for them.
 			if (!isV2) return seen.map(describeAlbum);
 			return seen.filter((album) => (query.has('shared') ? album.sharedWith.length > 0 : album.owner === user)).map(describeAlbum);

@@ -18,6 +18,9 @@ const KEYS = {
 	down: [40, 'ArrowDown'],
 	ok: [13, 'Enter'],
 	back: [461, 'GoBack'],
+	play: [415, 'MediaPlay'],
+	pause: [19, 'Pause'],
+	rewind: [412, 'MediaRewind'],
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -168,6 +171,8 @@ export function createRemote(send, {appUrl}) {
 			await expect('an empty page', () => evaluate(`location.pathname === '/appinfo.json' && document.readyState === 'complete'`));
 			const entries = Object.entries(storage).map(([key, value]) => `localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))});`);
 			await evaluate(`localStorage.clear(); ${entries.join(' ')}`);
+			// Nor any photo seen in another journey.
+			await send('Network.clearBrowserCache');
 			await load();
 		},
 		relaunch: async () => {

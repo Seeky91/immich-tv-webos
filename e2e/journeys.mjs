@@ -221,6 +221,56 @@ export const journeys = {
 		await tv.expect('one Back too many to leave the app', async () => (await tv.exits()) === 1);
 	},
 
+	async 'infos about a photo'(tv, server) {
+		await openPhotos(tv, server);
+		await tv.press('right right right right ok');
+		await tv.expectPicture(4);
+		await tv.press('down');
+		await tv.chooseIcon('Info');
+		for (const text of ['Press Back to close', 'Lisbon', 'Portugal', 'Fuji X100', 'DSC00004.jpg', 'Zoe', 'Garden']) await tv.expectText(text);
+		// What is not known has no line; the panel follows the photo.
+		await tv.press('right');
+		await tv.expectPicture(ARCHIVED + 1);
+		await tv.press('right');
+		await tv.expectPicture(ARCHIVED + 2);
+		await tv.expectText('DSC00007.jpg');
+		await tv.expectNoText('Fuji X100');
+		await tv.press('back');
+		await tv.expectNoText('Press Back to close');
+		await tv.expectPicture(ARCHIVED + 2);
+		await tv.press('back');
+		await tv.expectFocusOnPhoto(ARCHIVED + 2);
+	},
+
+	async 'photo that is late, or that fails'(tv, server) {
+		const preview = (number) => `${photoOf(number).id}/thumbnail?size=preview`;
+		await openPhotos(tv, server);
+		server.delays.set(preview(2), 3000);
+		await tv.press('ok');
+		await tv.expectPicture(0);
+		await tv.press('right right');
+		await tv.expectText('Loading');
+		await tv.expectNoText('Loading');
+		await tv.expectPicture(2);
+		await tv.expectText(`3 / ${TIMELINE.length}`);
+
+		server.outages.add(preview(4));
+		await tv.press('right right');
+		await tv.expectText('This photo can’t be displayed');
+		await tv.expectFocus('Try again');
+		// It still can't be, then it can.
+		await tv.press('down ok');
+		await tv.expectFocus('Try again');
+		server.outages.clear();
+		await tv.press('ok');
+		await tv.expectPicture(4);
+		await tv.expectNoText('This photo can’t be displayed');
+		await tv.press('left');
+		await tv.expectPicture(3);
+		await tv.press('back');
+		await tv.expectFocusOnPhoto(3);
+	},
+
 	async 'video'(tv, server) {
 		const [, video, after] = album('Concert');
 		await openPhotos(tv, server);
@@ -232,12 +282,32 @@ export const journeys = {
 			const seen = await tv.video();
 			return !!seen && seen.photo === video && seen.width > 0 && !seen.isPaused && seen.time > 0.3;
 		});
-		await tv.press('ok ok');
+		// Pause acts at once, and opens the bar.
+		await tv.press('pause');
 		await tv.expect('the video to pause', async () => (await tv.video()).isPaused);
-		await tv.press('ok');
+		await tv.expectFocus('Play');
+		await tv.press('play');
 		await tv.expect('the video to go on', async () => !(await tv.video()).isPaused);
-		// The first Back closes the transport bar.
+		await tv.press('ok');
+		await tv.expect('the video to pause again', async () => (await tv.video()).isPaused);
+		await tv.press('rewind');
+		await tv.expect('the video at its start', async () => (await tv.video()).time === 0 || (await tv.video()).time);
+		await tv.press('ok');
+		await tv.expect('the video to go on again', async () => !(await tv.video()).isPaused);
+		// From the time to the buttons, and from there to what is known of it.
+		await tv.press('left');
+		await tv.expectFocus('Go back 10 seconds');
+		await tv.press('up down down');
+		await tv.expectText('Press Back to close');
+		await tv.expectText(`DSC000${video}.jpg`);
+		await tv.expectNoText('00:08');
 		await tv.press('back');
+		await tv.expectNoText('Press Back to close');
+		// The first Back closes the bar.
+		await tv.press('ok');
+		await tv.expectFocus('Pause');
+		await tv.press('back');
+		await tv.expectNoText('2 / 3');
 		await tv.press('right');
 		await tv.expectPicture(after);
 		await tv.press('left');
@@ -349,7 +419,9 @@ export const journeys = {
 		const taken = photos.filter(({place, isArchived}) => place === LISBON && !isArchived);
 		await tv.expectFocusOnPhoto(taken[0].number);
 		await tv.expectText(`${taken.length} items`);
-		await tv.press('back');
+		await tv.press('ok');
+		await tv.expectText('Lisbon, Portugal');
+		await tv.press('back back');
 		await tv.expectFocus('Lisbon');
 		await tv.press('back');
 		await tv.expectFocus('3 places');
@@ -1553,6 +1625,10 @@ export const journeys = {
 		await tv.expectText('mardi 14 octobre 2025');
 		await tv.expectText('Kyoto, Japon');
 		await tv.press('down');
+		await tv.chooseIcon('Infos');
+		for (const text of ['Japon', '1500 × 1000, 4,2 Mo', 'Retour pour fermer']) await tv.expectText(text);
+		// The controls went with the panel: the first Down brings them back.
+		await tv.press('back down down');
 		await tv.chooseIcon('Fermer');
 		await tv.expectFocusOnPhoto(first);
 		await tv.press('up');
