@@ -61,7 +61,9 @@ export function withoutPartners({buckets, loaded}: TimelineData): TimelineData {
 	return {buckets: kept, loaded: own};
 }
 
-const hasSameItems = <T>(a: T[], b: T[]): boolean => a.length === b.length && a.every((item, index) => item === b[index]);
+function hasSameItems<T>(a: T[], b: T[]): boolean {
+	return a.length === b.length && a.every((item, index) => item === b[index]);
+}
 
 const isSamePhoto = (a: TimelineAsset, b: TimelineAsset): boolean => (Object.keys(b) as (keyof TimelineAsset)[]).every((key) => a[key] === b[key]);
 
