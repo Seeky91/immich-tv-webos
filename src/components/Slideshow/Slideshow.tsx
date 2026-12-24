@@ -122,10 +122,11 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 					if (!asset) return null;
 					try {
 						await preload(repository.previewUrl(asset.id));
+						return asset;
 					} catch {
-						continue;
+						// Nobody waits for it any more: the playlist must not move.
+						if (generation !== generationRef.current) return undefined;
 					}
-					return asset;
 				}
 				return undefined;
 			};

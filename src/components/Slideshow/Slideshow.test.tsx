@@ -313,6 +313,16 @@ describe('while the next photo is on its way', () => {
 		expect(preloads).toHaveLength(requested);
 	});
 
+	test('a pause leaves none out if it fails', async () => {
+		await open();
+		await wait(10);
+		fireEvent.click(screen.getByRole('button', {name: 'Pause'}));
+		for (const image of preloads.slice()) await fail(image);
+		fireEvent.click(screen.getByRole('button', {name: 'Play'}));
+		await wait(10);
+		expect(preloads.pop()!.getAttribute('src')).toBe('/preview/b');
+	});
+
 	test('a pause does not hold back the one the user asked for', async () => {
 		mockIsOsdVisible = false;
 		await open();
