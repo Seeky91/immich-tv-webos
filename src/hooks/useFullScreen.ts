@@ -5,7 +5,8 @@ import type {DayGroup, TimelineAsset} from '../domain/types';
 import type {Timeline} from './useTimeline';
 
 type Shown =
-	| {kind: 'photo'; asset: TimelineAsset}
+	// `at`: its rank when it was turned to, which tells it from the same one elsewhere in the list.
+	| {kind: 'photo'; asset: TimelineAsset; at?: number}
 	// `start`: the photo it was started from, null when it was started from the page.
 	| {kind: 'slideshow'; start: TimelineAsset | null};
 
@@ -26,6 +27,9 @@ function loadedAssets({groups, timeline}: Pick<FullScreenOptions, 'groups' | 'ti
 
 const isIn = (days: DayGroup[] | undefined, {id}: TimelineAsset): boolean => !!days?.some(({assets}) => assets.some((asset) => asset.id === id));
 
+const rankOf = (assets: TimelineAsset[], {asset, at = -1}: {asset: TimelineAsset; at?: number}): number =>
+	assets[at]?.id === asset.id ? at : assets.findIndex(({id}) => id === asset.id);
+
 /** A photo or a slideshow over the whole page. The page renders the result with <FullScreen>. */
 export function useFullScreen({groups, timeline, onClose}: FullScreenOptions) {
 	const [shown, setShown] = useState<Shown | null>(null);
@@ -38,7 +42,7 @@ export function useFullScreen({groups, timeline, onClose}: FullScreenOptions) {
 	const loaded = useMemo(() => (hasShown ? loadedAssets({groups: days, timeline}) : NO_ASSETS), [hasShown, days, timeline]);
 
 	const slideshow = shown?.kind === 'slideshow' ? shown : null;
-	const loadedIndex = photo ? loaded.findIndex(({id}) => id === photo.id) : -1;
+	const loadedIndex = shown?.kind === 'photo' ? rankOf(loaded, shown) : -1;
 	// A slideshow can end on a photo whose month is not loaded: it opens at once, alone until then.
 	const isAlone = !!photo && loadedIndex < 0;
 	const assets = useMemo(() => (isAlone ? [photo] : loaded), [isAlone, photo, loaded]);
@@ -61,9 +65,10 @@ export function useFullScreen({groups, timeline, onClose}: FullScreenOptions) {
 		(direction: 'prev' | 'next') =>
 			setShown((current) => {
 				if (current?.kind !== 'photo') return current;
-				const at = assets.findIndex(({id}) => id === current.asset.id);
-				const asset = at < 0 ? undefined : assets[direction === 'prev' ? at - 1 : at + 1];
-				return asset ? {kind: 'photo', asset} : current;
+				const rank = rankOf(assets, current);
+				const at = direction === 'prev' ? rank - 1 : rank + 1;
+				const asset = rank < 0 ? undefined : assets[at];
+				return asset ? {kind: 'photo', asset, at} : current;
 			}),
 		[assets]
 	);

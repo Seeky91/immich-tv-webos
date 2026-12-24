@@ -381,6 +381,11 @@ describe('ImmichRepository.search', () => {
 		expect(first.hasMore).toBe(true);
 	});
 
+	test('a photo added between two pages pushes the last one of the first into the second: it is there once', async () => {
+		const results = await repoWithFetch(answering([item('a'), item('b')], [item('b'), item('c')])).search({type: 'IMAGE'});
+		expect(ids(results)).toEqual(['a', 'b', 'c']);
+	});
+
 	test('with a description, keeps the order of the server, from the closest photo', async () => {
 		const fetch = jest.fn().mockResolvedValue({assets: {items: [item('b'), item('a')], nextPage: '2'}});
 		const results = await repoWithFetch(fetch).search({text: 'beach', personId: 'zoe', type: 'IMAGE'});

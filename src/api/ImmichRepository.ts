@@ -86,6 +86,12 @@ function inOrderOfDate(answers: SearchResults[]): TimelineAsset[] {
 	return answers.flatMap(({assets}) => assets).sort(newestFirst);
 }
 
+// A photo added between two pages pushes the last one of the first into the second.
+function withoutTwins(assets: TimelineAsset[]): TimelineAsset[] {
+	const seen = new Set<string>();
+	return assets.filter(({id}) => !seen.has(id) && seen.add(id));
+}
+
 const pad2 = (n: number): string => (n < 10 ? '0' + n : '' + n);
 const pad3 = (n: number): string => (n < 10 ? '00' + n : n < 100 ? '0' + n : '' + n);
 
@@ -274,7 +280,7 @@ export class ImmichRepository implements PhotoRepository {
 		const answers = await Promise.all(
 			(countries ?? [undefined]).map((country) => (search.text ? this.searchSmart({...search, country}, signal) : this.searchMetadata({...search, country}, signal)))
 		);
-		return {assets: search.text ? inTurns(answers) : inOrderOfDate(answers), hasMore: answers.some(({hasMore}) => hasMore)};
+		return {assets: withoutTwins(search.text ? inTurns(answers) : inOrderOfDate(answers)), hasMore: answers.some(({hasMore}) => hasMore)};
 	}
 
 	private async searchSmart({text, ...search}: OneCountrySearch, signal?: AbortSignal): Promise<SearchResults> {

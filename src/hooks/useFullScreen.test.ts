@@ -44,6 +44,18 @@ test('two pages turned before the screen follows count for two, and the ends hol
 	expect(current().index).toBe(1);
 });
 
+test('a photo that is there twice does not hold the next ones back', () => {
+	const {current, go, load} = open('a', 'b', 'c', 'b', 'd');
+	go((screen) => screen.openPhoto(asset('c')));
+	const turn = (direction: 'prev' | 'next') => {
+		go((screen) => screen.navigate(direction));
+		return current().index;
+	};
+	expect([turn('next'), turn('next'), turn('prev'), turn('prev'), turn('prev')]).toEqual([3, 4, 3, 2, 1]);
+	load('new', 'a', 'b', 'c', 'd');
+	expect(current().index).toBe(2);
+});
+
 test('a photo that is not loaded opens at once, alone until it is', () => {
 	const {current, go, load} = open('a');
 	go((screen) => screen.openPhoto(asset('z')));
