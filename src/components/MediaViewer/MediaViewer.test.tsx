@@ -491,6 +491,18 @@ describe('a photo on its way', () => {
 		delete (HTMLImageElement.prototype as {decode?: unknown}).decode;
 	});
 
+	test('gives its position back when it fails in the end', () => {
+		render(viewer(0, '1 / 4'));
+		wait(400);
+		expect(screen.queryByText('1 / 4')).toBeNull();
+		fireEvent.error(photo()!);
+		expect(screen.getByText('1 / 4')).toBeTruthy();
+		fireEvent.click(retry()!);
+		expect(screen.queryByText('1 / 4')).toBeNull();
+		fireEvent.error(photo()!);
+		expect(screen.getByText('1 / 4')).toBeTruthy();
+	});
+
 	test('is not waited for when it stands for a video, which plays on OK', () => {
 		videoAutoplay.set(false);
 		render(viewer(2));

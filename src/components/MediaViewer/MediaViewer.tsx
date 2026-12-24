@@ -360,7 +360,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 			<MediaControls
 				rootRef={controlsRef}
 				asset={asset}
-				position={isLate ? '' : position}
+				position={isLate && !hasFailed ? '' : position}
 				controlsVisible={controlsVisible}
 				canGoPrev={!hasPlayer && currentIndex > 0}
 				canGoNext={!hasPlayer && currentIndex < totalCount - 1}
