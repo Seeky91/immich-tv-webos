@@ -28,64 +28,12 @@
 	margin-top: 48px;
 }
 
-// Heights are set, so that a row still loading keeps the ones below in their place.
-.people {
-	display: flex;
-	height: 496px;
-	padding-top: 32px;
-	box-sizing: border-box;
-}
-
 .title + section,
 .failure + section {
 	margin-top: 64px;
 }
 
-.person {
-	margin-right: 64px;
-}
-
-.allPeople {
-	flex-shrink: 0;
-	width: 296px;
-	transform-origin: 50% 148px;
-	cursor: pointer;
-	.card-focus-transition();
-
-	&:focus {
-		outline: none;
-		.focus-growth(1.06);
-	}
-}
-
-.allPeopleDisc {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 296px;
-	height: 296px;
-	border-radius: 50%;
-	background: @surface;
-	color: @text;
-
-	.allPeople:focus & {
-		.focus-ring();
-	}
-}
-
-.allPeopleLabel {
-	margin: 24px -24px 0;
-	font-size: var(--font-body);
-	line-height: 60px;
-	color: @text-menu;
-	text-align: center;
-	white-space: nowrap;
-
-	.allPeople:focus & {
-		color: @text;
-	}
-}
-
+// Its height is set, as that of the people: a row still loading keeps the ones below in their place.
 .places {
 	display: flex;
 	height: 624px;
