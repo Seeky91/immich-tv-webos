@@ -298,8 +298,6 @@ export class ImmichRepository implements PhotoRepository {
 				if (!isHidden) people.set(id, {id, name: name.trim()});
 			}
 			if (!response.hasNextPage) break;
-			// Chromium 53 cannot interrupt a request, but the next one would start.
-			if (signal?.aborted) throw new APIError('Nobody waits for this list any more');
 		}
 		return Array.from(people.values());
 	}

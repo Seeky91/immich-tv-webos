@@ -90,11 +90,12 @@ export class APIClient {
 		const url = `${this.baseUrl}${endpoint}`;
 		const method = options.method || 'GET';
 		if (this.isClosed) throw new APIError('This account is no longer open');
+		const {signal} = options;
+		// The next page of a list, for one: Chromium 53 cannot interrupt a request, and would send this one all the same.
+		if (signal?.aborted) throw new APIError('Nobody waits for this answer any more');
 
 		const request = new AbortController();
-		const {signal} = options;
 		const interrupt = () => request.abort();
-		if (signal?.aborted) interrupt();
 		signal?.addEventListener('abort', interrupt);
 		this.underWay.add(request);
 		try {

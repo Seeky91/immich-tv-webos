@@ -39,15 +39,31 @@ describe('ImmichRepository people', () => {
 		expect(fetch).toHaveBeenCalledTimes(2);
 	});
 
-	// Chromium 53 cannot interrupt a request: nothing more is asked once it is answered.
-	test('stops between two pages when nobody waits for the others any more', async () => {
+});
+
+// Chromium 53 cannot interrupt a request: it is answered, but nothing more is asked.
+describe('a list of several pages that nobody waits for any more', () => {
+	const {fetch} = global;
+	afterEach(() => void (global.fetch = fetch));
+
+	test.each<[string, (repository: ImmichRepository, signal: AbortSignal) => Promise<unknown>]>([
+		['people', (repository, signal) => repository.getPeople({all: true, signal})],
+		['the videos', (repository, signal) => repository.search({type: 'VIDEO'}, signal)],
+		['a search in a country of two names', (repository, signal) => repository.search({countries: ['Turkey', 'Türkiye']}, signal)],
+	])('%s: the next page is not asked for', async (_, read) => {
 		const reading = new AbortController();
-		const fetch = jest.fn(async () => {
+		const answer = JSON.stringify({people: [], hasNextPage: true, assets: {items: [], nextPage: '2'}});
+		const asked: string[] = [];
+		global.fetch = jest.fn(async (url: string, {body}: RequestInit) => {
+			asked.push(`${url} ${body ?? ''}`);
+			await Promise.resolve();
 			reading.abort();
-			return {people: [], hasNextPage: true};
-		});
-		await expect(repoWithFetch(fetch).getPeople({all: true, signal: reading.signal})).rejects.toThrow();
-		expect(fetch.mock.calls).toEqual([['/people?page=1&size=500', {signal: reading.signal}]]);
+			return {ok: true, status: 200, text: async () => answer};
+		}) as unknown as typeof global.fetch;
+		const repository = new ImmichRepository(new APIClient({baseUrl: 'http://tv', method: AuthMethod.API_KEY, apiKey: 'k'}));
+		await expect(read(repository, reading.signal)).rejects.toThrow();
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(asked.filter((request) => /page"?[=:]2/.test(request))).toEqual([]);
 	});
 });
 
