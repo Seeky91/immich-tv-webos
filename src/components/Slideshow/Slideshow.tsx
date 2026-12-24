@@ -120,6 +120,7 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 	const [closing] = useState(() => new AbortController());
 	// The last request made by the slideshow itself rather than by the user.
 	const automaticRef = useRef(0);
+	const isUnderWayRef = useRef(false);
 	const hasShownRef = useRef(false);
 	const current = stage.slots[stage.front];
 	const upcoming = stage.incoming === null ? null : stage.slots[stage.incoming];
@@ -131,6 +132,7 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 	const advance = useCallback(
 		(pick: () => Promise<TimelineAsset | null>, maxSkips = MAX_BROKEN_SKIPS) => {
 			const generation = ++generationRef.current;
+			isUnderWayRef.current = true;
 			const loadNext = async () => {
 				for (let skips = 0; skips <= maxSkips; skips++) {
 					const asset = await (skips === 0 ? pick() : playlist.next());
@@ -150,6 +152,7 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 			return loadNext().then(
 				(asset) => {
 					if (generation !== generationRef.current) return;
+					isUnderWayRef.current = false;
 					if (asset === undefined) {
 						setFailures((count) => count + 1);
 						return;
@@ -172,7 +175,9 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 					});
 				},
 				() => {
-					if (generation === generationRef.current) setFailures((count) => count + 1);
+					if (generation !== generationRef.current) return;
+					isUnderWayRef.current = false;
+					setFailures((count) => count + 1);
 				}
 			);
 		},
@@ -181,6 +186,8 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 
 	const goOn = useCallback(
 		(maxSkips?: number) => {
+			// The one the user asked for is late: it still comes first, and has its own time.
+			if (isUnderWayRef.current) return;
 			void advance(() => playlist.next(), maxSkips);
 			automaticRef.current = generationRef.current;
 		},
@@ -236,13 +243,27 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 	useEffect(() => holdScreenSaver(), []);
 
 	const handleExit = useCallback(() => onExit(current), [onExit, current]);
-	const handleNext = useCallback(() => void advance(() => playlist.next()), [advance, playlist]);
-	const handlePrevious = useCallback(() => void advance(() => playlist.previous()), [advance, playlist]);
+	const askFor = useCallback(
+		(pick: () => Promise<TimelineAsset | null>) => {
+			if (current && isUnderWayRef.current && automaticRef.current === generationRef.current) {
+				// The one that comes by itself isn't there yet: the user goes from the one on screen. It is still due if that leads
+				// nowhere, before the first photo.
+				playlist.returnTo(current.id);
+				void advance(() => pick().then((asset) => asset ?? playlist.next()));
+			} else {
+				void advance(pick);
+			}
+		},
+		[advance, playlist, current]
+	);
+	const handleNext = useCallback(() => askFor(() => playlist.next()), [askFor, playlist]);
+	const handlePrevious = useCallback(() => askFor(() => playlist.previous()), [askFor, playlist]);
 	const togglePaused = useCallback(() => {
 		const shown = upcoming ?? current;
 		// The next photo may be on its way: the one on screen stays, and that one comes once the slideshow goes on.
 		if (!paused && shown && automaticRef.current === generationRef.current) {
 			generationRef.current++;
+			isUnderWayRef.current = false;
 			playlist.returnTo(shown.id);
 		}
 		setPaused(!paused);

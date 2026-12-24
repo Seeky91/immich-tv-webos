@@ -370,6 +370,38 @@ describe('while the next photo is on its way', () => {
 		expect(preloads.pop()!.getAttribute('src')).toBe('/preview/b');
 	});
 
+	// As with a server that takes longer to send a photo than the slideshow shows one.
+	test.each([['once', 1, 'b', 'c'], ['three times', 3, 'd', 'a']])('Right %s goes that many photos further, even past the time of the one on screen', async (_, presses, asked, next) => {
+		mockIsOsdVisible = false;
+		await open();
+		await wait(1);
+		for (let i = 0; i < presses; i++) await press('ArrowRight', 39);
+		await wait(12);
+		await show(asked);
+		expect(front()).toBe(`/preview/${asked}`);
+		await wait(10);
+		await show(next);
+		expect(front()).toBe(`/preview/${next}`);
+	});
+
+	test('the arrows go from the one on screen, not from the one that comes by itself', async () => {
+		mockIsOsdVisible = false;
+		await open();
+		await wait(12);
+		await press('ArrowRight', 39);
+		await show('b');
+		expect(front()).toBe('/preview/b');
+		await wait(12);
+		await press('ArrowLeft', 37);
+		await show('a');
+		expect(front()).toBe('/preview/a');
+		// Nothing before the first one: the next one comes all the same.
+		await wait(12);
+		await press('ArrowLeft', 37);
+		await show('b');
+		expect(front()).toBe('/preview/b');
+	});
+
 	test('a pause does not hold back the one the user asked for', async () => {
 		mockIsOsdVisible = false;
 		await open();
