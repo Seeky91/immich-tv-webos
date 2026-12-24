@@ -289,6 +289,18 @@ describe('over a video', () => {
 		expect(panel()).toBeNull();
 	});
 
+	test('down held opens the bar, not the panel under it', async () => {
+		open(2);
+		for (const repeat of [false, true, true]) fireEvent.keyDown(document.activeElement!, {key: 'ArrowDown', keyCode: 40, repeat});
+		await flush();
+		expect(isPlayerBarOpen()).toBe(true);
+		expect(panel()).toBeNull();
+		fireEvent.keyUp(document.activeElement!, {key: 'ArrowDown', keyCode: 40});
+		press('ArrowDown');
+		await flush();
+		expect(panel()).not.toBeNull();
+	});
+
 	test('one that waits for OK plays, with the panel still there', async () => {
 		// Resized while it plays, a video may blink. Its picture leaves room, as a photo does.
 		const leavesRoom = () => !!document.querySelector('.besideInfo');

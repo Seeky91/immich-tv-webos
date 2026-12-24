@@ -3,6 +3,7 @@ import Icon from '@enact/sandstone/Icon';
 import {MediaControls} from '@enact/sandstone/MediaPlayer';
 import {VideoPlayer as SandstoneVideoPlayer} from '@enact/sandstone/VideoPlayer';
 import {useT} from '../../i18n';
+import {isArrowHeld} from '../../utils/heldKey';
 import css from './MediaViewer.module.less';
 
 // Subset of the imperative API exposed by Sandstone's ApiDecorator (available on a ref
@@ -77,7 +78,8 @@ const TransportBar: React.FC<TransportBarProps> = ({onInfo, visible, ...props}) 
 		if (event.key !== 'ArrowDown') return;
 		// Spotlight listens on window.
 		event.nativeEvent.stopImmediatePropagation();
-		onInfo();
+		// Held, it has only just opened the bar.
+		if (!isArrowHeld()) onInfo();
 	}, [onInfo]);
 	const barProps = {
 		...props,

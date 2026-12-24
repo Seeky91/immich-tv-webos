@@ -1,5 +1,5 @@
 import {fireEvent} from '@testing-library/react';
-import {arrowsAtRest} from './heldKey';
+import {arrowsAtRest, isArrowHeld} from './heldKey';
 
 const isHeld = () => document.documentElement.hasAttribute('data-arrow-held');
 const down = (key: string) => fireEvent.keyDown(document.body, {key});
@@ -10,7 +10,7 @@ afterEach(() => up('ArrowDown'));
 test('a single press, however often it comes back, is not a held key', () => {
 	for (let i = 0; i < 5; i++) {
 		down('ArrowDown');
-		expect(isHeld()).toBe(false);
+		expect(isArrowHeld()).toBe(false);
 		up('ArrowDown');
 	}
 });
@@ -18,31 +18,31 @@ test('a single press, however often it comes back, is not a held key', () => {
 test('a held arrow is marked from its first repeat to its release', () => {
 	down('ArrowDown');
 	down('ArrowDown');
-	expect(isHeld()).toBe(true);
+	expect(isArrowHeld()).toBe(true);
 	down('ArrowDown');
-	expect(isHeld()).toBe(true);
+	expect(isArrowHeld()).toBe(true);
 	up('ArrowDown');
-	expect(isHeld()).toBe(false);
+	expect(isArrowHeld()).toBe(false);
 	down('ArrowDown');
-	expect(isHeld()).toBe(false);
+	expect(isArrowHeld()).toBe(false);
 });
 
 test('another arrow pressed before the release starts over', () => {
 	down('ArrowDown');
 	down('ArrowDown');
 	down('ArrowRight');
-	expect(isHeld()).toBe(false);
+	expect(isArrowHeld()).toBe(false);
 	down('ArrowRight');
-	expect(isHeld()).toBe(true);
+	expect(isArrowHeld()).toBe(true);
 });
 
 test('leaving the app ends the hold, whose release never comes', () => {
 	down('ArrowDown');
 	down('ArrowDown');
 	fireEvent.blur(window);
-	expect(isHeld()).toBe(false);
+	expect(isArrowHeld()).toBe(false);
 	down('ArrowDown');
-	expect(isHeld()).toBe(false);
+	expect(isArrowHeld()).toBe(false);
 });
 
 // The Magic Remote wheel sends a stream of keydowns of its own in 5-way mode.
@@ -53,7 +53,7 @@ test('the pointer, the wheel and the other keys mark nothing', () => {
 		fireEvent.keyDown(document.body, {key: 'Unidentified', keyCode: 1536});
 		down('Enter');
 	}
-	expect(isHeld()).toBe(false);
+	expect(isArrowHeld()).toBe(false);
 });
 
 test('a key swallowed by a handler still counts', () => {
@@ -62,7 +62,7 @@ test('a key swallowed by a handler still counts', () => {
 	down('ArrowDown');
 	down('ArrowDown');
 	window.removeEventListener('keydown', swallow, {capture: true});
-	expect(isHeld()).toBe(true);
+	expect(isArrowHeld()).toBe(true);
 });
 
 describe('arrowsAtRest', () => {

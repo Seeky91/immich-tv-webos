@@ -13,6 +13,8 @@ const release = () => {
 	document.documentElement.removeAttribute(HELD_ATTRIBUTE);
 };
 
+export const isArrowHeld = (): boolean => document.documentElement.hasAttribute(HELD_ATTRIBUTE);
+
 /** Resolves once no arrow has been pressed for a moment: work that can wait must not hold back the focus. */
 export async function arrowsAtRest(): Promise<void> {
 	for (;;) {
