@@ -357,10 +357,11 @@ export class ImmichRepository implements PhotoRepository {
 		return smartSearch !== false;
 	}
 
-	public async searchRandomImages(scope: RandomScope, size: number): Promise<TimelineAsset[]> {
+	public async searchRandomImages(scope: RandomScope, size: number, signal?: AbortSignal): Promise<TimelineAsset[]> {
 		const items = await this.client.fetch<ImmichAsset[]>('/search/random', {
 			method: 'POST',
 			body: JSON.stringify({...randomScopeFilter(scope), type: 'IMAGE', size}),
+			signal,
 		});
 		return this.visibleAssets(items, scope.kind === 'recent');
 	}

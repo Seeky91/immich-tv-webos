@@ -34,3 +34,14 @@ test('one that nobody wants any more is let go at once', () => {
 	page.abort();
 	expect(signal!.aborted).toBe(true);
 });
+
+test('one that is over is not held by what may still leave', async () => {
+	const page = new AbortController();
+	let signal: AbortSignal | undefined;
+	await withDeadline(1000, (given) => {
+		signal = given;
+		return Promise.resolve();
+	}, page.signal);
+	page.abort();
+	expect(signal!.aborted).toBe(false);
+});

@@ -6,13 +6,14 @@ import {SLIDESHOW_INTERVALS_S, useSlideshowSettings} from '../../hooks/useSlides
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
 import {useT} from '../../i18n';
 import {getRotation} from '../../utils/rotationStore';
+import {withDeadline} from '../../utils/deadline';
 import {holdScreenSaver} from '../../utils/screenSaver';
 import {photoDetails} from '../../utils/settings';
 import {useStoreValue} from '../../utils/valueStore';
 import {MediaInfo} from '../MediaInfo/MediaInfo';
 import {RoundButton} from '../RoundButton';
 import {createSpotlightContainer, forceFocus} from '../../utils/spotlight';
-import {createSlideshowPlaylist, type SlideshowOrder, type SlideshowSource} from '../../domain/slideshow';
+import {createSlideshowPlaylist, SLIDESHOW_DEADLINE_MS, type SlideshowOrder, type SlideshowSource} from '../../domain/slideshow';
 import type {TimelineAsset} from '../../domain/types';
 import chrome from '../MediaChrome.module.less';
 import css from './Slideshow.module.less';
@@ -46,19 +47,25 @@ const swallowKey = () => {};
 const underWay = new Set<HTMLImageElement>();
 
 // Decoding ahead of the swap keeps the crossfade from stuttering on the first frame.
-async function preload(url: string): Promise<void> {
-	const img = new Image();
-	underWay.add(img);
-	try {
-		await new Promise<void>((resolve, reject) => {
-			img.onload = () => (img.decode ? img.decode().then(resolve, resolve) : resolve());
-			img.onerror = reject;
-			img.src = url;
-		});
-	} finally {
-		underWay.delete(img);
-	}
-}
+const preload = (url: string, isLeft: AbortSignal): Promise<void> =>
+	withDeadline(SLIDESHOW_DEADLINE_MS, async (signal) => {
+		const img = new Image();
+		underWay.add(img);
+		try {
+			await new Promise<void>((resolve, reject) => {
+				img.onload = () => (img.decode ? img.decode().then(resolve, resolve) : resolve());
+				img.onerror = reject;
+				signal.addEventListener('abort', () => {
+					// Dropping src cancels the request.
+					img.removeAttribute('src');
+					reject(new Error('Let go'));
+				});
+				img.src = url;
+			});
+		} finally {
+			underWay.delete(img);
+		}
+	}, isLeft);
 
 interface SlideLayerProps {
 	asset: TimelineAsset;
@@ -70,12 +77,20 @@ interface SlideLayerProps {
 
 const SlideLayer: React.FC<SlideLayerProps> = ({asset, slot, isFront, onLoad, onError}) => {
 	const repository = useRepository();
+	const imgRef = useRef<HTMLImageElement>(null);
 	const handleLoad = useCallback(() => onLoad(slot), [onLoad, slot]);
 	const handleError = useCallback(() => onError(slot), [onError, slot]);
+	useEffect(() => {
+		const img = imgRef.current;
+		return () => {
+			if (img && !img.complete) img.removeAttribute('src');
+		};
+	}, []);
 	const rotation = getRotation(asset.id);
 	const className = [css.layer, isFront && css.front, rotation % 180 && css.quarterTurn].filter(Boolean).join(' ');
 	return (
 		<img
+			ref={imgRef}
 			src={repository.previewUrl(asset.id)}
 			alt=""
 			className={className}
@@ -102,6 +117,7 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 	// Rounds in a row that found no photo to show: the server is out of reach, most likely.
 	const [failures, setFailures] = useState(0);
 	const generationRef = useRef(0);
+	const [closing] = useState(() => new AbortController());
 	// The last request made by the slideshow itself rather than by the user.
 	const automaticRef = useRef(0);
 	const hasShownRef = useRef(false);
@@ -121,7 +137,7 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 					if (generation !== generationRef.current) return undefined;
 					if (!asset) return null;
 					try {
-						await preload(repository.previewUrl(asset.id));
+						await preload(repository.previewUrl(asset.id), closing.signal);
 						return asset;
 					} catch {
 						// Nobody waits for it any more: the playlist must not move.
@@ -160,7 +176,7 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 				}
 			);
 		},
-		[playlist, repository]
+		[playlist, repository, closing]
 	);
 
 	const goOn = useCallback(
@@ -187,10 +203,19 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 	}, []);
 
 	useEffect(() => {
+		if (stage.incoming === null) return undefined;
+		const timer = window.setTimeout(handleLayerError, SLIDESHOW_DEADLINE_MS, stage.incoming);
+		return () => window.clearTimeout(timer);
+	}, [stage, handleLayerError]);
+
+	useEffect(() => {
 		void advance(() => playlist.next());
 	}, [playlist, advance]);
 	useEffect(() => () => playlist.stop(), [playlist]);
-	useEffect(() => () => void generationRef.current++, []);
+	useEffect(() => () => {
+		generationRef.current++;
+		closing.abort();
+	}, [closing]);
 
 	useEffect(() => {
 		if (paused || stage.incoming !== null || (!current && !failures)) return undefined;
@@ -202,11 +227,11 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 		}
 		playlist
 			.peek()
-			.then((next) => next && preload(repository.previewUrl(next.id)))
+			.then((next) => next && preload(repository.previewUrl(next.id), closing.signal))
 			.catch(() => {});
 		const timer = window.setTimeout(() => goOn(), settings.intervalSeconds * 1000);
 		return () => window.clearTimeout(timer);
-	}, [current, paused, stage, settings.intervalSeconds, playlist, repository, goOn, failures]);
+	}, [current, paused, stage, settings.intervalSeconds, playlist, repository, goOn, failures, closing]);
 
 	useEffect(() => holdScreenSaver(), []);
 

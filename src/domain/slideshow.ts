@@ -1,11 +1,15 @@
 import {monthKey, timelineDate} from './transforms';
 import type {PhotoRepository} from './PhotoRepository';
 import type {DayGroup, RandomScope, TimelineAsset, TimelineBucket, TimelineScope} from './types';
+import {withDeadline} from '../utils/deadline';
 
 export type SlideshowOrder = 'sequential' | 'shuffle';
 
 // Next batch of candidates; null means the source is exhausted for good.
 type BatchSource = () => Promise<TimelineAsset[] | null>;
+
+/** How long the slideshow waits for the server, or for a photo: without any answer, nothing else would make it go on. */
+export const SLIDESHOW_DEADLINE_MS = 30 * 1000;
 
 const HISTORY_LIMIT = 500;
 const RANDOM_BATCH_SIZE = 50;
@@ -173,7 +177,7 @@ function shuffledTimelineSource({allBuckets, fetchMonth}: SlideshowTimelineSourc
 
 function randomSource(repository: PhotoRepository, scope: RandomScope): BatchSource {
 	return async () => {
-		const batch = await repository.searchRandomImages(scope, RANDOM_BATCH_SIZE);
+		const batch = await withDeadline(SLIDESHOW_DEADLINE_MS, (signal) => repository.searchRandomImages(scope, RANDOM_BATCH_SIZE, signal));
 		return batch.length ? batch : null;
 	};
 }
@@ -229,8 +233,9 @@ interface PlaylistOptions extends SlideshowSource {
 export function createSlideshowPlaylist({order, start, repository, timeline, assets}: PlaylistOptions): SlideshowPlaylist {
 	let source: BatchSource;
 	if (timeline) {
-		if (order === 'sequential') source = timelineSource(timeline.allBuckets, timeline.fetchMonth, start);
-		else source = shuffleSource(repository, timeline);
+		const fetchMonth = (timeBucket: string) => withDeadline(SLIDESHOW_DEADLINE_MS, () => timeline.fetchMonth(timeBucket));
+		if (order === 'sequential') source = timelineSource(timeline.allBuckets, fetchMonth, start);
+		else source = shuffleSource(repository, {...timeline, fetchMonth});
 	} else {
 		source = listSource(assets, start ? assets.findIndex((asset) => asset.id === start.id) : -1, order);
 	}

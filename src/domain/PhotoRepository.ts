@@ -25,7 +25,7 @@ export interface PhotoRepository {
 	search(search: PhotoSearch, signal?: AbortSignal): Promise<SearchResults>;
 	/** Whether the server looks for photos from a description: its owner can turn that off. */
 	canSearchByText(): Promise<boolean>;
-	searchRandomImages(scope: RandomScope, size: number): Promise<TimelineAsset[]>;
+	searchRandomImages(scope: RandomScope, size: number, signal?: AbortSignal): Promise<TimelineAsset[]>;
 
 	/** "3.4.3" */
 	getServerVersion(): Promise<string>;

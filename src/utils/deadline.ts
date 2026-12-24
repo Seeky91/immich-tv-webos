@@ -4,7 +4,8 @@
  */
 export async function withDeadline<T>(ms: number, request: (signal: AbortSignal) => Promise<T>, isLeft?: AbortSignal): Promise<T> {
 	const controller = new AbortController();
-	isLeft?.addEventListener('abort', () => controller.abort());
+	const leave = () => controller.abort();
+	isLeft?.addEventListener('abort', leave);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const deadline = new Promise<never>((_, reject) => {
 		timer = setTimeout(() => {
@@ -17,5 +18,7 @@ export async function withDeadline<T>(ms: number, request: (signal: AbortSignal)
 		return await Promise.race([request(controller.signal), deadline]);
 	} finally {
 		clearTimeout(timer);
+		// What outlives many requests must not keep them all.
+		isLeft?.removeEventListener('abort', leave);
 	}
 }

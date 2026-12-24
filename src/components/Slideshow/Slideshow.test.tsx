@@ -184,6 +184,52 @@ test('a photo lost between its preload and its display does not stop the slidesh
 	expect(shownUrls()).toContain('/preview/c');
 });
 
+// As after the TV has slept: neither a photo nor an error.
+describe('without any answer', () => {
+	const isLetGo = (image: HTMLElement) => !image.hasAttribute('src');
+
+	test('the photo is left out past a moment, and the slideshow goes on', async () => {
+		playlist.next.mockResolvedValueOnce(photo('a')).mockResolvedValueOnce(photo('b')).mockResolvedValue(photo('c'));
+		await showFirstPhoto();
+		await wait(10);
+		expect(preloads).toHaveLength(2);
+		await wait(29);
+		expect(isLetGo(preloads[1]!)).toBe(false);
+		await wait(1);
+		expect(isLetGo(preloads[1]!)).toBe(true);
+		await load(preloads[2]!);
+		expect(shownUrls()).toContain('/preview/c');
+	});
+
+	test('nor does the photo hold it once preloaded, when it has to be asked for again', async () => {
+		playlist.next.mockResolvedValueOnce(photo('a')).mockResolvedValueOnce(photo('b')).mockResolvedValue(photo('c'));
+		await showFirstPhoto();
+		await wait(10);
+		await load(preloads[1]!);
+		const layer = screen.getAllByAltText('').find((image) => image.getAttribute('src') === '/preview/b')!;
+		await wait(30);
+		expect(isLetGo(layer)).toBe(true);
+		expect(shownUrls()).toEqual(['/preview/a']);
+		await wait(10);
+		await load(preloads[2]!);
+		expect(shownUrls()).toContain('/preview/c');
+	});
+
+	test('the photos on their way are let go once it closes', async () => {
+		playlist.next.mockResolvedValueOnce(photo('a')).mockResolvedValue(photo('b'));
+		playlist.peek.mockResolvedValue(photo('b'));
+		const {unmount} = await showFirstPhoto();
+		await wait(10);
+		expect(preloads).toHaveLength(3);
+		await load(preloads[2]!);
+		const layer = screen.getAllByAltText('').find((image) => image.getAttribute('src') === '/preview/b')!;
+		unmount();
+		await wait(0);
+		expect(isLetGo(preloads[1]!)).toBe(true);
+		expect(isLetGo(layer)).toBe(true);
+	});
+});
+
 test('the same photo coming up twice in a row does not stop the slideshow', async () => {
 	playlist.next.mockResolvedValueOnce(photo('a')).mockResolvedValueOnce(photo('a')).mockResolvedValue(photo('b'));
 	await showFirstPhoto();
@@ -313,11 +359,12 @@ describe('while the next photo is on its way', () => {
 		expect(preloads).toHaveLength(requested);
 	});
 
-	test('a pause leaves none out if it fails', async () => {
+	test.each(['fails', 'never answers'])('a pause leaves none out if it %s', async (outcome) => {
 		await open();
 		await wait(10);
 		fireEvent.click(screen.getByRole('button', {name: 'Pause'}));
-		for (const image of preloads.slice()) await fail(image);
+		if (outcome === 'fails') for (const image of preloads.slice()) await fail(image);
+		await wait(300);
 		fireEvent.click(screen.getByRole('button', {name: 'Play'}));
 		await wait(10);
 		expect(preloads.pop()!.getAttribute('src')).toBe('/preview/b');

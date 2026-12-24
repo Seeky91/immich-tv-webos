@@ -1,4 +1,4 @@
-import {createSlideshowPlaylist, SlideshowPlaylist} from './slideshow';
+import {createSlideshowPlaylist, SlideshowPlaylist, type SlideshowOrder} from './slideshow';
 import type {PhotoRepository} from './PhotoRepository';
 import {MAIN_TIMELINE, type TimelineAsset, type TimelineScope} from './types';
 
@@ -148,7 +148,7 @@ describe('createSlideshowPlaylist', () => {
 			assets: [],
 		});
 		expect(await drain(playlist, 4)).toEqual(['viewed', 'r1', 'r2', undefined]);
-		expect(searchRandomImages).toHaveBeenCalledWith(ownAlbum, 50);
+		expect(searchRandomImages).toHaveBeenCalledWith(ownAlbum, 50, expect.anything());
 	});
 
 	// Six months of three photos and a video each, as the album's own timeline returns them.
@@ -226,6 +226,34 @@ describe('createSlideshowPlaylist', () => {
 		await expect(playlist.next()).rejects.toThrow('Network down');
 		isDown = false;
 		expect(await playlist.next()).not.toBeNull();
+	});
+
+	// As after the TV has slept. The slideshow tries again after an error, never after silence.
+	test.each<[string, SlideshowOrder, TimelineScope]>([
+		['in order', 'sequential', MAIN_TIMELINE],
+		['shuffled here', 'shuffle', sharedAlbum],
+		['shuffled by the server', 'shuffle', MAIN_TIMELINE],
+	])('no answer at all is an error too, %s', async (_, order, scope) => {
+		jest.useFakeTimers();
+		let answers = false;
+		const answer = <T,>(value: T) => (answers ? Promise.resolve(value) : new Promise<T>(() => {}));
+		const playlist = createSlideshowPlaylist({
+			order,
+			start: null,
+			repository: {searchRandomImages: jest.fn(() => answer([image('r1')]))} as unknown as PhotoRepository,
+			timeline: {
+				scope,
+				allBuckets: months.map((timeBucket) => ({timeBucket, count: 3})),
+				fetchMonth: (timeBucket) => answer([{timeBucket, assets: monthImages(timeBucket), count: 3}]),
+			},
+			assets: [],
+		});
+		const failure = playlist.next().then(() => 'a photo', () => 'an error');
+		await jest.advanceTimersByTimeAsync(30000);
+		expect(await Promise.race([failure, Promise.resolve('nothing yet')])).toBe('an error');
+		answers = true;
+		expect(await playlist.next()).not.toBeNull();
+		jest.useRealTimers();
 	});
 
 	test.each(['main', 'recent'] as const)('%s without the photos of partners is shuffled here: the server would draw among them too', async (kind) => {
