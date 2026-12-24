@@ -382,6 +382,29 @@ describe('the focus', () => {
 		expect(focused()).toContain('Search');
 	});
 
+	test.each([true, false])('comes back to Explore, still loading as a page opened over it with a click: loaded meanwhile: %s', async (isLoadedBehind) => {
+		const {repository} = await openApp();
+		let answer: () => void = () => {};
+		const isAnswered = new Promise<void>((resolve) => { answer = resolve; });
+		const [people, places] = [await repository.getPeople(), await repository.getPlaces()];
+		repository.getPeople.mockImplementation(() => isAnswered.then(() => people));
+		repository.getPlaces.mockImplementation(() => isAnswered.then(() => places));
+		await openTab('Explore');
+		expect(isInMenu()).toBe(true);
+		// The pointer of a Magic Remote: Explore has never had the focus.
+		fireEvent.click(screen.getByText('Archive').closest(`.${spottableClass}`)!);
+		await settle();
+		expect(focused()).toBe('photo of archive');
+
+		const finish = async () => { await act(async () => answer()); await settle(); };
+		if (isLoadedBehind) await finish();
+		await pressBack();
+		expect(focused()).toContain('Archive');
+		await finish();
+		expect(screen.getByText('Alice')).toBeTruthy();
+		expect(focused()).toContain('Archive');
+	});
+
 	test('takes four Backs from a photo to Explore, through everyone and a person', async () => {
 		await openApp();
 		await openTab('Explore');

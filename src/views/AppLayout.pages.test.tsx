@@ -40,6 +40,9 @@ const repository = {
 	getBucketAssets: async (_: string, scope: TimelineScope) => send(scope.kind === 'album' ? scope.albumId : 'library'),
 	getAlbum: async (id: string) => ({id, albumName: `Album ${id}`, description: '', albumThumbnailAssetId: null, assetCount: 3, createdAt: '', order: 'desc', isShared: false}),
 	searchByCity: send,
+	getPeople: async () => send('under').then(() => [{id: 'zoe', name: 'Zoe'}, {id: 'max', name: 'Max'}]),
+	getPlaces: async () => send('under').then(() => ['Lyon', 'Oslo'].map((city) => ({city, country: null, thumbnailAssetId: 'x', photoDate: '2026-03-01'}))),
+	faceUrl: (id: string) => `/face/${id}`,
 	thumbnailUrl: (id: string) => `/thumbnail/${id}`,
 	previewUrl: (id: string) => `/preview/${id}`,
 } as unknown as PhotoRepository;
@@ -152,6 +155,48 @@ describe.each(PAGES)('%s that is still loading', (_, under, over) => {
 		expect(focusedPhoto()).toBe('over#1');
 		await pressBack();
 		expect(focusedPhoto()).toBe('under#1');
+	});
+});
+
+// The lists of cards, which are not grids of photos.
+describe.each<[string, DetailView, string, string]>([
+	['everyone', {kind: 'people'}, 'Zoe', 'Max'],
+	['the places', {kind: 'places'}, 'Lyon', 'Oslo'],
+])('%s, still loading as a page opens over them', (_, under, first, second) => {
+	const focusedText = () => (document.activeElement === document.body ? 'nothing' : document.activeElement!.textContent);
+	const openBoth = async () => {
+		isLate = true;
+		await openExplore();
+		await openPage(under);
+		await openPage({kind: 'album', albumId: 'over'});
+		expect(focusedPhoto()).toBe('over#1');
+	};
+
+	test('take the focus when they come in after the return', async () => {
+		await openBoth();
+		await pressBack();
+		expect(screen.queryByText(first)).toBeNull();
+		await act(async () => arrive());
+		await settle();
+		expect(focusedText()).toBe(first);
+	});
+
+	test('or on the return, when they have come in meanwhile, behind', async () => {
+		await openBoth();
+		await act(async () => arrive());
+		await settle();
+		expect(focusedPhoto()).toBe('over#1');
+		await pressBack();
+		expect(focusedText()).toBe(first);
+	});
+
+	test('and give it back to the card that had it', async () => {
+		await openExplore();
+		await openPage(under);
+		act(() => void Spotlight.focus(screen.getByText(second).closest(`.${spottableClass}`) as never));
+		await openPage({kind: 'album', albumId: 'over'});
+		await pressBack();
+		expect(focusedText()).toBe(second);
 	});
 });
 
