@@ -43,10 +43,13 @@ export const useAllPeople = (isNeeded = true) => {
 	return {...all, data: all.data ?? first, isLoading: all.isLoading && !first};
 };
 
-/** Those of a short list (see namedOrAll). The server gives those with a name first: most often, the first people hold them all. */
+/**
+ * Those of a short list (see namedOrAll). The server gives favorites, then those with a name, then the others: most often,
+ * the first people end with one of the last kind, and hold all those of the list.
+ */
 export const useNamedPeople = () => {
 	const first = usePeople();
-	const isCutShort = !!first.data?.length && namedOrAll(first.data).length === first.data.length;
+	const isCutShort = !!first.data?.length && namedOrAll(first.data).includes(first.data[first.data.length - 1]!);
 	const all = useAllPeople(isCutShort);
 	const {data, ...state} = isCutShort ? all : first;
 	return {...state, data: useMemo(() => data && namedOrAll(data), [data])};

@@ -559,6 +559,13 @@ describe('a filter', () => {
 			expect(focusedText()).toBe('Person 1');
 		});
 
+		test('a favorite without a name, whom the server puts before those who have one, hides none of them', async () => {
+			const getPeople = jest.fn(async (which?: {all: boolean}) => [{id: 'favorite', name: ''}, ...crowd(0, which?.all ? 9 : 6)]);
+			await openSearch({getPeople});
+			await choose(chip('person'));
+			expect(names()).toEqual(crowd(0, 9).map(({name}) => name));
+		});
+
 		test('nobody waits for them any more once the panel is closed', async () => {
 			const [signal] = await openPeople(() => new Promise(() => {}));
 			expect(signal!.aborted).toBe(false);
