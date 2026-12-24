@@ -185,11 +185,11 @@ function shuffleSource(repository: PhotoRepository, timeline: SlideshowTimelineS
 		case 'recent':
 			// The server always draws among the photos of the partners too.
 			return scope.withPartners ? randomSource(repository, scope) : shuffledTimelineSource(timeline);
-		case 'person':
-			return randomSource(repository, scope);
 		case 'album':
 			// The server only draws among the user's own photos: it would leave out everyone else's.
 			return scope.isShared ? shuffledTimelineSource(timeline) : randomSource(repository, scope);
+		// The server would leave out the photos of someone that others have put in a shared album.
+		case 'person':
 		case 'favorites':
 		case 'archive':
 			return shuffledTimelineSource(timeline);

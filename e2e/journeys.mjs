@@ -290,13 +290,13 @@ export const journeys = {
 		await tv.press('down');
 		await tv.chooseIcon('Slideshow');
 		await tv.expectText('Pause');
-		// Drawn by the server, from any month: Back goes to where that photo is.
-		await tv.expect('another photo of her by itself', async () => {
+		// From any month: Back goes to where that photo is.
+		await tv.expect('a photo of her from another month by itself', async () => {
 			const shown = await tv.picture();
-			return zoe.photos.slice(1).some(({number}) => number === shown?.photo);
-		}, 8000);
+			return zoe.photos.some(({number}) => number === shown?.photo && monthOf(number) !== monthOf(first));
+		}, 15000);
 		const {photo} = await tv.picture();
-		if (monthOf(photo) === monthOf(first)) throw new Error(`photo ${photo} is of the same month: the journey proves nothing`);
+		if (server.asked.includes('/api/search/random')) throw new Error('drawn by the server, which leaves out her photos in shared albums');
 		await tv.press('back');
 		await tv.expectNoText('Pause');
 		await tv.expectPicture(photo);

@@ -55,8 +55,6 @@ function randomScopeFilter(scope: RandomScope): object {
 			return {visibility: 'timeline'};
 		case 'album':
 			return {albumIds: [scope.albumId]};
-		case 'person':
-			return {visibility: 'timeline', personIds: [scope.personId]};
 	}
 }
 

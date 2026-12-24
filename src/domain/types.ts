@@ -61,8 +61,8 @@ export type TimelineScope =
 	| {kind: 'recent'; withPartners: boolean};
 
 // Those the server draws at random among the right photos: its draw among favorites or archived photos brings in
-// the partners' own.
-export type RandomScope = Exclude<TimelineScope, {kind: 'favorites'} | {kind: 'archive'}>;
+// the partners' own, and that of a person leaves out shared albums.
+export type RandomScope = Exclude<TimelineScope, {kind: 'person'} | {kind: 'favorites'} | {kind: 'archive'}>;
 
 export const MAIN_TIMELINE: Extract<TimelineScope, {kind: 'main'}> = {kind: 'main', withPartners: true};
 

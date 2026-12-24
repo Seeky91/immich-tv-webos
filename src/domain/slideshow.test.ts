@@ -96,6 +96,12 @@ describe('createSlideshowPlaylist', () => {
 		expect(await drain(playlist, 5)).toEqual(['b', 'c', 'a', 'b', 'c']);
 	});
 
+	test('in-memory list, shuffled: each photo once before any of them again', async () => {
+		const assets = Array.from({length: 300}, (_, i) => image(`p${i}`));
+		const playlist = createSlideshowPlaylist({order: 'shuffle', start: null, repository, assets});
+		for (let lap = 0; lap < 2; lap++) expect(new Set(await drain(playlist, 300)).size).toBe(300);
+	});
+
 	test('in-memory list without images ends immediately', async () => {
 		const playlist = createSlideshowPlaylist({order: 'shuffle', start: null, repository, assets: [video('v')]});
 		expect(await playlist.next()).toBeNull();
@@ -228,6 +234,12 @@ describe('createSlideshowPlaylist', () => {
 		expect([...shown].sort()).toEqual(months.flatMap(monthImages).map((asset) => asset.id).sort());
 	});
 
+	test('a person is shuffled here: the server would leave out their photos in shared albums', async () => {
+		const fetchMonth = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets: monthImages(timeBucket), count: 3}]));
+		const shown = await drain(albumShuffle(fetchMonth, {kind: 'person', personId: 'p1'}), months.length * 3);
+		expect([...shown].sort()).toEqual(months.flatMap(monthImages).map((asset) => asset.id).sort());
+	});
+
 	test('takes a month of 200 000 photos', async () => {
 		const assets = Array.from({length: 200000}, (_, i) => image(`p${i}`));
 		const fetchMonth = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets, count: assets.length}]));
@@ -255,7 +267,7 @@ describe('createSlideshowPlaylist', () => {
 		expect(videosOnly).toHaveBeenCalledTimes(months.length);
 
 		const fetchMonth = jest.fn();
-		const others: TimelineScope[] = [MAIN_TIMELINE, {kind: 'recent', withPartners: true}, {kind: 'person', personId: 'p1'}, ownAlbum];
+		const others: TimelineScope[] = [MAIN_TIMELINE, {kind: 'recent', withPartners: true}, ownAlbum];
 		for (const scope of others) expect(await albumShuffle(fetchMonth, scope).next()).toBeNull();
 		expect(fetchMonth).not.toHaveBeenCalled();
 	});

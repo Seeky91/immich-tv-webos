@@ -199,8 +199,8 @@ function createRoutes(version) {
 		}],
 		// Only draws among the photos of the user and of their partners, even in a shared album. Always in the same order here.
 		['POST', '/search/random', 'asset.read', (request) => {
-			const {albumIds, personIds, size, type} = request.body;
-			const source = albumIds ? findAlbum(request.user, albumIds[0]).photos : personIds ? people.find(({id}) => id === personIds[0]).photos : photos;
+			const {albumIds, size, type} = request.body;
+			const source = albumIds ? findAlbum(request.user, albumIds[0]).photos : photos;
 			const owners = [request.user, partners.get(request.user)];
 			const drawn = owners.flatMap((user) => searched(source, {...request, user})).filter((photo) => type !== 'IMAGE' || isImage(photo));
 			return drawn.slice().sort((a, b) => ((a.number * 7919) % 1009) - ((b.number * 7919) % 1009)).slice(0, size).map((photo) => describePhoto(photo));
