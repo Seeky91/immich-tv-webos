@@ -386,10 +386,14 @@ describe('the focus as photos come in', () => {
 		await answer(0);
 		expect(shown()).toEqual(['second']);
 
+		// A check of what is already there stops as well.
+		await settle(TWO_MINUTES);
+		expect(search.mock.calls[2]![1].aborted).toBe(false);
 		await searchFor('cat');
-		await press('GoBack');
 		expect(search.mock.calls[2]![1].aborted).toBe(true);
-		await answer(2);
+		await press('GoBack');
+		expect(search.mock.calls[3]![1].aborted).toBe(true);
+		await answer(3);
 		expect(shown()).toEqual([]);
 		expect(screen.getByText('Sunset')).toBeTruthy();
 		expect(focused()).toBe('search-field');

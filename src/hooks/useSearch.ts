@@ -55,7 +55,7 @@ export function useSearchResults(search: PhotoSearch | null, number: number) {
 			queryFn: async ({signal}) => {
 				const known = queryClient.getQueryData<SearchResults>(queryKey);
 				if (!known) return repository.search(search!, signal);
-				const found = await withDeadline(CHECK_DEADLINE_MS, (deadline) => repository.search(search!, deadline));
+				const found = await withDeadline(CHECK_DEADLINE_MS, (deadline) => repository.search(search!, deadline), signal);
 				await arrowsAtRest();
 				return withoutGone(known, found);
 			},
