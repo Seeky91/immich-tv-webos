@@ -15,6 +15,7 @@ import css from './AccountPanel.module.less';
 export type AccountPanelMode = 'first-launch' | 'overlay';
 
 const OVERLAY_SPOTLIGHT_ID = 'account-overlay';
+const START_SPOTLIGHT_ID = 'account-start';
 // Trap Spotlight inside the overlay so D-pad can't reach the rail/timeline behind it
 // (same pattern as MediaViewer's ViewerContainer).
 const OverlayContainer = createSpotlightContainer({enterTo: 'last-focused'});
@@ -85,6 +86,10 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 	const start = useCallback(() => {
 		if (!isDoublePress(shownAtRef.current)) goForm();
 	}, [goForm]);
+	const isWelcome = mode === 'first-launch' && !isFormOpen;
+	useEffect(() => {
+		if (isWelcome) focusIfLost(START_SPOTLIGHT_ID);
+	}, [isWelcome]);
 
 	const handleOverlayMouseMove = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
 		const target = event.target;
@@ -195,7 +200,7 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({
 				<img src={bannerImage} alt="Immich" className={css.banner} />
 				<h2 className={css.welcomeTitle}>{t('welcomeTitle')}</h2>
 				<p className={css.welcomeSub}>{t('welcomeText')}</p>
-				<Button className={css.start} autoFocus size="large" icon="plus" onClick={start} backgroundOpacity="opaque">
+				<Button className={css.start} spotlightId={START_SPOTLIGHT_ID} autoFocus size="large" icon="plus" onClick={start} backgroundOpacity="opaque">
 					{t('accountAdd')}
 				</Button>
 			</div>

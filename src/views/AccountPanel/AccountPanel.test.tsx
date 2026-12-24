@@ -23,8 +23,8 @@ jest.mock('@enact/sandstone/Input', () => ({
 
 jest.mock('@enact/sandstone/Button', () => ({
 	__esModule: true,
-	default: ({children, onClick, disabled, 'aria-label': ariaLabel}: any) => (
-		<button onClick={onClick} disabled={disabled} aria-label={ariaLabel}>
+	default: ({children, onClick, disabled, spotlightId, 'aria-label': ariaLabel}: any) => (
+		<button className="spottable" data-spotlight-id={spotlightId} onClick={onClick} disabled={disabled} aria-label={ariaLabel}>
 			{children}
 		</button>
 	),
@@ -546,5 +546,14 @@ test('gives the focus back to the control that opened it', () => {
 	expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
 	rerender(<Page isOpen={false} />);
 	expect(document.activeElement).toBe(opener);
+	Spotlight.terminate();
+});
+
+test('once the last account is removed, the focus is on what adds one', () => {
+	Spotlight.initialize({selector: `.${spottableClass}`, restrict: 'none'});
+	const {rerender} = render(<AccountPanel key="over the app" mode="overlay" accounts={[acc]} activeAccountId="a" defaultAccountId={null} {...noopHandlers} />);
+	expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+	rerender(<AccountPanel key="alone" mode="first-launch" accounts={[]} activeAccountId={null} defaultAccountId={null} {...noopHandlers} />);
+	expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Add account'}));
 	Spotlight.terminate();
 });

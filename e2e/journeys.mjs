@@ -796,6 +796,7 @@ export const journeys = {
 		await tv.choose('Sign out', 'vertically');
 		await tv.choose('Sign out', 'vertically');
 		await tv.expectText('Welcome to Immich for TV');
+		await tv.expectFocus('+ Add account');
 		const {accounts} = await tv.stored('immich_accounts');
 		if (accounts.length) throw new Error(`${accounts.length} account still stored`);
 		await expectBackToLeave(tv, 'the welcome screen');
