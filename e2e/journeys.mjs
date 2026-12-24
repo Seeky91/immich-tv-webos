@@ -795,10 +795,29 @@ export const journeys = {
 		await expectBackToLeave(tv, 'the welcome screen');
 	},
 
+	async 'the menu in both languages'(tv, server) {
+		const labels = {
+			'en-US': ['Photos', 'Explore', 'Albums', 'Favorites', 'Search', 'Settings', 'Account'],
+			'fr-FR': ['Photos', 'Explorer', 'Albums', 'Favoris', 'Recherche', 'Réglages', 'Compte'],
+		};
+		for (const [language, expected] of Object.entries(labels)) {
+			await openPhotos(tv, server, {e2e_tv_language: language});
+			const menu = (await tv.controls()).filter(isInMenu);
+			const found = menu.flatMap(({texts}) => texts.map(({text}) => text).pop());
+			if (`${found}` !== `${expected}`) throw new Error(`the menu says ${found.join(', ')}`);
+			for (const {box, texts} of menu) {
+				for (const {text, box: inner} of texts) {
+					if (inner.left < box.left || inner.right > box.right - 4 || inner.top < box.top || inner.bottom > box.bottom) {
+						throw new Error(`"${text}" sticks out of its button: ${JSON.stringify({text: inner, button: box})}`);
+					}
+				}
+			}
+		}
+	},
+
 	async 'around the settings'(tv, server) {
 		await openPhotos(tv, server);
 		await openView(tv, 'Settings');
-		await tv.press('right');
 		await tv.expectFocus('Accounts');
 		await tv.expectText('Manage accounts');
 		// Each category shows its options as the focus goes by.
@@ -848,8 +867,12 @@ export const journeys = {
 			const [top] = await tv.photos();
 			return (await monthInRail()) === monthOf(top.photo) || `${await monthInRail()}, not ${monthOf(top.photo)}`;
 		};
-		/** Goes to the menu, and answers the last photo in focus on the way. */
+		/**
+		 * Goes to the menu, and answers the last photo in focus on the way. Not one of the last row: once larger, it
+		 * would have to come up for its whole height to show.
+		 */
 		const leavePhotos = async () => {
+			await tv.press('up');
 			let last = null;
 			for (let focus = await tv.settle(); focus.photo !== null; focus = await tv.settle()) {
 				last = focus.photo;
@@ -874,7 +897,6 @@ export const journeys = {
 			counts[size] = (await tv.photos()).length;
 			await tv.expect('the date rail on the month on screen', isRailRight);
 			await tv.expect('every photo on screen to load', async () => (await tv.photos()).every(({hasPicture}) => hasPicture));
-			await tv.press('right');
 			await tv.expectFocusOnPhoto(photo);
 			await tv.hold('down', 1000);
 			await tv.settle();
@@ -897,7 +919,7 @@ export const journeys = {
 		const goToJune = async () => {
 			for (let i = 0; i < 10 && (await tv.settle()).role !== 'scrollbar'; i++) await tv.press('right');
 			for (let i = 0; i < 36 && (await tv.focus()).value !== 'Jun 2024'; i++) await tv.press((await tv.focus()).value > '' ? 'down' : 'up');
-			await tv.press('ok left');
+			await tv.press('ok');
 			await tv.expect('the photos of June 2024', async () => (await tv.photos()).some(({photo}) => monthOf(photo) === 'Jun 2024'));
 		};
 		await goToJune();
@@ -914,7 +936,7 @@ export const journeys = {
 		await expectPhotosOf(tv, isAlices, 'Alice');
 
 		// The slideshow at random too: the server would draw among those of Bob.
-		await tv.press('right ok');
+		await tv.press('ok');
 		await tv.expect('a photo on the whole screen', async () => !!(await tv.picture()));
 		await tv.press('down');
 		await tv.chooseIcon('Slideshow');
@@ -938,7 +960,6 @@ export const journeys = {
 		await tv.choose('Photos from partners', 'vertically');
 		await openView(tv, 'Photos');
 		await expectPhoto(tv, 0);
-		await tv.press('right');
 		await goToJune();
 		await expectPhoto(tv, first.number);
 	},
@@ -1047,7 +1068,6 @@ export const journeys = {
 		await tv.press('right');
 		await tv.choose('Reduce motion', 'vertically');
 		await openView(tv, 'Photos');
-		await tv.press('right');
 		await tv.expectFocusOnPhoto(0);
 		if ((await growth()) !== 0) throw new Error('the photo in focus still grows');
 	},

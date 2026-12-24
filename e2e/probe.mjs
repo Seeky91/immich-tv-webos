@@ -72,6 +72,20 @@ export function installProbe() {
 	probe.photos = () => all('[data-asset-id]').filter(isVisible).map(describe);
 	/** The control on screen that shows this text, or null. */
 	probe.control = (name) => controls().filter(isNamed(name)).map(describe)[0] || null;
+	/** The controls on screen, each with where its texts are: they may stick out of it. */
+	probe.controls = () =>
+		controls().map((element) => {
+			const texts = [];
+			const walker = document.createTreeWalker(element, window.NodeFilter.SHOW_TEXT, null, false);
+			while (walker.nextNode()) {
+				const text = clean(walker.currentNode.nodeValue);
+				const range = document.createRange();
+				range.selectNodeContents(walker.currentNode);
+				const {left, top, right, bottom} = range.getBoundingClientRect();
+				if (text) texts.push({text, box: {left, top, right, bottom}});
+			}
+			return Object.assign(describe(element), {texts});
+		});
 	/** The date rail on screen, or null. */
 	probe.monthRail = () => controls().filter((element) => element.getAttribute('role') === 'scrollbar').map(describe)[0] || null;
 	/** The input under this label. */

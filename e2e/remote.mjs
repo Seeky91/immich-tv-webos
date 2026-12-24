@@ -152,6 +152,7 @@ export function createRemote(send, {appUrl}) {
 		picture: () => look('picture'),
 		video: () => look('video'),
 		control: (name) => look('control', name),
+		controls: () => look('controls'),
 		exits: () => evaluate('window.__probe.exits'),
 		errors: () => evaluate('window.__probe.errors'),
 		/** Where the date rail is, whatever has the focus. */
