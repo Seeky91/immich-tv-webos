@@ -68,6 +68,8 @@ export function installProbe() {
 
 	/** What has the focus, or null. */
 	probe.focus = () => (document.activeElement && document.activeElement !== document.body ? describe(document.activeElement) : null);
+	/** The control in focus is drawn larger, as Sandstone does with a part of its buttons. */
+	probe.hasFocusGrown = () => all('*', document.activeElement).some((part) => window.getComputedStyle(part).transform !== 'none');
 	/** The photo cards on screen. */
 	probe.photos = () => all('[data-asset-id]').filter(isVisible).map(describe);
 	/** The control on screen that shows this text, or null. */

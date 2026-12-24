@@ -796,7 +796,7 @@ export const journeys = {
 		await tv.choose('Sign out', 'vertically');
 		await tv.choose('Sign out', 'vertically');
 		await tv.expectText('Welcome to Immich for TV');
-		await tv.expectFocus('+ Add account');
+		await tv.expectFocus('Add account');
 		const {accounts} = await tv.stored('immich_accounts');
 		if (accounts.length) throw new Error(`${accounts.length} account still stored`);
 		await expectBackToLeave(tv, 'the welcome screen');
@@ -1078,7 +1078,7 @@ export const journeys = {
 			await tv.expectPicture(0);
 			await tv.press('down');
 			await tv.wait(60);
-			const moves = await tv.evaluate(`Array.prototype.some.call(document.activeElement.children, (part) => getComputedStyle(part).transform !== 'none')`);
+			const moves = await tv.hasFocusGrown();
 			await tv.press('back');
 			await tv.expectFocusOnPhoto(0);
 			return moves;

@@ -147,6 +147,7 @@ export function createRemote(send, {appUrl}) {
 
 	return {
 		focus: () => look('focus'),
+		hasFocusGrown: () => look('hasFocusGrown'),
 		photos: () => look('photos'),
 		texts: () => look('texts'),
 		picture: () => look('picture'),
