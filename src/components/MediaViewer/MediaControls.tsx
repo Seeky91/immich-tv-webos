@@ -35,7 +35,7 @@ interface MediaControlsProps {
 	onActionBarFocusChange: (focused: boolean) => void;
 }
 
-/** Neither a search nor the timeline of Immich v2 says where a photo was taken: it is asked for one by one. */
+/** Unlike the timeline, a search does not say where a photo was taken: it is asked for one by one. */
 const MediaInfoWithoutPlace: React.FC<{asset: TimelineAsset; isShown: boolean}> = ({asset, isShown}) => {
 	const details = useAssetDetails(asset.id, isShown);
 	const located = useMemo(() => (details ? {...asset, city: details.city, country: details.country} : asset), [asset, details]);
