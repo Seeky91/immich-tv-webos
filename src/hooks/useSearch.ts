@@ -22,10 +22,15 @@ export const useSearch = (search: PhotoSearch): {
 	return {groups, hasMore: !!data?.hasMore, isLoading, error, refetch};
 };
 
-/** Without the photos that the server no longer finds. What is new waits for the next search: nothing moves to make room for it. */
+/**
+ * Without the photos that the server no longer finds. What is new waits for the next search: nothing moves to make room for
+ * it. In an answer cut short, new photos push out the last ones, which are not gone: those after the last one still in it stay.
+ */
 export function withoutGone(known: SearchResults, found: SearchResults): SearchResults {
 	const left = new Set(found.assets.map(({id}) => id));
-	const assets = known.assets.filter(({id}) => left.has(id));
+	let end = known.assets.length;
+	if (found.hasMore) while (end > 0 && !left.has(known.assets[end - 1]!.id)) end--;
+	const assets = known.assets.filter(({id}, rank) => rank >= end || left.has(id));
 	return assets.length === known.assets.length ? known : {...known, assets};
 }
 

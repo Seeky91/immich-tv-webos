@@ -62,3 +62,11 @@ test('withoutGone: what is left keeps its order, whatever that of the server has
 	// Nothing to lay out again.
 	expect(withoutGone(known, found('c', 'b', 'a', 'new'))).toBe(known);
 });
+
+test('withoutGone: new photos push the last ones out of an answer cut short, which does not make them gone', () => {
+	const known = {assets: ['a', 'b', 'c', 'd'].map(photo), hasMore: true};
+	const found = (...ids: string[]) => ({assets: ids.map(photo), hasMore: true});
+	expect(withoutGone(known, found('new', 'newer', 'a', 'b'))).toBe(known);
+	expect(withoutGone(known, found('new', 'a', 'c'))).toEqual({assets: [photo('a'), photo('c'), photo('d')], hasMore: true});
+	expect(withoutGone(known, found('1', '2', '3', '4'))).toBe(known);
+});
