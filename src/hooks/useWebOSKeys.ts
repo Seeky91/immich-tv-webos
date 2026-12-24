@@ -87,7 +87,8 @@ function ensureBridgeInstalled(): void {
 		(event: KeyboardEvent) => {
 			if (!isBackKey(event)) return;
 			if (event.keyCode === BACKSPACE_KEYCODE && isEditingText(event.target)) return;
-			if (fireTopBack()) {
+			// Held, the key closes one level only.
+			if (event.repeat ? backStack.length : fireTopBack()) {
 				exitOnRelease = false;
 				event.preventDefault();
 				// stopImmediatePropagation (not stopPropagation) so sibling window-level listeners

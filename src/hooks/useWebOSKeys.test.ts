@@ -55,6 +55,22 @@ test('Back is for what opened last, even when what is behind it has something el
 	expect(done).toEqual(['viewer', 'page since']);
 });
 
+test('Back held closes one level only', () => {
+	const back = {key: 'GoBack', keyCode: 461};
+	const closePage = jest.fn();
+	const page = renderHook(() => useWebOSKeys({onBack: closePage}));
+	const viewer = renderHook(() => useWebOSKeys({onBack: () => viewer.unmount()}));
+	fireEvent.keyDown(window, back);
+	// Nobody else hears of the repeats.
+	for (let i = 0; i < 3; i++) expect(fireEvent.keyDown(window, {...back, repeat: true})).toBe(false);
+	fireEvent.keyUp(window, back);
+	expect(closePage).not.toHaveBeenCalled();
+	fireEvent.keyDown(window, back);
+	fireEvent.keyUp(window, back);
+	expect(closePage).toHaveBeenCalledTimes(1);
+	page.unmount();
+});
+
 describe('useWebOSKeys Back at the root view', () => {
 	const BACK = {key: 'GoBack', keyCode: 461};
 	const exits = () => (platformBack as jest.Mock).mock.calls.length;
