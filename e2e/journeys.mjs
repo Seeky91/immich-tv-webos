@@ -1071,13 +1071,26 @@ export const journeys = {
 			await tv.expectFocusOnPhoto(0);
 			return before;
 		};
+		// Sandstone's buttons, those of the viewer here, have styles of their own.
+		const movesButton = async () => {
+			await tv.press('ok');
+			await tv.expectPicture(0);
+			await tv.press('down');
+			await tv.wait(60);
+			const moves = await tv.evaluate(`Array.prototype.some.call(document.activeElement.children, (part) => getComputedStyle(part).transform !== 'none')`);
+			await tv.press('back');
+			await tv.expectFocusOnPhoto(0);
+			return moves;
+		};
 		if (!((await growth()) > 0)) throw new Error('the photo in focus does not grow');
+		if (!(await movesButton())) throw new Error('the button in focus does not grow');
 		await openSettings(tv, 'Display');
 		await tv.press('right');
 		await tv.choose('Reduce motion', 'vertically');
 		await openView(tv, 'Photos');
 		await tv.expectFocusOnPhoto(0);
 		if ((await growth()) !== 0) throw new Error('the photo in focus still grows');
+		if (await movesButton()) throw new Error('the button in focus still grows');
 	},
 
 	async 'connection test'(tv, server) {

@@ -25,3 +25,9 @@
 :global(#floatLayer) {
 	--sand-overlay-bg-color-rgb: @{overlay-red}, @{overlay-green}, @{overlay-blue};
 }
+
+// Sandstone's buttons don't go through our mixins (styles/_mixins.less). `neutral`, the name of its skin, tells them from ours.
+:global([data-reduced-motion] .neutral[role='button']) > * {
+	transition: none !important;
+	transform: none !important;
+}
