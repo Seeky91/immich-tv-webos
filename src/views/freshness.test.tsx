@@ -271,6 +271,24 @@ describe('photos added and deleted on the server', () => {
 		await comeBack();
 		expect(isInView('2026-07-20#0')).toBe(true);
 	});
+
+	test('an album that loses its last photo while it is on the whole screen: it stays there until Back', async () => {
+		server.albums.Italy = ['2026-07-20#0'];
+		await openPhotos();
+		await choose('Albums');
+		await choose('Italy');
+		fireEvent.click(document.activeElement!);
+		await settle();
+		const viewer = () => document.querySelector('[data-spotlight-id="media-viewer-stage"]');
+		server.albums.Italy = [];
+		await comeBack();
+		expect(viewer()).toBeTruthy();
+		await press('GoBack');
+		await settle();
+		expect(viewer()).toBeNull();
+		expect(screen.getByText('This album is empty.')).toBeTruthy();
+		expect(document.activeElement!.getAttribute('data-spotlight-id')).toMatch(/^grid-back/);
+	});
 });
 
 describe('an album is deleted on the server', () => {
