@@ -24,7 +24,7 @@ const ScrollContainer = createSpotlightContainer({enterTo: 'last-focused', overf
 
 export const optionSpotlightId = (listId: string, index: number): string => `${listId}-${index}`;
 
-type Direction = 'left' | 'right' | 'up' | 'down';
+export type Direction = 'left' | 'right' | 'up' | 'down';
 
 interface RowProps {
 	listId: string;
@@ -72,8 +72,8 @@ interface OptionListProps {
 	areFaces?: boolean;
 	onFocusOption?: (index: number) => void;
 	onChoose: (option: FilterOption) => void;
-	/** An arrow that leaves the list sideways: whether something took it. */
-	onLeave?: (direction: 'left' | 'right') => boolean;
+	/** An arrow at the edge of the list: whether that is all there is to it. Otherwise, Spotlight looks further. */
+	onLeave?: (direction: Direction) => boolean;
 }
 
 /**
@@ -115,7 +115,7 @@ export const OptionList: React.FC<OptionListProps> = ({id, label, options, start
 				node.scrollTop = scrollTopFor(next, node.scrollTop, measures);
 				handleScroll();
 				forceFocus(optionSpotlightId(id, next));
-			} else if ((direction === 'left' || direction === 'right') && onLeave && !onLeave(direction)) {
+			} else if (onLeave && !onLeave(direction)) {
 				return;
 			}
 			event.preventDefault();

@@ -494,6 +494,58 @@ describe('a filter', () => {
 		expect(textOf(chip('person'))).toBe('No name');
 	});
 
+	describe('people, more of them than the server gives at once', () => {
+		const crowd = (first: number, count: number): Person[] => Array.from({length: count}, (_, i) => ({id: `p${first + i}`, name: `Person ${first + i}`}));
+		const openPeople = async (everyone: () => Promise<Person[]>) => {
+			const getPeople = jest.fn((which?: {all: boolean; signal?: AbortSignal}) => (which?.all ? everyone() : Promise.resolve(crowd(0, 7))));
+			await openSearch({getPeople: getPeople as PhotoRepository['getPeople']});
+			await choose(chip('person'));
+			return getPeople.mock.calls.filter(([which]) => which?.all).map(([which]) => which!.signal!);
+		};
+		const names = () => options()[0]!.slice(1);
+
+		test('the others go after the first ones, which stay where they are', async () => {
+			let answer: (people: Person[]) => void = () => {};
+			await openPeople(() => new Promise((resolve) => { answer = resolve; }));
+			await press('ArrowRight', 2);
+			expect(names()).toHaveLength(7);
+			// The first one is hidden meanwhile, and there is someone new before the others.
+			await act(async () => answer([{id: 'new', name: 'Ada'}, ...crowd(1, 9)]));
+			await settle();
+			expect(names()).toEqual([...crowd(0, 7).map(({name}) => name), 'Ada', 'Person 7', 'Person 8', 'Person 9']);
+			expect(focusedText()).toBe('Person 1');
+		});
+
+		test('they don’t come: Try again is under the first ones, and leads back to the one who had the focus', async () => {
+			let everyone = (): Promise<Person[]> => Promise.reject(new APIError('Bad gateway', 502));
+			await openPeople(() => everyone());
+			await press('ArrowRight', 2);
+			await settle(10000);
+			expect(names()).toHaveLength(7);
+			expect(focusedText()).toBe('Person 1');
+			everyone = async () => crowd(0, 9);
+			await choose(within(dialog()!).getByText('Try again').closest<HTMLElement>(`.${spottableClass}`)!);
+			expect(names()).toHaveLength(9);
+			expect(screen.queryByText('Try again')).toBeNull();
+			expect(focusedText()).toBe('Person 1');
+		});
+
+		test('nobody waits for them any more once the panel is closed', async () => {
+			const [signal] = await openPeople(() => new Promise(() => {}));
+			expect(signal!.aborted).toBe(false);
+			await press('GoBack');
+			expect(signal!.aborted).toBe(true);
+		});
+
+		test('not asked for when the first ones hold all those with a name', async () => {
+			const getPeople = jest.fn(async () => server.people);
+			await openSearch({getPeople});
+			getPeople.mockClear();
+			await choose(chip('person'));
+			expect(getPeople.mock.calls).toEqual([[]]);
+		});
+	});
+
 	test('a country is there once, whatever names the server gives it', async () => {
 		server.places = [place('Bodrum', 'Türkiye'), place('Izmir', 'Turkey'), place('Kars', 'Turkey'), place('Atlantis', null)];
 		await openSearch();

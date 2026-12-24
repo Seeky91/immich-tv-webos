@@ -22,6 +22,7 @@
 	z-index: 3;
 	top: 316px;
 	display: flex;
+	flex-direction: column;
 	border-radius: @radius-card;
 	background: @surface-raised;
 	overflow: hidden;
@@ -29,8 +30,15 @@
 
 // Two columns: always as large, whatever the second one holds.
 .split {
+	flex-direction: row;
 	width: 1720px;
 	height: 1360px;
+}
+
+// Under the choices, when more of them should have come.
+.rest {
+	padding: 32px 64px 40px;
+	border-top: 2px solid @hairline;
 }
 
 .details {

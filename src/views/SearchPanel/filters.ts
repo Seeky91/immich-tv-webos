@@ -1,5 +1,4 @@
 import {countryKey, countryName, getLanguage, type Translate} from '../../i18n';
-import {namedOrAll} from '../../domain/people';
 import {monthKey} from '../../domain/transforms';
 import type {AssetType, Person, PhotoSearch, Place, TimelineBucket} from '../../domain/types';
 import {formatBucketMonth} from '../../utils/FormattingService';
@@ -79,7 +78,7 @@ export function toPhotoSearch(text: string, filters: readonly Filter[]): PhotoSe
 
 const toOption = (filter: Filter, label: string, details?: FilterOption[]): FilterOption => ({key: filterKey(filter), label, filter, ...(details && {details})});
 
-export const personOptions = (people: Person[]): FilterOption[] => namedOrAll(people).map((person) => toOption({kind: 'person', person}, person.name));
+export const personOptions = (people: Person[]): FilterOption[] => people.map((person) => toOption({kind: 'person', person}, person.name));
 
 /** The countries, each once whatever names the server gives it, then the places that it puts in none. */
 export function placeOptions(places: Place[], t: Translate): FilterOption[] {
