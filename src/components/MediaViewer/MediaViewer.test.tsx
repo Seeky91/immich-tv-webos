@@ -525,6 +525,21 @@ test.each([
 	expect(source()!.getAttribute('src')).toBe('/video/w');
 });
 
+test('a video that failed with its bar open starts again with it closed: right turns the page, back leaves', () => {
+	render(viewer(2));
+	const press = (key: string, keyCode: number) => fireEvent.keyDown(document.activeElement!, {key, keyCode});
+	press('Enter', 13);
+	press('ArrowRight', 39);
+	expect(onNavigate).not.toHaveBeenCalled();
+	fireEvent.error(source()!);
+	fireEvent.click(retry()!);
+	expect(video()).not.toBeNull();
+	press('ArrowRight', 39);
+	expect(onNavigate).toHaveBeenCalledTimes(1);
+	press('GoBack', 461);
+	expect(onClose).toHaveBeenCalledTimes(1);
+});
+
 test('a late failure of the previous video does not condemn the one that replaced it', () => {
 	const {rerender} = render(viewer(2));
 	const previous = source()!;

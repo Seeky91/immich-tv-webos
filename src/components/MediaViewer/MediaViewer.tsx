@@ -164,10 +164,12 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 	const [failedAssetId, setFailedAssetId] = useState<string | null>(null);
 	const hasFailed = !!asset && failedAssetId === asset.id;
 	const [actionBarFocused, setActionBarFocused] = useState(false);
+	const [videoControlsVisible, setVideoControlsVisible] = useState(false);
 	const handleMediaError = useCallback(() => {
 		setFailedAssetId(asset?.id ?? null);
-		// Its bar goes away without a blur reaching us.
+		// Its bar, or that of its player, goes away without a word.
 		setActionBarFocused(false);
+		setVideoControlsVisible(false);
 	}, [asset?.id]);
 	const autoPlays = useStoreValue(videoAutoplay);
 	const [startedAssetId, setStartedAssetId] = useState<string | null>(null);
@@ -195,7 +197,6 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 	// Sandstone transport-bar visibility (video) drives arrow-key semantics: hidden →
 	// left/right page between media; visible → Sandstone seeks.
 	const playerApiRef = useRef<VideoPlayerApi | null>(null);
-	const [videoControlsVisible, setVideoControlsVisible] = useState(false);
 	// Sandstone bug: forwardCustom drops the documented {available} payload, so read the
 	// current state through the imperative API instead (fires post-update, value is fresh).
 	const handleVideoControlsAvailable = useCallback(({available}: {available?: boolean}) => {
@@ -248,12 +249,12 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 
 	// Back closes the Infos panel, then the transport bar, then the viewer. Our Back bridge
 	// (capture + stopImmediatePropagation) preempts Sandstone's Cancelable, so closing the bar
-	// has to be done here.
+	// has to be done here. Only the player knows for sure whether it is open: Back must always do something.
 	const handleBack = useCallback(() => {
 		if (isInfoOpen) closeInfo();
-		else if (videoControlsOpen && playerApiRef.current) playerApiRef.current.hideControls();
+		else if (playerApiRef.current?.areControlsVisible()) playerApiRef.current.hideControls();
 		else onClose();
-	}, [isInfoOpen, closeInfo, videoControlsOpen, onClose]);
+	}, [isInfoOpen, closeInfo, onClose]);
 
 	useWebOSKeys({
 		onBack: handleBack,
