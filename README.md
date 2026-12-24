@@ -45,14 +45,14 @@
 <table>
   <tr>
     <td width="50%"><img src="assets/screenshots/timeline.jpg" alt="Timeline grouped by day"></td>
-    <td width="50%"><img src="assets/screenshots/viewer.jpg" alt="Full-screen viewer with date, place and actions"></td>
+    <td width="50%"><img src="assets/screenshots/viewer.jpg" alt="Full-screen viewer with the Info panel: date, place, camera and file"></td>
   </tr>
   <tr>
     <td><img src="assets/screenshots/albums.jpg" alt="Albums"></td>
-    <td><img src="assets/screenshots/places.jpg" alt="Places"></td>
+    <td><img src="assets/screenshots/explore.jpg" alt="Explore: people, places and library"></td>
   </tr>
   <tr>
-    <td><img src="assets/screenshots/search.jpg" alt="Smart search results and people"></td>
+    <td><img src="assets/screenshots/search.jpg" alt="Search by description, best matches first, with a filter"></td>
     <td><img src="assets/screenshots/slideshow.jpg" alt="Slideshow controls"></td>
   </tr>
   <tr>
