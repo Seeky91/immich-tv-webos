@@ -1,5 +1,6 @@
 /* global ENACT_PACK_ISOMORPHIC */
 import './polyfills';
+import './utils/localeCache';
 import React from 'react';
 import {createRoot, hydrateRoot} from 'react-dom/client';
 
