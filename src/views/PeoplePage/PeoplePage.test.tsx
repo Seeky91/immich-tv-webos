@@ -38,10 +38,13 @@ const focused = () => document.activeElement!.getAttribute('data-spotlight-id');
 const mounted = () => Array.from(document.querySelectorAll('[data-spotlight-id^="people-p"]')).map((card) => Number(card.getAttribute('data-spotlight-id')!.slice(8)));
 const scroller = () => document.querySelector<HTMLElement>('.scroller')!;
 
-async function open(people: Person[]) {
+/** `known`: those Explore already shows, as the first ones of the list. */
+async function open(people: Person[], known?: Person[]) {
 	everyone = people;
+	const queryClient = new QueryClient();
+	if (known) queryClient.setQueryData(['people'], known);
 	render(
-		<QueryClientProvider client={new QueryClient()}>
+		<QueryClientProvider client={queryClient}>
 			<RepositoryProvider repository={{getPeople, faceUrl: (id: string) => `/face/${id}`} as unknown as PhotoRepository}>
 				<Page spotlightId="page-0" isOnTop>
 					<PeoplePage contentWidth={1700} onBack={onBack} onOpenDetail={onOpenDetail} />
@@ -140,4 +143,34 @@ test('says that there is no one, or that the server is down, without losing the 
 	);
 	await settle(10000);
 	expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Try again'}));
+});
+
+test('the rest of a long list does not come: those already there stay, and Try again, under them, gets it', async () => {
+	jest.spyOn(console, 'error').mockImplementation(() => {});
+	getPeople.mockRejectedValue(new APIError('Bad gateway', 502));
+	const known = crowd(18, 9);
+	await open([], known);
+	expect(focused()).toBe('people-p0');
+	await settle(10000);
+	expect(mounted()).toHaveLength(27);
+	expect(focused()).toBe('people-p0');
+
+	await press('ArrowDown', 2);
+	expect(focused()).toBe('people-p18');
+	const button = () => screen.getByRole('button', {name: 'Try again'});
+	act(() => button().focus());
+	fireEvent.click(button());
+	await settle();
+	expect(screen.queryByText('Try again')).toBeNull();
+	expect(focused()).toBe('people-p18');
+	expect(mounted()).toHaveLength(27);
+
+	await settle(10000);
+	expect(button()).toBeTruthy();
+	getPeople.mockResolvedValue([...known, {id: 'p27', name: ''}]);
+	fireEvent.click(button());
+	await settle();
+	expect(mounted()).toHaveLength(28);
+	expect(screen.queryByText('Try again')).toBeNull();
+	expect(focused()).toBe('people-p18');
 });

@@ -3,6 +3,7 @@ import {flushSync} from 'react-dom';
 import {getDirection} from '@enact/spotlight';
 import {spotlightDefaultClass} from '@enact/spotlight/SpotlightContainerDecorator';
 import ri from '@enact/ui/resolution';
+import {ErrorRetry} from '../../components/ErrorRetry';
 import {BackButton} from '../../components/HeaderButton/HeaderButton';
 import {PersonCard} from '../../components/PersonCard/PersonCard';
 import {QueryStateView} from '../../components/QueryStateView';
@@ -13,6 +14,7 @@ import {useSpotlightId} from '../../hooks/useSpotlightId';
 import {useWebOSKeys} from '../../hooks/useWebOSKeys';
 import {useT} from '../../i18n';
 import type {DetailView, PageProps} from '../../types/navigation';
+import {presentError} from '../../utils/presentError';
 import {createSpotlightContainer, focusIfLost, forceFocus} from '../../utils/spotlight';
 import {layoutPeople, namedFirst, neighbour, rowIndexOf, type PeopleRow} from './peopleRows';
 import css from './PeoplePage.module.less';
@@ -69,11 +71,12 @@ const PeoplePage: React.FC<PageProps & {onOpenDetail: (detail: DetailView) => vo
 	const [scrollTop, setScrollTop] = useState(0);
 	const [focused, setFocused] = useState<{id: string; index: number} | null>(null);
 
-	// Not where the page leads, which is the arrow if it has had the focus meanwhile.
-	useFocusOnVisit(people.length > 0, people[0] && cardSpotlightId(people[0]));
-
 	const screen = window.innerHeight;
 	const focusedIndex = focused ? people.findIndex(({id}) => id === focused.id) : -1;
+	// Not where the page leads, which is the arrow if it has had the focus meanwhile. After a new try to get the rest of
+	// the list, back to the person who had it.
+	const entry = people[Math.max(focusedIndex, 0)];
+	useFocusOnVisit(!!entry && !error, entry && cardSpotlightId(entry));
 	const focusedRow = rowIndexOf(rows, focusedIndex);
 	const mountedRows = rows.filter((row, index) => (row.top + row.height > scrollTop - screen && row.top < scrollTop + 2 * screen) || (focusedIndex >= 0 && index === focusedRow));
 
@@ -91,7 +94,8 @@ const PeoplePage: React.FC<PageProps & {onOpenDetail: (detail: DetailView) => vo
 			if (!node || !row) return;
 			const margin = ri.scale(SCROLL_MARGIN);
 			const top = index === 0 ? 0 : row.top - margin;
-			const bottom = row.top + row.height + (index === rows.length - 1 ? ri.scale(BOTTOM) : 0);
+			// Under the last one, there is the rest of the page.
+			const bottom = index === rows.length - 1 ? node.scrollHeight : row.top + row.height;
 			if (top < node.scrollTop) node.scrollTop = top;
 			else if (bottom > node.scrollTop + node.clientHeight) node.scrollTop = bottom - node.clientHeight;
 		},
@@ -117,12 +121,12 @@ const PeoplePage: React.FC<PageProps & {onOpenDetail: (detail: DetailView) => vo
 			if (!direction || index < 0) return;
 			const next = neighbour(rows, index, direction);
 			if (next !== null) forceFocus(cardSpotlightId(people[next]!));
-			else if (direction === 'left') return;
+			else if (direction === 'left' || (direction === 'down' && error)) return;
 			else if (direction === 'up') forceFocus(backSpotlightId);
 			event.preventDefault();
 			event.stopPropagation();
 		},
-		[people, rows, backSpotlightId]
+		[people, rows, error, backSpotlightId]
 	);
 
 	// The server names, merges or hides people while the page is open. The focus follows its person, whose card is another
@@ -166,6 +170,11 @@ const PeoplePage: React.FC<PageProps & {onOpenDetail: (detail: DetailView) => vo
 							<Row key={start} people={people} start={start} end={end} top={top} onSelect={openPerson} />
 						))}
 					</div>
+					{!!error && (
+						<div className={css.rest}>
+							<ErrorRetry message={presentError(error)} onRetry={retry} />
+						</div>
+					)}
 				</QueryStateView>
 			</div>
 		</ScrollContainer>

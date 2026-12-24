@@ -71,14 +71,10 @@ export function useRepositoryQuery<T>(
 	});
 }
 
-/**
- * For a list that has to follow the server, in a view or a page that stays mounted behind others. `known` gives what to
- * show until the first answer.
- */
-export function useLiveRepositoryQuery<T>(queryKey: QueryKey, fetcher: (r: PhotoRepository) => Promise<T>, known?: () => T | undefined) {
+/** For a list that has to follow the server, in a view or a page that stays mounted behind others. */
+export function useLiveRepositoryQuery<T>(queryKey: QueryKey, fetcher: (r: PhotoRepository) => Promise<T>) {
 	const query = useRepositoryQuery(queryKey, fetcher, {
 		...REFRESH_ON_RETURN,
-		placeholderData: known as UseQueryOptions<T>['placeholderData'],
 		staleTime: 0,
 		enabled: useIsOnScreen(),
 		refetchInterval: REFRESH_INTERVAL_MS,
