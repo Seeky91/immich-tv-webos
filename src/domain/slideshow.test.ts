@@ -186,6 +186,22 @@ describe('createSlideshowPlaylist', () => {
 		expect(fetchMonth.mock.calls.length).toBeLessThanOrEqual(6);
 	});
 
+	test('an hour of a large library goes all over it, a few months at a time', async () => {
+		const manyMonths = Array.from({length: 120}, (_, m) => ({timeBucket: `${2026 - Math.floor(m / 12)}-${String(12 - (m % 12)).padStart(2, '0')}-01`, count: 300}));
+		const fetchMonth = jest.fn((timeBucket: string) => Promise.resolve([{timeBucket, assets: Array.from({length: 300}, (_, i) => image(`${timeBucket}#${i}`)), count: 300}]));
+		const playlist = createSlideshowPlaylist({
+			order: 'shuffle',
+			start: null,
+			repository,
+			timeline: {scope: {kind: 'main', withPartners: false}, allBuckets: manyMonths, fetchMonth},
+			assets: [],
+		});
+		const ids = await drain(playlist, 360);
+		expect(new Set(ids).size).toBe(360);
+		expect(new Set(ids.map((id) => id?.slice(0, 7))).size).toBeGreaterThan(30);
+		expect(fetchMonth.mock.calls.length).toBeLessThanOrEqual(48);
+	});
+
 	test('a month that never loads does not hold back the photos of the others', async () => {
 		const fetchMonth = jest.fn((timeBucket: string) =>
 			timeBucket === months[2] ? Promise.reject(new Error('503')) : Promise.resolve([{timeBucket, assets: monthImages(timeBucket), count: 3}])

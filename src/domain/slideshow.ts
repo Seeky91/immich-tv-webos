@@ -140,30 +140,34 @@ function timelineSource(buckets: TimelineBucket[], fetchMonth: (timeBucket: stri
 	};
 }
 
-// Months in a random order, mixed a few at a time: a large scope isn't read whole up front.
+// Months in a random order, read a few at a time as the photos go by: a large scope isn't read whole up front. The photos
+// shown each time are drawn among all those read so far and not shown yet, so that the slideshow soon goes all over the
+// scope, and shows each photo once before starting again.
 function shuffledTimelineSource({allBuckets, fetchMonth}: SlideshowTimelineSource): BatchSource {
-	const months = shuffled(allBuckets);
-	let index = 0;
-	let monthsWithoutImages = 0;
+	let months: TimelineBucket[] = [];
+	let unseen: TimelineAsset[] = [];
+	let hasImages = true;
 	return async () => {
-		// A full lap without a single image: the scope only holds videos.
-		if (monthsWithoutImages >= months.length) return null;
-		const batch = months.slice(index, index + SHUFFLED_MONTHS_PER_BATCH);
-		index = index + batch.length < months.length ? index + batch.length : 0;
+		if (!months.length && !unseen.length) {
+			// A full lap without a single image: the scope only holds videos.
+			if (!hasImages) return null;
+			months = shuffled(allBuckets);
+			hasImages = false;
+		}
 		// A month that fails is left out until the next lap, unless there is nothing else to show.
 		let failure: unknown = null;
 		const loaded = await Promise.all(
-			batch.map(({timeBucket}) =>
+			months.splice(0, SHUFFLED_MONTHS_PER_BATCH).map(({timeBucket}) =>
 				fetchMonth(timeBucket).catch((error: unknown): DayGroup[] => {
 					failure = error;
 					return [];
 				})
 			)
 		);
-		const images = loaded.flatMap((groups) => groups.flatMap((group) => group.assets)).filter(isImage);
-		if (!images.length && failure) throw failure;
-		monthsWithoutImages = images.length ? 0 : monthsWithoutImages + batch.length;
-		return shuffled(images);
+		unseen = shuffled(unseen.concat(loaded.flatMap((groups) => groups.flatMap((group) => group.assets)).filter(isImage)));
+		if (unseen.length || failure) hasImages = true;
+		if (!unseen.length && failure) throw failure;
+		return unseen.splice(0, RANDOM_BATCH_SIZE);
 	};
 }
 
