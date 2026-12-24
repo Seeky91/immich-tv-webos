@@ -724,6 +724,32 @@ export const journeys = {
 		await tv.press('back');
 	},
 
+	async 'a filter with more people than the server gives at once'(tv, server) {
+		changes.nameEveryone(carol);
+		await tv.launch(remember(keyAccount(server, carol)));
+		await openView(tv, 'Search');
+		server.outages.add('/people?page=2');
+		server.asked.length = 0;
+		await tv.choose('Person');
+		await tv.press('right');
+		await tv.expectFocus('Guest 1');
+		await tv.expect('Try again under the faces', async () => (await tv.texts()).includes('Try again'), 10000);
+		await tv.expectFocus('Guest 1');
+		await tv.hold('down', 9000);
+		await tv.expectFocus('Try again');
+		if (!(await tv.focus()).isVisible) throw new Error('Try again is not on the screen');
+
+		// Back to the one who had the focus, with the others under it.
+		server.outages.clear();
+		await tv.press('ok');
+		await tv.expectFocus('Guest 500');
+		await tv.press('down');
+		await tv.expectFocus('Guest 505');
+		await tv.expectNoText('Try again');
+		await tv.press('ok');
+		await tv.expect('the photos of one person', async () => (await tv.focus()).photo !== null);
+	},
+
 	async 'search without a description'(tv, server) {
 		// The service stops while the app is open: only a search can tell.
 		await openPhotos(tv, server);
@@ -732,11 +758,17 @@ export const journeys = {
 		await tv.typeIn(DESCRIBE, 'beach');
 		const isDown = 'The server’s image recognition isn’t answering. The filters work without a description.';
 		await tv.expectText(isDown);
-		await tv.choose('Try again', 'vertically');
-		await tv.expectText(isDown);
+		await tv.expectFocus('Try again');
+		server.delays.set('/search/smart', 1500);
+		await tv.press('ok');
+		await tv.expectText('Searching…');
+		await tv.expectFocus('beach');
+		await tv.expectFocus('Try again');
 		changes.setRecognition('on');
-		await tv.choose('Try again', 'vertically');
+		await tv.press('ok');
+		await tv.expectText('Searching…');
 		await tv.expectFocusOnPhoto(BEACH[0]);
+		server.delays.clear();
 		await tv.press('back');
 
 		// Turned off by its owner.
@@ -783,6 +815,15 @@ export const journeys = {
 		await tv.wait(2500);
 		await tv.expectFocus(DESCRIBE);
 		await tv.expect('no photo', async () => (await tv.photos()).length === 0);
+
+		// In the menu when it comes: the user is on the way to another view.
+		await tv.typeIn(DESCRIBE, 'beach');
+		await tv.expectText('Searching…');
+		await tv.press('left left');
+		await tv.expect('the focus in the menu', async () => isInMenu(await tv.settle()));
+		await tv.expectText(`${BEACH.length} results`);
+		await tv.wait(500);
+		await tv.expect('the focus still there', async () => isInMenu(await tv.focus()));
 	},
 
 	async 'results deleted on the server'(tv, server) {
@@ -1250,6 +1291,12 @@ export const journeys = {
 		}
 		if (shown.size < 3 || [...shown].some(isBobs)) throw new Error(`the slideshow showed ${[...shown].join(', ')}`);
 		await tv.press('back back');
+
+		// Only Photos leaves them out: a search finds them, as the page of a person or a place does.
+		await openView(tv, 'Search');
+		await tv.choose('Date');
+		await tv.choose('2024', 'vertically');
+		await tv.expectText(`${photos.filter(({owner, takenAt}) => [alice, bob].includes(owner) && takenAt.startsWith('2024')).length} results`);
 
 		await tv.relaunch();
 		await expectPhoto(tv, 0);

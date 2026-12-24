@@ -114,7 +114,7 @@ function createRoutes(version) {
 		return query.get('order') === 'asc' ? found.reverse() : found;
 	};
 	// From v3 on, a search that names no visibility also finds the archived photos.
-	const searched = (found, {user, body}) => found.filter((photo) => photo.owner === user && (!photo.isArchived || (!isV2 && !body.visibility)));
+	const searched = (found, {user, body}) => found.filter((photo) => [user, partners.get(user)].includes(photo.owner) && (!photo.isArchived || (!isV2 && !body.visibility)));
 	const searchResults = (request, photosToSearch) => {
 		const {city, country, personIds, takenAfter, takenBefore, type, page = 1, size = 250} = request.body;
 		const isOfPeople = (photo) => personIds.every((id) => people.find((person) => person.id === id).photos.includes(photo));
@@ -191,7 +191,7 @@ function createRoutes(version) {
 			for (const photo of photos) if (photo.owner === user && photo.place && !byCity.has(photo.place.city)) byCity.set(photo.place.city, photo);
 			return [...byCity.values()].map((photo) => describePhoto(photo, true));
 		}],
-		['POST', '/search/metadata', 'asset.read', (request) => searchResults(request, photos)],
+		['POST', '/search/metadata', 'asset.read', (request) => searchResults(request, photos.slice().sort((a, b) => b.takenAt.localeCompare(a.takenAt)))],
 		['POST', '/search/smart', 'asset.read', (request) => {
 			if (recognition.state === 'off') throw new HttpError(400, 'Smart search is not enabled');
 			if (recognition.state === 'down') throw new HttpError(500, 'Internal server error');
@@ -201,8 +201,7 @@ function createRoutes(version) {
 		['POST', '/search/random', 'asset.read', (request) => {
 			const {albumIds, size, type} = request.body;
 			const source = albumIds ? findAlbum(request.user, albumIds[0]).photos : photos;
-			const owners = [request.user, partners.get(request.user)];
-			const drawn = owners.flatMap((user) => searched(source, {...request, user})).filter((photo) => type !== 'IMAGE' || isImage(photo));
+			const drawn = searched(source, request).filter((photo) => type !== 'IMAGE' || isImage(photo));
 			return drawn.slice().sort((a, b) => ((a.number * 7919) % 1009) - ((b.number * 7919) % 1009)).slice(0, size).map((photo) => describePhoto(photo));
 		}],
 		['GET', '/assets/:id/thumbnail', 'asset.view', ({id, query}) => {

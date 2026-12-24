@@ -107,6 +107,7 @@ const lists = [photos, ...albums.map((album) => album.photos), ...people.map((pe
 const atFirst = lists.map((list) => list.slice());
 const placesAtFirst = new Map();
 const hidden = [];
+const named = [];
 const FIRST_NEW_NUMBER = 9000;
 let newNumber = FIRST_NEW_NUMBER;
 
@@ -140,6 +141,14 @@ export const changes = {
 		person.isHidden = true;
 		hidden.push(person);
 	},
+	/** Gives a name to everyone in the photos of `owner`. */
+	nameEveryone(owner) {
+		people.filter((person) => person.owner === owner).forEach((person, i) => {
+			if (person.name) return;
+			person.name = `Guest ${i + 1}`;
+			named.push(person);
+		});
+	},
 	/** `owner` shares every photo with `user`, as a partner. */
 	sharePhotos(owner, user) {
 		partners.set(user, owner);
@@ -152,6 +161,7 @@ export const changes = {
 		for (const album of albums) delete album.order;
 		partners.clear();
 		for (const person of hidden.splice(0)) person.isHidden = false;
+		for (const person of named.splice(0)) person.name = '';
 		placesAtFirst.forEach((place, photo) => (photo.place = place));
 		placesAtFirst.clear();
 		lists.forEach((list, i) => list.splice(0, list.length, ...atFirst[i]));
