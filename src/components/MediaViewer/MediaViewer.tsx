@@ -140,7 +140,7 @@ const Placeholder: React.FC<PlaceholderProps> = ({src, rotation, isDim}) => {
 	const handleReady = useCallback(() => setIsReady(true), []);
 	const {className, transform} = turned(rotation);
 	return (
-		<div className={isReady ? css.placeholder : `${css.placeholder} ${css.pending}`}>
+		<div className={isReady ? css.placeholder : `${css.placeholder} ${css.invisible}`}>
 			<img src={src} alt="" className={isDim ? `${className} ${css.dim}` : className} style={{transform}} onLoad={handleReady} onError={handleReady} />
 		</div>
 	);

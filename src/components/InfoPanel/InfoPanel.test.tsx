@@ -191,7 +191,12 @@ test('a photo that fails beside it can still be tried again', async () => {
 });
 
 describe('over a video', () => {
-	const isPlayerBarOpen = () => document.querySelector('.fullscreen .bottom')?.classList.contains('hidden') === false;
+	const isPlayerBarOpen = () => {
+		const isOpen = document.querySelector('.fullscreen .bottom')?.classList.contains('hidden') === false;
+		// Our own line under the buttons comes and goes with them.
+		expect(!!document.querySelector('.infoHint:not(.invisible)')).toBe(isOpen);
+		return isOpen;
+	};
 
 	test('down opens it from the buttons of the bar, which gives way to it', async () => {
 		const turnTo = open(2);

@@ -66,10 +66,12 @@ const [PAUSE, REWIND, FAST_FORWARD] = [19, 412, 417];
 
 interface TransportBarProps {
 	onInfo: () => void;
+	/** From the player: once opened, the bar stays in the page. */
+	visible?: boolean;
 }
 
 /** Sandstone's bar, with what Down leads to written below. What it takes from the player is in the other props. */
-const TransportBar: React.FC<TransportBarProps> = ({onInfo, ...props}) => {
+const TransportBar: React.FC<TransportBarProps> = ({onInfo, visible, ...props}) => {
 	const t = useT();
 	const handleKeyDown = useCallback((event: React.KeyboardEvent) => {
 		if (event.key !== 'ArrowDown') return;
@@ -79,6 +81,7 @@ const TransportBar: React.FC<TransportBarProps> = ({onInfo, ...props}) => {
 	}, [onInfo]);
 	const barProps = {
 		...props,
+		visible,
 		// The keys that change the speed are ours: see below.
 		rateChangeDisabled: true,
 		jumpBackwardIcon: 'jumpbackward10',
@@ -90,7 +93,7 @@ const TransportBar: React.FC<TransportBarProps> = ({onInfo, ...props}) => {
 	return (
 		<>
 			<MediaControls {...(barProps as any)} />
-			<div className={css.infoHint} onClick={onInfo}>
+			<div className={visible ? css.infoHint : `${css.infoHint} ${css.invisible}`} onClick={onInfo}>
 				{t('viewerInfo')}
 				<Icon size="tiny">arrowsmalldown</Icon>
 			</div>

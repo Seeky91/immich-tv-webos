@@ -435,9 +435,9 @@ describe('a photo on its way', () => {
 		expect(screen.queryByText('2 / 4')).toBeNull();
 		expect(thumbnail()!.getAttribute('src')).toBe('/thumbnail/b');
 		const cover = thumbnail()!.parentElement!;
-		expect(cover.classList.contains('pending')).toBe(true);
+		expect(cover.classList.contains('invisible')).toBe(true);
 		fireEvent.load(thumbnail()!);
-		expect(cover.classList.contains('pending')).toBe(false);
+		expect(cover.classList.contains('invisible')).toBe(false);
 
 		fireEvent.load(photo()!);
 		expect(thumbnail()).toBeNull();
@@ -453,7 +453,7 @@ describe('a photo on its way', () => {
 		rerender(viewer(0));
 		expect(thumbnail()!.getAttribute('src')).toBe('/thumbnail/a');
 		expect(thumbnail()!.parentElement).toBe(cover);
-		expect(cover.classList.contains('pending')).toBe(false);
+		expect(cover.classList.contains('invisible')).toBe(false);
 		// Nothing of it is left over a video that plays, nor after it.
 		rerender(viewer(2));
 		expect(thumbnail()).toBeNull();

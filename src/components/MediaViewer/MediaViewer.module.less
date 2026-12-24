@@ -74,7 +74,7 @@
 	background: #000;
 }
 
-.pending {
+.invisible {
 	visibility: hidden;
 }
 
@@ -82,9 +82,10 @@
 	opacity: 0.28;
 }
 
-// Where the position of the photo is, which gives way to it.
+// Where the position of the photo is, which gives way to it: above the shade of the chrome.
 .loading {
 	position: absolute;
+	z-index: 1;
 	top: 72px;
 	right: 112px;
 	display: flex;

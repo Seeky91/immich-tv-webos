@@ -301,13 +301,15 @@ export const journeys = {
 		await tv.expectText('Press Back to close');
 		await tv.expectText(`DSC000${video}.jpg`);
 		await tv.expectNoText('00:08');
+		await tv.expect('"Info" to have gone with the bar', async () => (await tv.texts()).filter((text) => text === 'Info').length === 1);
 		await tv.press('back');
 		await tv.expectNoText('Press Back to close');
 		// The first Back closes the bar.
 		await tv.press('ok');
 		await tv.expectFocus('Pause');
+		await tv.expectText('Info');
 		await tv.press('back');
-		await tv.expectNoText('2 / 3');
+		for (const text of ['2 / 3', '00:08', 'Info']) await tv.expectNoText(text);
 		await tv.press('right');
 		await tv.expectPicture(after);
 		await tv.press('left');
