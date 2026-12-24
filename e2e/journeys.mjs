@@ -784,6 +784,8 @@ export const journeys = {
 		await tv.expectFocusOnPhoto(VIDEOS[0]);
 		await tv.expectText(`${VIDEOS.length} results`);
 		await tv.press('back');
+		await tv.expectText('Search ideas', false);
+		await tv.press('back');
 		await tv.expectFocus('Person');
 		await expectBackToLeave(tv, 'the search');
 	},

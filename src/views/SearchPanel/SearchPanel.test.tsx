@@ -698,6 +698,47 @@ describe('a server that does not go by descriptions', () => {
 		expect(focused()).toBe('search-filter-person');
 	});
 
+	describe('and says so late', () => {
+		const openWaiting = async () => {
+			let say = (_: boolean) => {};
+			await openSearch({canSearchByText: () => new Promise<boolean>((resolve) => { say = resolve; })});
+			return async () => {
+				say(false);
+				await settle();
+				expect(field()).toBeNull();
+			};
+		};
+
+		test('with the keyboard open: it closes, the focus goes to the filters, and Back leaves the photos they find', async () => {
+			const turnOff = await openWaiting();
+			await choose(field());
+			await turnOff();
+			expect(screen.queryByRole('region')).toBeNull();
+			expect(focused()).toBe('search-filter-person');
+			await choose(chip('type'));
+			await choose('Photos');
+			expect(shown()).toHaveLength(3);
+			await press('GoBack');
+			expect(shown()).toEqual([]);
+			expect(platformBack).not.toHaveBeenCalled();
+		});
+
+		test('over a photo on the whole screen: Back closes the photo, then leaves the search', async () => {
+			const turnOff = await openWaiting();
+			await choose(chip('type'));
+			await choose('Photos');
+			fireEvent.click(document.activeElement!);
+			await settle();
+			await turnOff();
+			await press('GoBack');
+			expect(shown()).toHaveLength(3);
+			expect(focused()).toBe('c');
+			await press('GoBack');
+			expect(shown()).toEqual([]);
+			expect(platformBack).not.toHaveBeenCalled();
+		});
+	});
+
 	test('that says nothing of it is taken to do so', async () => {
 		await openSearch({canSearchByText: jest.fn().mockRejectedValue(new APIError('Not found', 404))});
 		await settle(5000);

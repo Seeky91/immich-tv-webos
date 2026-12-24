@@ -39,6 +39,22 @@ describe('useWebOSKeys Back detection', () => {
 	});
 });
 
+test('Back is for what opened last, even when what is behind it has something else to do since', () => {
+	const done: string[] = [];
+	const {rerender, unmount: closePage} = renderHook(({name}) => useWebOSKeys({onBack: () => done.push(name)}), {initialProps: {name: 'page'}});
+	const {unmount: closeViewer} = renderHook(() => useWebOSKeys({onBack: () => done.push('viewer')}));
+	const back = () => {
+		fireEvent.keyDown(window, {key: 'GoBack', keyCode: 461});
+		fireEvent.keyUp(window, {key: 'GoBack', keyCode: 461});
+	};
+	rerender({name: 'page since'});
+	back();
+	closeViewer();
+	back();
+	closePage();
+	expect(done).toEqual(['viewer', 'page since']);
+});
+
 describe('useWebOSKeys Back at the root view', () => {
 	const BACK = {key: 'GoBack', keyCode: 461};
 	const exits = () => (platformBack as jest.Mock).mock.calls.length;

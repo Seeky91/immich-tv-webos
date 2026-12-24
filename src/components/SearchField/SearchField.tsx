@@ -1,4 +1,4 @@
-import React, {useCallback, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {InputPopup} from '@enact/sandstone/Input';
 import {useT} from '../../i18n';
 import {forceFocus, SpottableDiv} from '../../utils/spotlight';
@@ -47,6 +47,9 @@ export const SearchField: React.FC<SearchFieldProps> = ({value, onChange, placeh
 	);
 	const openPopup = useCallback(() => setTyping(true), [setTyping]);
 	const closePopup = useCallback(() => setTyping(false), [setTyping]);
+
+	// It may go while its popup is open, which then closes without a word.
+	useEffect(() => () => onTypingChange?.(false), [onTypingChange]);
 
 	const handleComplete = useCallback((event: {value?: string}) => onChange((event.value ?? '').trim()), [onChange]);
 

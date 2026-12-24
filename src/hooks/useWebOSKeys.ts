@@ -1,4 +1,4 @@
-import {useEffect} from 'react';
+import {useEffect, useRef} from 'react';
 import {platformBack} from '@enact/webos/application';
 
 interface UseWebOSKeysOptions {
@@ -118,11 +118,23 @@ function ensureBridgeInstalled(): void {
 }
 
 export const useWebOSKeys = ({onBack, onArrowLeft, onArrowRight, onArrowUp, onArrowDown}: UseWebOSKeysOptions = {}) => {
+	const backRef = useRef(onBack);
+	useEffect(() => {
+		backRef.current = onBack;
+	}, [onBack]);
+	// A handler that changes keeps its place in the stack: what has opened over it since still comes first.
+	const hasBack = !!onBack;
 	useEffect(() => {
 		ensureBridgeInstalled();
+		if (!hasBack) return undefined;
+		const goBack = () => backRef.current?.();
+		backStack.push(goBack);
+		return () => {
+			backStack.splice(backStack.lastIndexOf(goBack), 1);
+		};
+	}, [hasBack]);
 
-		if (onBack) backStack.push(onBack);
-
+	useEffect(() => {
 		const handleArrowKeys = (event: KeyboardEvent) => {
 			let handler: (() => void) | undefined;
 			if (event.key === 'ArrowLeft') handler = onArrowLeft;
@@ -142,13 +154,9 @@ export const useWebOSKeys = ({onBack, onArrowLeft, onArrowRight, onArrowUp, onAr
 		}
 
 		return () => {
-			if (onBack) {
-				const idx = backStack.lastIndexOf(onBack);
-				if (idx >= 0) backStack.splice(idx, 1);
-			}
 			if (needsArrowListener) {
 				window.removeEventListener('keydown', handleArrowKeys, {capture: true});
 			}
 		};
-	}, [onBack, onArrowLeft, onArrowRight, onArrowUp, onArrowDown]);
+	}, [onArrowLeft, onArrowRight, onArrowUp, onArrowDown]);
 };
