@@ -1760,7 +1760,9 @@ export const journeys = {
 		await openAlbum(tv, 'Garden');
 		await tv.press('ok');
 		await tv.expectPicture(album('Garden')[0]);
-		// It closes the photo and the album, but doesn't go on to leave the app.
+		// It closes the photo, not the album behind it. Then the album, and doesn't go on to leave the app.
+		await tv.hold('back', 1500);
+		await tv.expectFocusOnPhoto(album('Garden')[0]);
 		await tv.hold('back', 1500);
 		await tv.expectFocus('Garden');
 		await tv.expect('the app to stay open', async () => (await tv.exits()) === 0);
