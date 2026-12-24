@@ -105,6 +105,23 @@ test('the person in focus stays mounted when the pointer scrolls the page away',
 	expect(mounted()).toContain(9 * Math.round((20 * SCREEN.height) / 444));
 });
 
+test('the page does not move under the pointer, neither when it comes over a row that sticks out nor when the list changes', async () => {
+	await open(crowd(100, 0));
+	Spotlight.setPointerMode(true);
+	act(() => screen.getByText('Person 20').closest<HTMLElement>('.spottable')!.focus());
+	expect(focused()).toBe('people-p20');
+	expect(scroller().scrollTop).toBe(0);
+	everyone = everyone.slice(1);
+	await comeBack();
+	expect(focused()).toBe('people-p20');
+	expect(scroller().scrollTop).toBe(0);
+
+	// The first arrow, which Spotlight has not seen yet.
+	await press('ArrowRight');
+	expect(focused()).toBe('people-p21');
+	expect(scroller().scrollTop).toBeGreaterThan(0);
+});
+
 test('Up from the first row leads to the arrow, and Right stops at the end of a row', async () => {
 	await open(crowd(12, 0));
 	await press('ArrowRight', 10);

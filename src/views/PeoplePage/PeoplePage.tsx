@@ -1,6 +1,6 @@
 import React, {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
-import {getDirection} from '@enact/spotlight';
+import Spotlight, {getDirection} from '@enact/spotlight';
 import {spotlightDefaultClass} from '@enact/spotlight/SpotlightContainerDecorator';
 import ri from '@enact/ui/resolution';
 import {ErrorRetry} from '../../components/ErrorRetry';
@@ -91,7 +91,8 @@ const PeoplePage: React.FC<PageProps & {onOpenDetail: (detail: DetailView) => vo
 		(index: number) => {
 			const node = scrollRef.current;
 			const row = rows[index];
-			if (!node || !row) return;
+			// Under the pointer, the page would leave with what is being aimed at.
+			if (!node || !row || Spotlight.getPointerMode()) return;
 			const margin = ri.scale(SCROLL_MARGIN);
 			const top = index === 0 ? 0 : row.top - margin;
 			// Under the last one, there is the rest of the page.
