@@ -443,7 +443,8 @@ export const journeys = {
 		await tv.chooseIcon('Slideshow');
 		await tv.expectText('Pause');
 		await tv.expectPicture(second);
-		await tv.press('back');
+		// Held, Back closes the slideshow and nothing more.
+		await tv.hold('back', 600);
 		await tv.expectNoText('Pause');
 		await tv.expectPicture(second);
 		await tv.press('back');
