@@ -27,15 +27,17 @@
 ## ✨ Features
 
 - 🖼️ **Timeline** — your whole library, day by day, in a justified grid that keeps every photo's shape. A date scrubber on the right jumps straight to any month or year.
-- 🔍 **Full-screen viewer** — date, time and place at a glance, controls that fade away to leave the photo alone, and a rotate button for sideways shots (a local viewing preference: nothing is written to your server).
-- 🎞️ **Slideshow** — from any photo, album or place: crossfades, shuffle, adjustable interval, and the TV screen saver stays away while it runs.
-- 📁 **Albums and places** — every album, and every city your photos were taken in, each with its own timeline.
-- 🔎 **Search** — Describe a photo ("street market", "dog on the beach"), see the best matches first or the latest ones, and keep only a person, a place, a month or a type.
+- 🔍 **Full-screen viewer** — date, time and place at a glance, controls that fade away to leave the photo alone, an Info panel (camera, file, people, albums), and a rotate button for sideways shots (a local viewing preference: nothing is written to your server).
+- 🎞️ **Slideshow** — from any photo, album, person or place, your favorites or the results of a search: crossfades, shuffle, adjustable interval, and the TV screen saver stays away while it runs.
+- 🧭 **Explore** — a page for each person Immich recognized and each city your photos were taken in, plus your videos, your archive and, with Immich 3 or newer, what was added last.
+- 📁 **Albums** — yours and those shared with you, each with its own timeline.
+- ❤️ **Favorites** — what you marked as a favorite in Immich, on a page of its own. The app only shows them.
+- 🔎 **Search** — describe a photo ("street market", "dog on the beach"), see the best matches first or the latest ones, and filter by person, place, date and type. Descriptions need the machine learning service of your Immich server; the filters work without it.
 - ▶️ **Videos** — playback with TV-friendly controls.
 - 📱 **Sign in with your phone** — scan a QR code and type your credentials on your phone instead of with the remote. Pairing stays on your home network, and your password is used for one login and never stored.
 - 👥 **Several accounts** — add servers or family members and switch between them.
-- 🌐 **English and French** — the app speaks your TV's language, or English if it doesn't know it, unless you choose one.
-- ⚙️ **Settings** — thumbnail size, photos from partners, date and place, video playback, reduced motion, slideshow, time format. They stay on the TV.
+- 🌐 **English and French** — the app follows your TV's language (English when it is another one), or the one you choose. The phone sign-in page follows your phone.
+- ⚙️ **Settings** — thumbnail size, photos from partners, date and place, video playback, reduced motion, slideshow, language, time format. They stay on the TV.
 - 🎮 **Made for the remote** — every screen works with the arrow keys; the Magic Remote pointer and scroll wheel work too.
 
 ## 📸 Screenshots
@@ -146,7 +148,7 @@ npm run lint       # ESLint (CI treats warnings as errors)
 npm run typecheck  # tsc --noEmit — must pass before committing
 npm run test       # unit tests
 npm run test-service # phone sign-in service tests
-npm run test-tools # build tooling tests (legacy CSS lowering)
+npm run test-tools # build tooling tests (legacy CSS lowering, licenses)
 npm run e2e        # the app played with the remote's keys on Chromium 53 to 120 (needs Docker, see e2e/README.md)
 ```
 
@@ -166,8 +168,9 @@ Immich TV is a layered, dependency-injected React app built with [Enact](https:/
 
 - **`src/domain/`** — a `PhotoRepository` interface and a `RepositoryContext` provider. Hooks depend on this abstraction, never on HTTP directly.
 - **`src/api/`** — the concrete `ImmichRepository`, the HTTP client, and the Immich response types.
-- **`src/hooks/`** — [TanStack Query](https://tanstack.com/query) wrappers for data (assets, albums, search, people, accounts) plus webOS UI hooks (D-pad keys, layout, media viewer).
+- **`src/hooks/`** — [TanStack Query](https://tanstack.com/query) wrappers for data (assets, albums, search, people, places, accounts) plus webOS UI hooks (D-pad keys, layout, media viewer).
 - **`src/views/` & `src/components/`** — the TV UI, navigated entirely through the webOS Spotlight (D-pad) focus system.
+- **`src/i18n/`** — every text of the app in English and French, with the dates, numbers and country names that go with them.
 - **`service/`** — a small webOS JS service (Node, zero dependencies, plain ES5 so it runs on webOS 4's Node 0.12) bundled in the `.ipk` that powers phone sign-in: it serves the pairing page over the local network and performs the Immich login from the TV. The app talks to it over the Luna bus; run `node service/dev.js` to develop against it in a desktop browser, and `npm run test-service` for its test suite.
 
 The production bundle is post-processed by `tools/transpile-legacy.mjs`, which re-targets it to Chromium 53 (webOS 4) with esbuild and checks that the result parses. Enact's Babel pass skips `node_modules`, so dependencies shipping modern syntax (e.g. `??=`) would otherwise reach the bundle untransformed and fail to parse on older webOS engines, leaving a black screen. The same step lowers the stylesheet with `tools/legacy-css.mjs` (newer color syntax, logical properties and selectors) and fails the build if anything Chromium 53 cannot parse is left; `src/polyfills.ts` covers the missing runtime APIs. `tools/write-licenses.mjs` then puts the licenses of everything bundled in `licenses.txt`, or fails the build if one is missing.
