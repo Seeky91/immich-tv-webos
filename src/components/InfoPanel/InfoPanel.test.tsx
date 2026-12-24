@@ -290,11 +290,15 @@ describe('over a video', () => {
 	});
 
 	test('one that waits for OK plays, with the panel still there', async () => {
+		// Resized while it plays, a video may blink. Its picture leaves room, as a photo does.
+		const leavesRoom = () => !!document.querySelector('.besideInfo');
 		videoAutoplay.set(false);
 		open(2);
 		await openInfo();
 		expect(document.querySelector('video')).toBeNull();
+		expect(leavesRoom()).toBe(true);
 		press('Enter');
+		expect(leavesRoom()).toBe(false);
 		expect(document.querySelector('video')).not.toBeNull();
 		expect(panel()).not.toBeNull();
 		expect(document.activeElement).toBe(stage());

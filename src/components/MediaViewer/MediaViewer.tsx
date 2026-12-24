@@ -312,7 +312,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 	if (!asset) return null;
 
 	// Resizing a video while it plays may make the TV blink: the panel goes over it.
-	const isBesideInfo = isInfoOpen && !isVideo;
+	const isBesideInfo = isInfoOpen && !hasPlayer;
 	const mediaUrl = hasPlayer ? repository.videoPlaybackUrl(asset.id) : repository.previewUrl(asset.id);
 
 	return (
