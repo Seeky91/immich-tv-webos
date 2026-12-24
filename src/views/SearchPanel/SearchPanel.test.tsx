@@ -21,12 +21,14 @@ jest.mock('@enact/webos/application', () => ({platformBack: jest.fn()}));
 let mockTyped = '';
 jest.mock('@enact/sandstone/Input', () => ({
 	InputPopup: ({open, value, title, subtitle, onComplete, onClose}: any) => {
-		const {forceFocus: mockFocus} = jest.requireActual('../../utils/spotlight');
-		// Like the real one, it closes at once and gives the focus back to the field.
+		const {default: mockSpotlight} = jest.requireActual('@enact/spotlight');
+		// Like the real one, it takes the focus, closes at once and gives it back to the field.
 		const {useEffect, useRef} = jest.requireActual('react');
+		const button = useRef(null);
 		const wasOpen = useRef(false);
 		useEffect(() => {
-			if (wasOpen.current && !open) mockFocus('search-field');
+			if (open && !wasOpen.current) button.current.focus();
+			if (wasOpen.current && !open) mockSpotlight.focus('search-field');
 			wasOpen.current = open;
 		});
 		if (!open) return null;
@@ -34,7 +36,7 @@ jest.mock('@enact/sandstone/Input', () => ({
 			onComplete({value: mockTyped});
 			onClose();
 		};
-		return <div role="region" aria-label={title} data-value={value}>{subtitle}<button onClick={complete}>validate</button></div>;
+		return <div role="region" aria-label={title} data-value={value}>{subtitle}<button ref={button} onClick={complete}>validate</button></div>;
 	},
 }));
 
@@ -326,8 +328,8 @@ describe('the focus as photos come in', () => {
 	test('typed with the pointer: the first photo has it all the same', async () => {
 		await openSearch();
 		mockTyped = 'snow';
-		Spotlight.setPointerMode(true);
 		fireEvent.click(field());
+		Spotlight.setPointerMode(true);
 		fireEvent.click(screen.getByText('validate'));
 		await answer();
 		expect(focused()).toBe('b');
@@ -369,6 +371,13 @@ describe('the focus as photos come in', () => {
 		await choose(screen.getByRole('button', {name: 'Clear'}));
 		await answer(2);
 		expect(asked()).toEqual([{type: 'IMAGE'}, {type: 'IMAGE', text: 'snow'}, {type: 'IMAGE'}]);
+		expect(shown()).toHaveLength(3);
+		expect(focused()).toBe('search-field');
+
+		// Even before it had an answer.
+		await searchFor('beach');
+		await choose(screen.getByRole('button', {name: 'Clear'}));
+		await answer(4);
 		expect(shown()).toHaveLength(3);
 		expect(focused()).toBe('search-field');
 	});

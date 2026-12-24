@@ -64,8 +64,7 @@ export class Visit {
 		this.starterId = starterId;
 	}
 
-	/** The focus is where the user wants it: nothing that comes in takes it. */
-	stay(): void {
+	private stay(): void {
 		this.isDue = false;
 		this.starterId = null;
 	}

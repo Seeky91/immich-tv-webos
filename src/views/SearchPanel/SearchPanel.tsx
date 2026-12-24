@@ -76,7 +76,6 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth, openedDetail, onO
 			// Typed with the pointer, which would keep the focus from the photos.
 			Spotlight.setPointerMode(false);
 			if (description) visit?.waitForContent(FIELD_ID);
-			else visit?.stay();
 			setCriteria((current) => ({...current, text: description, number: nextNumber()}));
 		},
 		[visit]
@@ -102,7 +101,6 @@ const SearchPanel: React.FC<RoutePanelProps> = ({contentWidth, openedDetail, onO
 			if (filterKey(filter) === filterKey(filters.find((other) => other.kind === kind))) return;
 			const next = withFilter(filters, kind, filter);
 			if (text || next.length) visit?.waitForContent(chipSpotlightId(kind));
-			else visit?.stay();
 			setCriteria((current) => ({...current, filters: next, number: nextNumber()}));
 		},
 		[text, filters, visit]
