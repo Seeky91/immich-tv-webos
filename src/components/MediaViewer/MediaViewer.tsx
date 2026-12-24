@@ -14,7 +14,7 @@ import type {TimelineAsset} from '../../domain/types';
 import {PillButton} from '../HeaderButton/HeaderButton';
 import {InfoPanel} from '../InfoPanel/InfoPanel';
 import {MediaControls, ACTION_BAR_SPOTLIGHT_ID, type MediaAction} from './MediaControls';
-import {PLAYER_SPOTLIGHT_ID, VideoPlayer, type VideoPlayerApi} from './VideoPlayer';
+import {PLAY, PLAY_PAUSE, PLAYER_SPOTLIGHT_ID, VideoPlayer, type VideoPlayerApi} from './VideoPlayer';
 import chrome from '../MediaChrome.module.less';
 import css from './MediaViewer.module.less';
 
@@ -284,6 +284,16 @@ export const MediaViewer: React.FC<MediaViewerProps> = React.memo(({getAssetAt, 
 		],
 		[t, isVideo, openInfo, rotate, onStartSlideshow, onClose]
 	);
+
+	// The Play key does as OK.
+	useEffect(() => {
+		if (!waitsForOk) return;
+		const handleKeyDown = ({keyCode}: KeyboardEvent) => {
+			if (keyCode === PLAY || keyCode === PLAY_PAUSE) play();
+		};
+		window.addEventListener('keydown', handleKeyDown);
+		return () => window.removeEventListener('keydown', handleKeyDown);
+	}, [waitsForOk, play]);
 
 	const handleStageClick = waitsForOk ? play : isInfoOpen ? closeInfo : controlsVisible ? hideControls : showControls;
 

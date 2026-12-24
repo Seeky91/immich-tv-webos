@@ -304,6 +304,19 @@ describe('videos that wait for OK', () => {
 		expect(stage()).toBeNull();
 	});
 
+	test.each([['Play', 415, 0], ['Play', 415, 4000], ['one key for play and pause', 179, 0]])('%s (%s) does as OK, %s ms after the page turned', (_, key, wait) => {
+		render(viewer(2));
+		act(() => { jest.advanceTimersByTime(wait); });
+		press('', 19);
+		expect(video()).toBeNull();
+		play.mockClear();
+		press('', key);
+		expect(source()!.getAttribute('src')).toBe('/video/v');
+		// The player does not take the same press for a pause.
+		expect(pause).not.toHaveBeenCalled();
+		expect(screen.queryByLabelText('Play')).toBeNull();
+	});
+
 	test('wait again when the user comes back to them, and the next one waits too', () => {
 		const {rerender} = render(viewer(2));
 		pressOk();

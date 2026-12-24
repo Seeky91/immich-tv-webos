@@ -61,7 +61,8 @@ const PLAYER_PROPS = {
 	backButtonAriaLabel: HIDDEN_BACK_LABEL,
 };
 
-const [PLAY, PAUSE, PLAY_PAUSE, REWIND, FAST_FORWARD] = [415, 19, 179, 412, 417];
+export const [PLAY, PLAY_PAUSE] = [415, 179];
+const [PAUSE, REWIND, FAST_FORWARD] = [19, 412, 417];
 
 interface TransportBarProps {
 	onInfo: () => void;
