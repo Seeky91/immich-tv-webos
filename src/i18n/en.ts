@@ -266,7 +266,6 @@ export const messages = {
 	authSessionEnded: 'Your session has ended.',
 
 	// What a failed request says
-	errorSignInAgain: 'Please sign in again.',
 	errorDenied: 'Access denied.',
 	errorNotFound: 'Content not found.',
 	errorServerDown: 'Server unavailable. Please try again later.',

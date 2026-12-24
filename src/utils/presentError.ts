@@ -6,7 +6,6 @@ export const isServerDown = (err: unknown): boolean => err instanceof APIError &
 
 export function presentError(err: unknown): string {
 	if (err instanceof APIError) {
-		if (err.status === 401) return translate('errorSignInAgain');
 		if (err.status === 403) return translate('errorDenied');
 		if (err.status === 404) return translate('errorNotFound');
 		if (err.status && err.status >= 500) return translate('errorServerDown');

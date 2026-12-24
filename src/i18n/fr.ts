@@ -264,7 +264,6 @@ const messages: Messages = {
 	authSessionEnded: 'Votre session a expiré.',
 
 	// What a failed request says
-	errorSignInAgain: 'Reconnectez-vous.',
 	errorDenied: 'Accès refusé.',
 	errorNotFound: 'Contenu introuvable.',
 	errorServerDown: 'Serveur indisponible. Réessayez plus tard.',
