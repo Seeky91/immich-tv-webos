@@ -250,7 +250,10 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 		const {photo, card} = focusRef.current;
 		const isStart = isNewStart(previous, geometry, node.scrollTop, headerHeight);
 		const day = dayToKeep({focusedDay, isFocusElsewhere}, previous, geometry);
-		const target = isStart ? node.scrollTop : anchoredScrollTop(previous, geometry, node.scrollTop, node.clientHeight, day, day ? photo?.id : undefined);
+		// A shorter content has already made the browser move the position up to the new end: what render worked out
+		// from the one before is right then.
+		const isCut = node.scrollTop < scroll.top && node.scrollTop + node.clientHeight >= node.scrollHeight - 1;
+		const target = isStart ? node.scrollTop : isCut ? scrollTop : anchoredScrollTop(previous, geometry, node.scrollTop, node.clientHeight, day, day ? photo?.id : undefined);
 		if (Math.abs(target - node.scrollTop) > 0.5) node.scrollTop = target;
 
 		// The focus stays on its photo, or goes to the closest one if it is gone. At the start, it stays on
@@ -263,7 +266,7 @@ export const TimelineGrid = React.memo(forwardRef<TimelineGridHandle, TimelineGr
 			if (wasFirst || !isInView) heir = cardOf(node, geometry.days[0]?.group.assets[0]?.id);
 		}
 		if (heir !== document.activeElement) focusTimelineViewport(node, heir);
-	}, [geometry, focusedDay, isFocusElsewhere, headerHeight]);
+	}, [geometry, focusedDay, isFocusElsewhere, headerHeight, scroll.top, scrollTop]);
 
 	// A card scrolled away with the focus is not one whose photo is gone.
 	useLayoutEffect(() => {

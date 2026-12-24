@@ -184,6 +184,23 @@ describe('TimelineGrid month skeleton', () => {
 		expect(node.scrollTop).toBe(16000); // still 1000 px into May's first day
 	});
 
+	test('far down, thumbnails that get smaller keep the day on screen, though the browser has cut the scroll position', () => {
+		const loaded = new Map(buckets.map(({timeBucket}) => [timeBucket, [dayGroup(timeBucket, [timeBucket])]]));
+		mockLayout = layoutFor(loaded, 5000);
+		const {container, rerender} = render(<TimelineGrid contentWidth={1920} timeline={makeTimeline(loaded)} />);
+		const node = scroller(container);
+		const contentHeight = () => mockLayout.bucketHeights.reduce((sum, height) => sum + height, 0);
+		let top = 0;
+		Object.defineProperty(node, 'scrollHeight', {get: contentHeight});
+		Object.defineProperty(node, 'scrollTop', {get: () => Math.min(top, contentHeight() - VIEWPORT_HEIGHT), set: (value: number) => { top = value; }});
+		scrollTo(node, 10000); // the start of May
+
+		mockLayout = layoutFor(loaded, 2000);
+		rerender(<TimelineGrid contentWidth={1920} timeline={makeTimeline(new Map(loaded))} />);
+
+		expect(node.scrollTop).toBe(4000);
+	});
+
 	test('keeps the focused card mounted while a month loads above it', () => {
 		const may = [dayGroup('2026-05-20', ['m1'])];
 		let loaded = new Map([['2026-05-01', may]]);
