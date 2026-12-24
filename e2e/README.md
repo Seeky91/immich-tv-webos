@@ -5,8 +5,8 @@ server. Needs Docker, on Linux.
 
 ```bash
 npm run pack-p               # the journeys play what is in dist/
-npm run e2e                  # every version, about ten minutes
-npm run e2e -- 53            # webOS 4 only, two and a half minutes
+npm run e2e                  # every version, about half an hour
+npm run e2e -- 53            # webOS 4 only, about seven minutes
 npm run e2e -- 79 v2 albums  # the journeys with "albums" in their name, against Immich v2
 ```
 
