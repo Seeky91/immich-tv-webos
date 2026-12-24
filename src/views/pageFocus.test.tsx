@@ -77,6 +77,10 @@ const release = async () => {
 	act(() => waiting.forEach((resolve) => resolve()));
 	await settle();
 };
+const comeBack = async () => {
+	act(() => void document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
+	await settle();
+};
 const open = async (...path: string[]) => {
 	render(<App />);
 	await settle();
@@ -165,6 +169,46 @@ describe('a view of the menu, still loading', () => {
 		focus('Search');
 		await release();
 		expect(focused()).toBe('Search');
+	});
+});
+
+describe('what had the focus is gone', () => {
+	test.each<[string, string[], string, () => void, string]>([
+		['a person in Explore', ['Explore'], 'Max', () => { server.people = ['Zoe', 'Ana']; }, 'Ana'],
+		['the last person in Explore', ['Explore'], 'Ana', () => { server.people = ['Zoe', 'Max']; }, 'See all'],
+		['everyone in Explore', ['Explore'], 'Max', () => { server.people = []; }, 'Kyoto'],
+		['a place in Explore', ['Explore'], 'Lisbon', () => { server.places = ['Kyoto', 'Oslo']; }, 'Oslo'],
+		['every place in Explore', ['Explore'], '3 places', () => { server.places = []; }, 'Videos'],
+		['a person in Search', ['Search'], 'Max', () => { server.people = ['Zoe', 'Ana']; }, 'Ana'],
+		['everyone in Search', ['Search'], 'Max', () => { server.people = []; }, 'Search your photos'],
+		['one of the places', ['Explore', '3 places'], 'Lisbon', () => { server.places = ['Kyoto', 'Oslo']; }, 'Oslo'],
+		['the last of the places', ['Explore', '3 places'], 'Oslo', () => { server.places = ['Kyoto', 'Lisbon']; }, 'Lisbon'],
+		['every place', ['Explore', '3 places'], 'Oslo', () => { server.places = []; }, 'Explore'],
+		['one of the albums', ['Albums'], 'Japan', () => { server.albums = ['Italy', 'Kenya']; }, 'Kenya'],
+		['two albums at once', ['Albums'], 'Japan', () => { server.albums = ['Kenya']; }, 'Kenya'],
+		['every album', ['Albums'], 'Japan', () => { server.albums = []; }, 'Albums'],
+	])('%s', async (_, path, name, change, heir) => {
+		await open(...path);
+		focus(name);
+		change();
+		await comeBack();
+		expect(focused()).toMatch(new RegExp(`^${heir}`));
+	});
+
+	test('while the user is elsewhere, who keeps the focus', async () => {
+		await open('Explore');
+		focus('Max');
+		focus('Explore');
+		server.people = ['Zoe'];
+		await comeBack();
+		expect(focused()).toBe('Explore');
+	});
+
+	test('the person whose photos were on screen: on the way back, the next one takes it', async () => {
+		await open('Explore', 'Max');
+		server.people = ['Zoe', 'Ana'];
+		await choose('Back');
+		expect(focused()).toBe('Ana');
 	});
 });
 

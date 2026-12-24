@@ -1,4 +1,5 @@
 import React, {useCallback, useMemo} from 'react';
+import {useFocusOnRemoval} from '../hooks/useFocusOnRemoval';
 import {Visit, VisitContext} from '../hooks/useFocusOnVisit';
 import {OnScreenContext} from '../hooks/useIsOnScreen';
 import {createSpotlightContainer} from '../utils/spotlight';
@@ -23,6 +24,7 @@ export const Page: React.FC<PageProps> = ({spotlightId, isOnTop, isBehindAccount
 	const currentVisit = useMemo(() => new Visit(spotlightId, visit === undefined), [spotlightId, visit]);
 	const handleFocus = useCallback(({target}: React.FocusEvent) => currentVisit.hold(target), [currentVisit]);
 	const canHaveFocus = isOnTop && !isBehindAccounts;
+	useFocusOnRemoval(currentVisit, canHaveFocus);
 	return (
 		<PageContainer spotlightId={spotlightId} className={isOnTop ? css.onTop : css.behind} onFocus={handleFocus}>
 			<OnScreenContext.Provider value={isOnTop}>
