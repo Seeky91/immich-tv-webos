@@ -57,6 +57,16 @@ test('a photo that is not loaded opens at once, alone until it is', () => {
 	expect(current().index).toBe(0);
 });
 
+test.each([['next', 'c'], ['prev', 'a']] as const)('a photo deleted on the server while it is open stays there, and %s leads on from it', (direction, neighbour) => {
+	const {current, go, load} = open('a', 'b', 'c');
+	go((screen) => screen.openPhoto(asset('b')));
+	load('a', 'c');
+	expect(current().assets[current().index]).toEqual(asset('b'));
+	go((screen) => screen.navigate(direction));
+	expect(current().assets).toEqual([asset('a'), asset('c')]);
+	expect(current().assets[current().index]).toEqual(asset(neighbour));
+});
+
 test('asks for the month of the photo first, and for those next to it once it is there', () => {
 	const buckets = ['2026-08-01', '2026-07-01', '2026-06-01', '2026-05-01'].map((timeBucket) => ({timeBucket, count: 1}));
 	const requestMonths = jest.fn();

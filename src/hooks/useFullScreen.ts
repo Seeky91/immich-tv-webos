@@ -24,14 +24,19 @@ function loadedAssets({groups, timeline}: Pick<FullScreenOptions, 'groups' | 'ti
 	return days?.flatMap(({assets}) => assets) ?? NO_ASSETS;
 }
 
+const isIn = (days: DayGroup[] | undefined, {id}: TimelineAsset): boolean => !!days?.some(({assets}) => assets.some((asset) => asset.id === id));
+
 /** A photo or a slideshow over the whole page. The page renders the result with <FullScreen>. */
 export function useFullScreen({groups, timeline, onClose}: FullScreenOptions) {
 	const [shown, setShown] = useState<Shown | null>(null);
 	const hasShown = !!shown;
-	// Only while it is of use: a library has tens of thousands of photos, and grows with each month loaded.
-	const loaded = useMemo(() => (hasShown ? loadedAssets({groups, timeline}) : NO_ASSETS), [hasShown, groups, timeline]);
-
 	const photo = shown?.kind === 'photo' ? shown.asset : null;
+	// The one on screen may go from the page behind it, deleted on the server: Left and Right lead from where it was.
+	const [days, setDays] = useState(groups);
+	if (days !== groups && !(photo && isIn(days, photo) && !isIn(groups, photo))) setDays(groups);
+	// Only while it is of use: a library has tens of thousands of photos, and grows with each month loaded.
+	const loaded = useMemo(() => (hasShown ? loadedAssets({groups: days, timeline}) : NO_ASSETS), [hasShown, days, timeline]);
+
 	const slideshow = shown?.kind === 'slideshow' ? shown : null;
 	const loadedIndex = photo ? loaded.findIndex(({id}) => id === photo.id) : -1;
 	// A slideshow can end on a photo whose month is not loaded: it opens at once, alone until then.
