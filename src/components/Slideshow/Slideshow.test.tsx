@@ -132,6 +132,17 @@ test('ignores a late preload from the previous playback order', async () => {
 	expect(screen.getAllByAltText('').map(image => image.getAttribute('src'))).toEqual(['/preview/b']);
 });
 
+test('an answer without any photo does not stop the slideshow for good', async () => {
+	playlist.next.mockResolvedValueOnce(photo('a')).mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValue(photo('b'));
+	await showFirstPhoto();
+	await wait(10);
+	await wait(10);
+	await wait(20);
+	expect(screen.queryByText('No photos to show.')).toBeNull();
+	await load(preloads[1]!);
+	expect(shownUrls()).toContain('/preview/b');
+});
+
 test('goes on by itself once the network is back, without hammering it meanwhile', async () => {
 	let n = 0;
 	playlist.next.mockImplementation(() => Promise.resolve(photo(`p${n++}`)));

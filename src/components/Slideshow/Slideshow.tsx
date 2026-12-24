@@ -158,7 +158,9 @@ export const Slideshow: React.FC<SlideshowProps> = ({start, source, onExit}) => 
 						return;
 					}
 					if (!asset) {
-						if (!hasShownRef.current) setIsEmpty(true);
+						// Nothing for now after the one on screen: asked again as after a failure, for nothing else would go on.
+						if (hasShownRef.current) setFailures((count) => count + 1);
+						else setIsEmpty(true);
 						return;
 					}
 					hasShownRef.current = true;
