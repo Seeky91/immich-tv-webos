@@ -161,16 +161,23 @@
 .navButton {
 	position: absolute;
 	top: 50%;
-	transform: translateY(-50%);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 144px;
+	height: 144px;
+	margin-top: -66px;
+	color: @text;
+	cursor: pointer;
 	// The glyph stays legible on bright photos without a backdrop.
 	text-shadow: 0 0 16px rgba(0, 0, 0, 0.7);
 
 	&.navButtonLeft {
-		left: 80px;
+		left: 116px;
 	}
 
 	&.navButtonRight {
-		right: 80px;
+		right: 116px;
 	}
 }
 

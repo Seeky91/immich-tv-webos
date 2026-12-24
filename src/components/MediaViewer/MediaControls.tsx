@@ -1,5 +1,5 @@
 import React, {useCallback} from 'react';
-import Button from '@enact/sandstone/Button';
+import {Glyph} from '../Glyph/Glyph';
 import {MediaInfo} from '../MediaInfo/MediaInfo';
 import {RoundButton} from '../RoundButton';
 import {useT} from '../../i18n';
@@ -53,26 +53,16 @@ export const MediaControls: React.FC<MediaControlsProps> = React.memo(
 					{position && <span className={chrome.pill}>{position}</span>}
 				</div>
 
-				{/* Pointer-only: the D-pad pages with left/right directly. */}
+				{/* Pointer-only: the D-pad pages with left/right directly. Not Sandstone's buttons, which take a while to mount. */}
 				{canGoPrev && (
-					<Button
-						icon="arrowlargeleft"
-						aria-label={t('viewerPrevious')}
-						backgroundOpacity="transparent"
-						spotlightDisabled
-						onClick={onPrev}
-						className={`${css.navButton} ${css.navButtonLeft}`}
-					/>
+					<div role="button" aria-label={t('viewerPrevious')} onClick={onPrev} className={`${css.navButton} ${css.navButtonLeft}`}>
+						<Glyph name="arrowlargeleft" size={108} />
+					</div>
 				)}
 				{canGoNext && (
-					<Button
-						icon="arrowlargeright"
-						aria-label={t('viewerNext')}
-						backgroundOpacity="transparent"
-						spotlightDisabled
-						onClick={onNext}
-						className={`${css.navButton} ${css.navButtonRight}`}
-					/>
+					<div role="button" aria-label={t('viewerNext')} onClick={onNext} className={`${css.navButton} ${css.navButtonRight}`}>
+						<Glyph name="arrowlargeright" size={108} />
+					</div>
 				)}
 
 				{actions && (

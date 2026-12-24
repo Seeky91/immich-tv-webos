@@ -215,6 +215,18 @@ test('the photos on both sides are asked for ahead, not the videos', () => {
 	(window.Image as unknown as jest.SpyInstance).mockRestore();
 });
 
+test('a pointer has an arrow on each side to turn the pages, except past the ends', () => {
+	const {rerender} = render(viewer(0));
+	expect(screen.queryByRole('button', {name: 'Previous'})).toBeNull();
+	fireEvent.click(screen.getByRole('button', {name: 'Next'}));
+	expect(onNavigate.mock.calls).toEqual([['next']]);
+	rerender(viewer(1));
+	fireEvent.click(screen.getByRole('button', {name: 'Previous'}));
+	expect(onNavigate.mock.calls).toEqual([['next'], ['prev']]);
+	rerender(viewer(3));
+	expect(screen.queryByRole('button', {name: 'Next'})).toBeNull();
+});
+
 describe('media keys of the remote, on a video whose bar has never been opened', () => {
 	const press = (keyCode: number) => {
 		fireEvent.keyDown(document.activeElement!, {keyCode});
