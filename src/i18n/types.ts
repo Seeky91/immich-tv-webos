@@ -28,7 +28,10 @@ type Translated<Text> = [Names<Text>] extends [never] ? string : Holding<Names<T
 export type Messages = {
 	readonly [Key in MessageKey]: Source[Key] extends string
 		? Translated<Source[Key]>
-		: {readonly [Form in keyof Source[Key]]: Translated<Source[Key][Form]>};
+		: {readonly [Form in keyof Source[Key]]: Translated<Source[Key][Form]>} & {
+				/** For a language with a third form, such as Polish: see `isFew`. */
+				readonly few?: Translated<Source[Key][keyof Source[Key]]>;
+			};
 };
 
 /** `weekday` starts at 0 on Sunday and `month` at 0 in January, like those of `Date`. */
@@ -46,6 +49,8 @@ export interface LanguagePack {
 	locale: string;
 	messages: Messages;
 	isSingular: (count: number) => boolean;
+	/** Whether a count takes the `few` form of a text, if it has one. */
+	isFew?: (count: number) => boolean;
 	thousandsSeparator: string;
 	decimalSeparator: string;
 	/** Short names, January first. */

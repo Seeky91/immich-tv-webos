@@ -373,6 +373,7 @@ test('the page speaks the first of the phone\'s languages it knows, English othe
 	assert.strictEqual(openPage(['fr-CA', 'en']).language, 'fr');
 	assert.strictEqual(openPage(['de-DE', 'fr', 'en']).language, 'fr');
 	assert.strictEqual(openPage(['en-GB', 'fr']).language, 'en');
+	assert.strictEqual(openPage(['pl-PL', 'en']).language, 'pl');
 	assert.strictEqual(openPage(['de-DE']).language, 'en');
 	assert.strictEqual(openPage([]).language, 'en');
 	assert.strictEqual(openPage(['en']).title, 'Immich TV — Sign in');
@@ -381,7 +382,7 @@ test('the page speaks the first of the phone\'s languages it knows, English othe
 });
 
 test('the page leaves nothing blank, in either language', function () {
-	['en', 'fr'].forEach(function (language) {
+	['en', 'fr', 'pl'].forEach(function (language) {
 		var shown = openPage([language]);
 		shown.texts.concat(shown.placeholders, shown.title).forEach(function (text) { assert.ok(text, language); });
 	});
@@ -396,7 +397,7 @@ test('the page has words for each error the service sends, in either language', 
 		});
 	});
 	assert.ok(Object.keys(codes).length > 10);
-	return Promise.all(['en', 'fr'].map(function (language) {
+	return Promise.all(['en', 'fr', 'pl'].map(function (language) {
 		return openPage([language], {ok: false, error: 'no_such_code'}).send().then(function (fallback) {
 			assert.ok(fallback);
 			return Promise.all(Object.keys(codes).map(function (code) {
