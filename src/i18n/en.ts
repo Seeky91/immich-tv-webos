@@ -2,7 +2,8 @@ import type {LanguagePack} from './types';
 
 /**
  * Every text of the app, in English: the reference the other languages are checked against.
- * `{name}` is replaced by a parameter. A text that counts has two forms, picked with `{count}`.
+ * `{name}` is replaced by a parameter. A text that counts has two forms, picked with `{count}`;
+ * a language can add a third one, `few`.
  */
 export const messages = {
 	// Common

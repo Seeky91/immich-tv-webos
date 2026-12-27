@@ -67,7 +67,7 @@ export const AccountActionBar: React.FC<Props> = ({
 	return (
 		<div className={css.bar}>
 			{!isActive ? <Button onClick={handleSwitch}>{t('accountSwitch')}</Button> : null}
-			<Button onClick={handleSetDefault} disabled={isDefault}>
+			<Button className={css.setDefault} onClick={handleSetDefault} disabled={isDefault}>
 				{t('accountSetDefault')}
 			</Button>
 			<Button spotlightId={REMOVE_SPOTLIGHT_ID} onClick={onAskRemove} backgroundOpacity="transparent">

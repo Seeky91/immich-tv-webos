@@ -1388,10 +1388,11 @@ export const journeys = {
 		await expectBackToLeave(tv, 'the welcome screen');
 	},
 
-	async 'the menu in both languages'(tv, server) {
+	async 'the menu in every language'(tv, server) {
 		const labels = {
 			'en-US': ['Photos', 'Explore', 'Albums', 'Favorites', 'Search', 'Settings', 'Account'],
 			'fr-FR': ['Photos', 'Explorer', 'Albums', 'Favoris', 'Recherche', 'Réglages', 'Compte'],
+			'pl-PL': ['Zdjęcia', 'Odkrywaj', 'Albumy', 'Ulubione', 'Szukaj', 'Ustawienia', 'Konto'],
 		};
 		for (const [language, expected] of Object.entries(labels)) {
 			await openPhotos(tv, server, {e2e_tv_language: language});

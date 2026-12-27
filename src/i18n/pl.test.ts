@@ -33,7 +33,6 @@ describe('Polish', () => {
 
 	it('has the parameters of the English texts', () => {
 		const keys = Object.keys(en.messages) as MessageKey[];
-		// The English one lets the detail speak for itself
 		expect(keys.filter((key) => formsOf(pl.messages[key]).some((text) => names(text) !== names(formsOf(en.messages[key])[0]!)))).toEqual([]);
 	});
 

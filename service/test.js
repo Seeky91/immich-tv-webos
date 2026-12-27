@@ -381,14 +381,14 @@ test('the page speaks the first of the phone\'s languages it knows, English othe
 	assert.strictEqual(openPage(['fr']).texts[0], 'Connexion à votre TV');
 });
 
-test('the page leaves nothing blank, in either language', function () {
+test('the page leaves nothing blank, in any language', function () {
 	['en', 'fr', 'pl'].forEach(function (language) {
 		var shown = openPage([language]);
 		shown.texts.concat(shown.placeholders, shown.title).forEach(function (text) { assert.ok(text, language); });
 	});
 });
 
-test('the page has words for each error the service sends, in either language', function () {
+test('the page has words for each error the service sends, in every language', function () {
 	var codes = {};
 	['server.js', 'immich.js'].forEach(function (file) {
 		fs.readFileSync(__dirname + '/lib/' + file, 'utf8').split('\n').forEach(function (line) {

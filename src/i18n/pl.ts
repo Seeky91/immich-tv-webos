@@ -211,7 +211,7 @@ const messages: Messages = {
 	accountRemoveConfirm: 'Usunąć {account}?',
 	accountSignInAgain: 'Zaloguj ponownie',
 	accountNewKey: 'Wpisz nowy klucz',
-	welcomeTitle: 'Witaj w Immich na TV',
+	welcomeTitle: 'Witaj w Immichu na TV',
 	welcomeText: 'Dodaj konto Immich, aby zobaczyć swoje zdjęcia.',
 
 	// Sign-in form
@@ -297,7 +297,8 @@ export const pl: LanguagePack = {
 		// Fields and the keyboard that opens over them
 		'Input field': 'Pole tekstowe',
 		character: 'znak',
-		characters: 'znaki',
+		// After the length of a password: right from 5 on, Sandstone has one plural only
+		characters: 'znaków',
 		hidden: 'ukryte',
 		'Please enter a valid value.': 'Wpisz prawidłową wartość.',
 		backspace: 'Usuń znak',
