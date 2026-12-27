@@ -16,12 +16,16 @@ const UNDATED = '–';
 // Created on the first sort, not when the app starts.
 let nameCollator: Intl.Collator | undefined;
 
-// Case- and accent-insensitive: "noel" finds "Noël 2016".
+// Letters that Unicode doesn't take apart, though names are sorted as if they had no stroke.
+const STROKED: Readonly<Record<string, string>> = {ł: 'l', ø: 'o', đ: 'd'};
+
+// Case- and accent-insensitive: "noel" finds "Noël 2016", "lodz" finds "Łódź".
 export function fold(text: string): string {
 	return text
 		.normalize('NFD')
 		.replace(/[\u0300-\u036f]/g, '')
-		.toLowerCase();
+		.toLowerCase()
+		.replace(/[łøđ]/g, (letter) => STROKED[letter]!);
 }
 
 /** Albums whose name holds every word of the query, in any order. Keeps the order of the list. */

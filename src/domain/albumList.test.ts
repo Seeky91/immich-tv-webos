@@ -20,6 +20,11 @@ describe('filterAlbums', () => {
 		expect(names(filterAlbums(albums, 'NOËL'))).toEqual(['Noël 2016', 'Noël 2012']);
 	});
 
+	test('ignores the stroke of a letter', () => {
+		const stroked = [album('Łódź 2024'), album('Tromsø'), album('Đà Nẵng')];
+		expect(['lodz', 'ŁÓDŹ', 'tromso', 'da nang'].map((query) => names(filterAlbums(stroked, query)))).toEqual([['Łódź 2024'], ['Łódź 2024'], ['Tromsø'], ['Đà Nẵng']]);
+	});
+
 	test('needs every word of the query, in any order', () => {
 		expect(names(filterAlbums(albums, '2016 no'))).toEqual(['Noël 2016', 'Nouvel an 2016']);
 		expect(filterAlbums(albums, 'noel 2015')).toEqual([]);
@@ -66,6 +71,11 @@ describe('albumSections', () => {
 			['F', 'Ferrière'],
 			['#', '東京'],
 		]);
+	});
+
+	test('has each letter once, with or without a stroke', () => {
+		const sorted = sortAlbums(['Lublin', 'Łódź', 'Las', 'Oslo', 'Ørsted', 'Opole'].map((name) => album(name)), 'name');
+		expect(albumSections(sorted, 'name').map((section) => section.label)).toEqual(['L', 'O']);
 	});
 
 	test('groups the date orders by year, with a label for albums without a date', () => {
