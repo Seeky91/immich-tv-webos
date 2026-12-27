@@ -2,9 +2,10 @@ import {createChoice} from '../utils/preference';
 import {createValueStore, useStoreValue} from '../utils/valueStore';
 import {en} from './en';
 import {fr} from './fr';
+import {pl} from './pl';
 import type {LanguagePack} from './types';
 
-export const LANGUAGES = {en, fr};
+export const LANGUAGES = {en, fr, pl};
 export type Language = keyof typeof LANGUAGES;
 /** 'tv' follows the TV. */
 export type LanguagePreference = 'tv' | Language;

@@ -8,9 +8,20 @@ export type {LabelKey, MessageKey, Translate} from './types';
 const groupThousands = (value: number, {thousandsSeparator}: LanguagePack): string =>
 	String(value).replace(/\B(?=(\d{3})+$)/g, thousandsSeparator);
 
+interface CountedText {
+	one: string;
+	few?: string;
+	other: string;
+}
+
+function countedForm(pack: LanguagePack, {one, few, other}: CountedText, count: number): string {
+	if (pack.isSingular(count)) return one;
+	return few !== undefined && pack.isFew?.(count) ? few : other;
+}
+
 function write(pack: LanguagePack, key: MessageKey, params?: Record<string, string | number>): string {
-	const message: string | {one: string; other: string} = pack.messages[key];
-	const text = typeof message === 'string' ? message : pack.isSingular(Number(params?.count)) ? message.one : message.other;
+	const message: string | CountedText = pack.messages[key];
+	const text = typeof message === 'string' ? message : countedForm(pack, message, Number(params?.count));
 	if (!params) return text;
 	return text.replace(/\{(\w+)\}/g, (_match, name: string) => {
 		const value = params[name];
@@ -22,6 +33,7 @@ function write(pack: LanguagePack, key: MessageKey, params?: Record<string, stri
 const translators: Record<Language, Translate> = {
 	en: (key, ...[params]) => write(LANGUAGES.en, key, params),
 	fr: (key, ...[params]) => write(LANGUAGES.fr, key, params),
+	pl: (key, ...[params]) => write(LANGUAGES.pl, key, params),
 };
 
 /**
